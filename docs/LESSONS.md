@@ -1,0 +1,59 @@
+# Lessons
+
+General lessons found during the build. Proposed skill/agent updates go to the user and are never applied silently.
+
+## Wave 0
+- **Check toolchain majors before the first build.** TS 7 (native port) dropped the JS compiler API, which silently broke a codegen tool that only declared a peer dependency. Run codegen once in Wave 0, not when it's first needed.
+- **npm `overrides` doesn't nest a second copy of a peer dependency.** Pin the root version instead.
+- **A fresh verifier on the contracts caught 15 issues** (path traversal via symbol in the cache key, inf/nan in JSON, undefined units) that would have cost a wave each later. Keep this step. *Proposed for omega-agent-orchestration:* "Verify contracts with a fresh agent before Wave 1."
+- PowerShell 5.1 `Out-File` writes a UTF-8 BOM.
+
+## Wave 6
+- **A fresh-clone test finds what a warm machine hides.** The first-run setup died on an `npm warn` line: PowerShell 5.1 with `$ErrorActionPreference='Stop'` turns redirected native stderr into a terminating error. No test on the dev machine ever ran that path. Rule: judge native tools by exit code (`Invoke-Native`), and run the real setup script in an empty copy before sign-off.
+- **Estimates must err high.** A 2× optimistic run-time estimate quietly sent a 30 s job down the sync path, with no progress and no server-side cancel. Calibrate on the whole pipeline at realistic sizes, then add a safety factor.
+- **Async rendering moves races into tests.** Lazy-loading Plotly made drawing asynchronous. Two tests that read mock calls right after the DOM appeared became flaky under load. Wait for the effect (`waitFor` on the mock), never for the DOM alone.
+- **Don't launder a blocked action.** A builder asked the orchestrator to kill servers its own permission check refused. The orchestrator asked the user first.
+- *Proposed for agents/verifier.md:* "Check GOAL items against a fresh clone, and grep docs for personal data before any git init or push."
+
+## Wave 5
+- **A typecheck that checks nothing is worse than none.** `tsc --noEmit -p .` on a references-only root tsconfig exits 0 for any code. A builder caught it mid-wave. Rule: prove a gate can fail (break one thing on purpose) the first time you rely on it.
+- **jsdom can't see layout, WebGL, or Plotly's coordinate rules.** All six view builders passed their unit tests, yet the real browser showed:
+  - collapsed heatmaps (numeric-looking category labels read as coordinates);
+  - an empty violin;
+  - a 3D surface dominated by t=0;
+  - results lost on tab switch;
+  - 375 px overflow.
+  Browser review by the orchestrator, then a Playwright layout test, found every one.
+- **Grid items default to `min-width: auto`.** A wide table inside `display:grid` widens the page unless the column is `minmax(0,1fr)`. It recurred in three views, so it belongs in the UI brief.
+- **Measure perf on the real thing, and check the measurement too.** The hidden browser pane throttles rAF (4 s "toggle"). Headless Playwright with a real GPU gave honest numbers and showed that a "prefetch" never fired.
+- **Cancel must be wired end to end.** UI → API flag → every long loop. Each layer was tested alone, but event mode and forecast never polled the flag.
+- *Proposed for docs/plans/ui_brief.md (future UI waves):* "Every grid/flex container that can hold a table or chart uses minmax(0,1fr)/min-w-0; category-axis annotations use indices; prove the typecheck command fails on a deliberate error."
+
+## Wave 4
+- **Define shared domain words once, in the contract.** "Trade" was being defined three ways (resample, metrics, engine). One message fixed it before integration; it should have been in `core/types.py` from the start.
+- **Counting trials is a statistics decision, not bookkeeping.** Re-running the same config as a "new trial" silently inflated deflation, and a missing variance made DSR silently equal PSR. Rule: when a correction lacks its input, return None and say why, never fall back quietly.
+- **Units again:** market impact was dimensionally inert (ADV in dollars, notional 1.0). The cost test passed because it used the same wrong units. Known-answer tests need realistic magnitudes, not only formula equality.
+- **`pytest.ini` addopts `-q` plus a CLI `-q` hides the pass-count line.** Use `-o addopts=""` when you need the summary.
+- *Proposed for agents/builder.md:* "Every number with a unit (currency, rows, days, bps) gets the unit in its name or docstring, and one test at a realistic magnitude."
+
+## Wave 3
+- **An adversarial leakage audit is the right gate for forecasting.** Poisoning every post-origin price and requiring bit-identical forecasts, for every model, is cheap and decisive. Keep it as a standing test pattern for strategies in Wave 4.
+- **Statistics bugs hide in units, not formulas.** The DM test was formula-perfect (it matched statsmodels to 1e-18) but used a bandwidth in days on a series indexed by origins. Lesson: for any HAC or overlap correction, ask "in units of what index?"
+- **Honest null results are a feature.** On SPY no model significantly beats the random walk, and the app says so. The verifier was told to treat any "significant" win as suspect until it passed the leakage audit.
+- **Scan for failures before fixing them.** The GARCH builder scanned rolling windows, found 205 failing windows, and in doing so discovered a second, latent bug (the EGARCH retry path built 1 start value instead of 6).
+- **Builders can be confidently wrong about the environment** ("pytest-timeout isn't installed"). Verify claims about tooling with one command.
+- *Proposed for fable-playbook §3:* "When a test or metric has a correction for dependence (HAC, overlap, purge), test it against a case where the correct lag is known in closed form."
+
+## Wave 2
+- **A cross-engine sanity sweep on real data found a defect no unit test could:** GARCH/FHS used arch's Student-t *location* as the drift (SPY 27%/yr vs 14% sample), so engines differed by drift rather than by risk model. Each engine passed its own known-answer tests. Lesson: after parallel builds, compare the parts against EACH OTHER on the same real input. That's now the CLAUDE.md "Drift comparability" rule.
+- **"Fix by rounding" didn't fix non-determinism.** Rounding to 10 significant digits can't absorb a 1e-7 relative difference. The real cause was the BLAS thread count; fixed with threadpoolctl and proven by a cross-thread subprocess test. Lesson: read the size of the discrepancy before accepting a numeric fix.
+- **Seam bugs live between two correct builders:** the UI sent `copula_family` and the engine supported `family`, but the service never passed it. Only an end-to-end run with a check on `params.family` caught it.
+- **Builders stopped mid-task (usage limit) left recoverable work.** The per-engine file ownership meant each partial engine could be re-tested and resumed independently. Keep ownership granular.
+- *Proposed for agents/builder.md:* "Before reporting a numeric fix, state the magnitude of the original discrepancy and show the fix addresses that magnitude."
+
+## Wave 1
+- **Unit tests passed while the real browser showed two real defects** (slow API from DuckDB connect/checkpoint per call, and bands hidden by the path cloud). Lesson: every UI or perf task gets an orchestrator check in the real browser, not just vitest.
+- **Profile before fixing.** The first hypothesis for the slow API (response validation) was wrong at 3 ms, and so was the second (jsonable_encoder, 55 ms). cProfile found the store (0.56 s). Disproving hypotheses cheaply saved a wrong fix.
+- **Fresh verifier with an independent MC** found contract-level bugs that the builders' own tests couldn't (a test asserting a formula identical to the implementation; yfinance `Close` already being split-adjusted). *Proposed for fable-playbook §3:* "Known-answer tests must use an independent anchor (analytic formula or separate implementation), never the implementation's own formula."
+- **Builders repeatedly wrote BOMs** via `Set-Content`. Briefs must say "Write/Edit tools only". *Proposed for agents/builder.md.*
+- **Resuming the same builder with SendMessage for fix rounds** worked well: it keeps context and costs less than a fresh agent. Briefs should say "write files with the Write tool or .NET UTF8Encoding(false)".

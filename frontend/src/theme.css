@@ -1,0 +1,50 @@
+﻿@import "tailwindcss";
+
+/* Dark is the default theme. Contrast of --text and --text-dim vs --bg >= 4.5:1 in both. */
+:root {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --panel: rgba(22, 32, 52, 0.62);
+  --panel-border: rgba(148, 170, 205, 0.22);
+  --text: #e8eef8;
+  --text-dim: #9fb0c8;
+  --accent: #22d3ee;
+
+  /* Okabe-Ito colour-blind-safe categorical palette */
+  --c1: #e69f00;
+  --c2: #56b4e9;
+  --c3: #009e73;
+  --c4: #f0e442;
+  --c5: #0072b2;
+  --c6: #d55e00;
+  --c7: #cc79a7;
+  --c8: #a8b3c4;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f6fb;
+  --panel: rgba(255, 255, 255, 0.7);
+  --panel-border: rgba(15, 23, 42, 0.14);
+  --text: #0f172a;
+  --text-dim: #4a5a72;
+  --accent: #0e7490;
+
+  --c8: #5b6577;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-radius: 14px;
+}

@@ -1,0 +1,38 @@
+{
+  "goal": "All §4 engines run on SPY and BTC/USD through POST /simulate and pass known-answer tests with independent anchors",
+  "final_verify": ["backend: pytest -p no:warnings (all)", "frontend: npm test; npm run build; npm run e2e", "browser: every engine renders a fan for SPY"],
+  "registry": {
+    "gbm": "engines.gbm:GBM", "merton": "engines.merton:Merton", "heston": "engines.heston:Heston",
+    "garch": "engines.garch:GARCH", "gjr_garch": "engines.garch:GJRGARCH", "egarch": "engines.garch:EGARCH",
+    "bootstrap_iid": "engines.bootstrap:IIDBootstrap", "bootstrap_block": "engines.bootstrap:BlockBootstrap",
+    "fhs": "engines.fhs:FHS", "hmm": "engines.hmm:HMM", "copula": "engines.copula:Copula",
+    "vg": "engines.levy:VarianceGamma", "nig": "engines.levy:NIG"
+  },
+  "waves": [
+    {"wave": 1, "name": "2a framework", "tasks": [
+      {"id": "w2-fw-engines", "hard": true,
+       "owns": ["backend/engines/__init__.py", "backend/engines/rng.py", "backend/engines/registry.py", "backend/engines/gbm.py", "backend/engines/summary.py", "backend/engines/_util.py", "backend/tests/engine_conformance.py", "backend/tests/test_engine_conformance.py", "backend/tests/test_engine_gbm.py", "backend/tests/test_engine_summary.py", "backend/tests/test_rng.py"],
+       "verify": "pytest tests/test_engine_conformance.py tests/test_engine_gbm.py tests/test_engine_summary.py tests/test_rng.py"},
+      {"id": "w2-fw-data",
+       "owns": ["backend/data/**", "backend/tests/test_data.py", "backend/tests/test_data_multi.py"],
+       "verify": "pytest tests/test_data.py tests/test_data_multi.py"},
+      {"id": "w2-fw-api", "hard": true,
+       "owns": ["backend/api/services/**", "backend/api/routes/**", "backend/tests/test_api.py"],
+       "verify": "pytest tests/test_api.py"}
+    ]},
+    {"wave": 2, "name": "2b engines", "tasks": [
+      {"id": "w2-merton", "owns": ["backend/engines/merton.py", "backend/tests/test_engine_merton.py"], "verify": "pytest tests/test_engine_merton.py tests/test_engine_conformance.py -k merton"},
+      {"id": "w2-heston", "hard": true, "owns": ["backend/engines/heston.py", "backend/tests/test_engine_heston.py"], "verify": "pytest tests/test_engine_heston.py"},
+      {"id": "w2-garch", "hard": true, "owns": ["backend/engines/garch.py", "backend/engines/_arch.py", "backend/tests/test_engine_garch.py"], "verify": "pytest tests/test_engine_garch.py"},
+      {"id": "w2-bootstrap", "owns": ["backend/engines/bootstrap.py", "backend/tests/test_engine_bootstrap.py"], "verify": "pytest tests/test_engine_bootstrap.py"},
+      {"id": "w2-fhs", "owns": ["backend/engines/fhs.py", "backend/tests/test_engine_fhs.py"], "verify": "pytest tests/test_engine_fhs.py"},
+      {"id": "w2-hmm", "owns": ["backend/engines/hmm.py", "backend/tests/test_engine_hmm.py"], "verify": "pytest tests/test_engine_hmm.py"},
+      {"id": "w2-copula", "hard": true, "owns": ["backend/engines/copula.py", "backend/tests/test_engine_copula.py"], "verify": "pytest tests/test_engine_copula.py"},
+      {"id": "w2-levy", "owns": ["backend/engines/levy.py", "backend/tests/test_engine_levy.py"], "verify": "pytest tests/test_engine_levy.py"}
+    ]},
+    {"wave": 3, "name": "2c UI", "tasks": [
+      {"id": "w2-ui", "owns": ["frontend/src/views/**", "frontend/src/state/**", "frontend/tests/SimulateView.test.tsx"], "verify": "npm test; npm run build"},
+      {"id": "w2-ui-charts", "owns": ["frontend/src/charts/**", "frontend/tests/PathFan.test.tsx", "frontend/tests/charts2.test.tsx"], "verify": "npm test"}
+    ]}
+  ]
+}

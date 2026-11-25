@@ -1,0 +1,157 @@
+{
+ "goal": "Every §7 view renders from real API data with loading/empty/error states, PNG/CSV export, dark+light themes and 375 px layout; long jobs use estimate/background/progress/cancel; vitest, tsc, build and a Playwright run over every view are green; 10k paths stay interactive",
+ "views": {
+  "simulate": "Path Fan (existing SimulateView) + 3D path cloud toggle",
+  "distribution": "terminal histogram + KDE, draggable VaR/CVaR lines, target/stop probability calculator",
+  "compare": "overlay fans from several engines, tail-metric table, calibration scores on history (/forecast engines field)",
+  "forecast": "Forecast Lab: models vs actual, bands, PIT histogram, CRPS leaderboard, DM results",
+  "backtest": "Backtest Studio: equity + drawdown underlay, trade markers on candlesticks, monthly heatmap, rolling Sharpe, metric cards, CPCV Sharpe violin, PBO gauge",
+  "optimiser": "2D/3D parameter surface, plateau vs spike, PBO/DSR",
+  "regime": "price coloured by HMM regime, transition matrix heatmap",
+  "convergence": "std error vs n_paths, QMC vs MC, seed stability",
+  "history": "saved runs, diff two runs",
+  "console": "Omega Console: wave status from PLAN.md, last verifier report, clarifications"
+ },
+ "waves": [
+  {
+   "wave": 1,
+   "name": "5a",
+   "tasks": [
+    {
+     "id": "w5-backend",
+     "hard": true,
+     "title": "Engine forecast model, /forecast engines field, GET /console",
+     "instructions": "(1) models/engine_model.py: EngineModel(engine) implementing the core.types.Model protocol for any single-asset engine in engines.registry: fit(frame, ppy) fits the engine on log returns of adj_close of the frame (stamp ppy the way api/services/simulate._fit does; pass state for needs_state engines), predict(horizon, n_samples, seed) simulates n_samples paths and returns cumulative log-return samples (n_samples, horizon) float64 plus FORECAST_QUANTILES and point (median). min_obs = engine.min_obs + 1. Do NOT add it to models/registry.py (it is not a ModelName); the service builds it directly. Pass tests/model_conformance.py for gbm, garch, bootstrap_block, hmm (+ a calibration test on a GBM DGP: cov90 in [0.85,0.95] over >= 200 origins, SE in a comment). (2) api/services/forecast.py: support ForecastRequest.engines; each engine is scored like a model under the name 'mc:<engine>' (scores, series, origins, DM vs random_walk, conformal); estimate_cost includes them (measure fit+predict per engine). (3) GET /console -> schemas.ConsoleInfo: parse docs/PLAN.md status table (| Wave | Status | Gate |, strip markdown), the latest '**NEXT:' line, docs/verify/*.md newest first (verdict = first line containing PASS or FAIL), CLARIFICATIONS.md, LESSONS.md, count of DECISIONS.md table rows. Paths via pathlib relative to the repo root (backend/..); read-only; cap each markdown at 200 kB; missing files -> empty values, never 500. Include the router in api/main.py.",
+     "owns": [
+      "backend/models/engine_model.py",
+      "backend/tests/test_models_engine_model.py",
+      "backend/api/services/forecast.py",
+      "backend/api/services/console.py",
+      "backend/api/routes/console.py",
+      "backend/api/main.py",
+      "backend/tests/test_api_forecast.py",
+      "backend/tests/test_api_console.py"
+     ],
+     "verify": "pytest tests/test_models_engine_model.py tests/test_api_forecast.py tests/test_api_console.py -m \"not slow and not network\""
+    },
+    {
+     "id": "w5-shell",
+     "hard": true,
+     "title": "App shell, navigation, lazy view registry, API client, job hook, UI kit",
+     "instructions": "App.tsx becomes a shell: header (title, theme toggle, a compact run/job indicator), a nav (tabs on desktop, a select or scrollable strip at 375 px) over the 10 views in wave5.json 'views', hash routing (#/backtest etc., back/forward works), keyboard shortcuts (Alt+1..Alt+0 switch views, '?' opens a shortcut help dialog, Ctrl+Enter keeps running the simulate view), the persistent footer disclaimer 'Research and education tool. Not investment advice.' unchanged. views/registry.tsx maps view id -> React.lazy(() => import('./<id>/index')) with a Suspense skeleton; create a STUB views/<id>/index.tsx (default export, 'Coming in Wave 5b' empty state) for every view except simulate, which wraps the existing CommandBar + EngineParams + SimulateView (keep the current behaviour and its tests green; move what App.tsx did into views/simulate/index.tsx). state/resultStore.ts (zustand): the last SimResult (set by the simulate view's run), so distribution/regime/convergence views can read it, plus lastRunIds by kind. api/client.ts: typed wrappers for EVERY endpoint in the OpenAPI (simulate, forecast, forecast/estimate, models, runs, runs/{id}, runs/{id}/origins, runs/{id}/trials, runs/{a}/diff/{b}, runs/{id}/cancel, backtest, backtest/estimate, backtest/modes|strategies|scenarios, optimise, optimise/estimate, engines, symbols, data, health) using generated types (export aliases); background variants return JobAccepted; keep existing exports. api/useJob.ts: useJob<TReq,TRes>({estimate, run, runBackground, fetchResult}) -> {start(req), cancel(), status: idle|estimating|running|done|error|cancelled, progress {pct, stage}, result, error, runId}: estimate first; if estimated seconds > 20 or the API answers 422 'use background' -> background + WS /api/progress/{id} (check vite.config proxies websockets; if not, fall back to polling GET /runs/{id} every 1 s and REPORT that vite.config needs ws:true); on done fetch GET /runs/{id}; cancel -> POST /runs/{id}/cancel; status 'cancelled' when the run ends cancelled. components/: Skeleton, EmptyState, ErrorState (shows detail), ProgressBar (with Cancel), MetricCard (value + label + optional help tooltip + null shown as an em dash with 'undefined' title), WarningList (API warnings, collapsible), Segmented (accessible radio group), NumberField (label, min/max/step, validation message). Tests: routing + shortcuts, lazy load, useJob (sync, background with mocked WS/polling, cancel, cancelled), client error parsing, components. Keep the existing 57 tests green (move/update the App test as needed).",
+     "owns": [
+      "frontend/src/App.tsx",
+      "frontend/src/views/registry.tsx",
+      "frontend/src/views/Nav.tsx",
+      "frontend/src/views/simulate/**",
+      "frontend/src/views/distribution/index.tsx",
+      "frontend/src/views/compare/index.tsx",
+      "frontend/src/views/forecast/index.tsx",
+      "frontend/src/views/backtest/index.tsx",
+      "frontend/src/views/optimiser/index.tsx",
+      "frontend/src/views/regime/index.tsx",
+      "frontend/src/views/convergence/index.tsx",
+      "frontend/src/views/history/index.tsx",
+      "frontend/src/views/console/index.tsx",
+      "frontend/src/state/resultStore.ts",
+      "frontend/src/state/uiStore.ts",
+      "frontend/src/api/client.ts",
+      "frontend/src/api/useJob.ts",
+      "frontend/src/components/**",
+      "frontend/vite.config.ts",
+      "frontend/tests/App.test.tsx",
+      "frontend/tests/shell/**"
+     ],
+     "verify": "npx vitest run; npx tsc --noEmit -p ."
+    }
+   ]
+  },
+  {
+   "wave": 2,
+   "name": "5b",
+   "tasks": [
+    {
+     "id": "w5-dist-compare",
+     "owns": [
+      "frontend/src/views/distribution/**",
+      "frontend/src/views/compare/**",
+      "frontend/src/charts/distribution/**",
+      "frontend/src/charts/compare/**",
+      "frontend/tests/distribution/**",
+      "frontend/tests/compare/**"
+     ],
+     "verify": "npx vitest run tests/distribution tests/compare"
+    },
+    {
+     "id": "w5-sim-extras",
+     "owns": [
+      "frontend/src/views/convergence/**",
+      "frontend/src/views/regime/**",
+      "frontend/src/charts/cloud/**",
+      "frontend/src/charts/convergence/**",
+      "frontend/src/charts/regime/**",
+      "frontend/src/views/SimulateView.tsx",
+      "frontend/tests/SimulateView.test.tsx",
+      "frontend/tests/convergence/**",
+      "frontend/tests/regime/**",
+      "frontend/tests/cloud/**"
+     ],
+     "verify": "npx vitest run tests/SimulateView.test.tsx tests/convergence tests/regime tests/cloud"
+    },
+    {
+     "id": "w5-forecast",
+     "owns": [
+      "frontend/src/views/forecast/**",
+      "frontend/src/charts/forecast/**",
+      "frontend/tests/forecast/**"
+     ],
+     "verify": "npx vitest run tests/forecast"
+    },
+    {
+     "id": "w5-backtest",
+     "hard": true,
+     "owns": [
+      "frontend/src/views/backtest/**",
+      "frontend/src/charts/backtest/**",
+      "frontend/tests/backtest/**"
+     ],
+     "verify": "npx vitest run tests/backtest"
+    },
+    {
+     "id": "w5-optimiser",
+     "owns": [
+      "frontend/src/views/optimiser/**",
+      "frontend/src/charts/optimiser/**",
+      "frontend/tests/optimiser/**"
+     ],
+     "verify": "npx vitest run tests/optimiser"
+    },
+    {
+     "id": "w5-history-console",
+     "owns": [
+      "frontend/src/views/history/**",
+      "frontend/src/views/console/**",
+      "frontend/tests/history/**",
+      "frontend/tests/console/**"
+     ],
+     "verify": "npx vitest run tests/history tests/console"
+    }
+   ]
+  },
+  {
+   "wave": 3,
+   "name": "5c",
+   "tasks": [
+    {
+     "id": "w5-e2e",
+     "owns": [
+      "frontend/e2e/views.spec.ts",
+      "frontend/e2e/backtest.spec.ts",
+      "frontend/e2e/screens/**"
+     ],
+     "verify": "npx playwright test"
+    }
+   ]
+  }
+ ]
+}

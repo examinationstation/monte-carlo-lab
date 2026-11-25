@@ -1,0 +1,49 @@
+# EXAMPLE user strategy. NOT auto-loaded (the .txt extension keeps it inert).
+# To use it: copy to backend/strategies_user/my_strategy.py (a .py file, name not starting
+# with "_") and restart the backend. A plugin that fails to import is skipped with a warning.
+#
+# The API (core.types.Strategy):
+#   name: str                      unique; may not reuse a built-in name
+#   defaults: dict                 every accepted param with its default (unknown key -> ValueError)
+#   space: dict[str, list]         default optimiser grid
+#   uses_short: bool               True if it can emit negative targets
+#   warmup(params) -> int          rows needed before the first non-zero target
+#   positions(frame, params, ppy) -> pd.Series   target in [-1, 1], indexed like `frame`
+#
+# frame columns: open, high, low, close, adj_close, volume (adjusted, UTC DatetimeIndex).
+#
+# RULES
+#  * Return the TARGET decided at the CLOSE of row t. Never shift: the engine executes it at
+#    the open of t+1.
+#  * Be CAUSAL: positions(frame.iloc[:t+1])[t] must equal positions(frame)[t] bit for bit.
+#    No whole-column statistics (global mean, normalisation, min/max), no shift(-k).
+#    Rolling windows ending at t, ewm, and forward loops are fine.
+#  * Use `ppy` for annualising (252 equity, 365 crypto), never a hard-coded 252.
+#  * Randomness only through np.random.default_rng(seed) with the seed as a param.
+#  * Check yourself with tests/strategy_conformance.py (check_strategy).
+
+import numpy as np
+import pandas as pd
+
+
+class MeanAboveMedian:
+    name = "example_above_rolling_median"
+    defaults = {"window": 50}
+    space = {"window": [20, 50, 100]}
+    uses_short = False
+
+    def warmup(self, params):
+        return int(params["window"])
+
+    def positions(self, frame, params, ppy):
+        unknown = set(params) - set(self.defaults)
+        if unknown:
+            raise ValueError(f"unknown params {sorted(unknown)}")
+        w = int({**self.defaults, **params}["window"])
+        c = frame["adj_close"].astype(float)
+        sig = (c > c.rolling(w).median()).astype(float)   # long when above rolling median
+        sig.iloc[: w - 1] = 0.0
+        return sig
+
+
+STRATEGY = MeanAboveMedian()

@@ -1,0 +1,24 @@
+{
+  "goal": "All non-deep §5 models produce sample-based probabilistic forecasts; POST /forecast scores them on a rolling-origin holdout with RMSE/MAE/MAPE/direction/CRPS/pinball/coverage/PIT/Winkler/DM vs random walk, with optional conformal recalibration; calibration verified on simulated DGPs and computed on real SPY/BTC holdouts",
+  "registry": {
+    "random_walk": "models.baselines:RandomWalk", "drift": "models.baselines:Drift", "hist_mean": "models.baselines:HistMean",
+    "arima": "models.classical:ARIMAModel", "ets": "models.classical:ETSModel",
+    "garch_vol": "models.volmodels:GarchVol", "bayes_drift": "models.volmodels:BayesDrift", "hybrid_mc": "models.volmodels:HybridMC",
+    "quantile_reg": "models.ml:QuantileReg", "lightgbm": "models.ml:LightGBMQuantile", "random_forest": "models.ml:RandomForestQuantile",
+    "ensemble": "models.ensemble:Ensemble",
+    "lstm": "models.deep:LSTM", "gru": "models.deep:GRU", "tft_lite": "models.deep:TFTLite"
+  },
+  "waves": [
+    {"wave": 1, "name": "3b", "tasks": [
+      {"id": "w3-metrics", "owns": ["backend/metrics/__init__.py", "backend/metrics/forecast.py", "backend/tests/test_metrics_forecast.py"], "verify": "pytest tests/test_metrics_forecast.py"},
+      {"id": "w3-framework", "hard": true, "owns": ["backend/models/__init__.py", "backend/models/registry.py", "backend/models/features.py", "backend/models/evaluate.py", "backend/models/conformal.py", "backend/models/baselines.py", "backend/models/_common.py", "backend/tests/test_models_framework.py", "backend/tests/test_models_baselines.py", "backend/tests/model_conformance.py", "backend/tests/test_model_conformance.py"], "verify": "pytest tests/test_models_framework.py tests/test_models_baselines.py tests/test_model_conformance.py"},
+      {"id": "w3-classical", "owns": ["backend/models/classical.py", "backend/tests/test_models_classical.py"], "verify": "pytest tests/test_models_classical.py"},
+      {"id": "w3-vol", "owns": ["backend/models/volmodels.py", "backend/tests/test_models_vol.py"], "verify": "pytest tests/test_models_vol.py"}
+    ]},
+    {"wave": 2, "name": "3c", "tasks": [
+      {"id": "w3-ml", "hard": true, "owns": ["backend/models/ml.py", "backend/tests/test_models_ml.py"], "depends_on": ["w3-framework"], "verify": "pytest tests/test_models_ml.py"},
+      {"id": "w3-ensemble", "owns": ["backend/models/ensemble.py", "backend/tests/test_models_ensemble.py"], "depends_on": ["w3-framework", "w3-metrics"], "verify": "pytest tests/test_models_ensemble.py"},
+      {"id": "w3-api", "hard": true, "owns": ["backend/api/services/forecast.py", "backend/api/routes/forecast.py", "backend/tests/test_api_forecast.py"], "depends_on": ["w3-framework", "w3-metrics"], "verify": "pytest tests/test_api_forecast.py"}
+    ]}
+  ]
+}

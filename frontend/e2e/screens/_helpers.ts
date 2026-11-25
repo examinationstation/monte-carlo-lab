@@ -1,0 +1,154 @@
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
+
+export const VIEW_IDS = [
+  'simulate', 'distribution', 'compare', 'forecast', 'backtest',
+  'optimiser', 'regime', 'convergence', 'history', 'console',
+] as const
+export type ViewId = (typeof VIEW_IDS)[number]
+
+/** Startup race: the Vite proxy answers 502 before the backend is ready. Not an app error. */
+const STARTUP_RACE = /\/api\/(engines|symbols)|502 \(Bad Gateway\)|Bad Gateway/i
+
+/** Collects console / page errors in every test and asserts there are none at the end. */
+export const test = base.extend<{ consoleErrors: string[] }>({
+  consoleErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = []
+      page.on('console', (m) => {
+        if (m.type() !== 'error') return
+        const loc = m.location()?.url ?? ''
+        const text = m.text()
+        if (STARTUP_RACE.test(text) || STARTUP_RACE.test(loc)) return
+        errors.push(`console: ${text} @ ${loc}`)
+      })
+      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+      await use(errors)
+      expect(errors, 'console errors').toEqual([])
+    },
+    { auto: true },
+  ],
+})
+export { expect }
+
+/** Wait until the backend answers through the Vite proxy. */
+export async function backendReady(page: Page) {
+  await expect
+    .poll(async () => (await page.request.get('/api/health').catch(() => null))?.status() ?? 0, { timeout: 60_000 })
+    .toBe(200)
+}
+
+/** Open the app at a view by hash (full page load). */
+export async function openView(page: Page, id: ViewId) {
+  await backendReady(page)
+  await page.goto(`/#/${id}`)
+  await expect(page.locator(`[data-view="${id}"]`)).toBeVisible()
+}
+
+/** The active view's container. */
+export const view = (page: Page, id: ViewId): Locator => page.locator(`[data-view="${id}"]`)
+
+/** Switch view through the hash (keeps SPA state, like a nav click). */
+export async function goHash(page: Page, id: ViewId) {
+  await page.evaluate((v) => { location.hash = `/${v}` }, id)
+  await expect(view(page, id)).toBeVisible()
+}
+
+export const runBtn = (page: Page) => page.getByRole('button', { name: 'Run', exact: true })
+
+/** Plotly charts in `scope` that have drawn traces and have a real size. */
+export async function expectPlots(scope: Locator, min = 1) {
+  const plots = scope.locator('.js-plotly-plot')
+  await expect.poll(() => plots.count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(min)
+  await expect
+    .poll(
+      () =>
+        plots.evaluateAll((els) =>
+          els.every((e: any) => {
+            const r = (e as HTMLElement).getBoundingClientRect()
+            return Array.isArray(e.data) && e.data.length > 0 && r.width > 50 && r.height > 50
+          }),
+        ),
+      { timeout: 20_000 },
+    )
+    .toBe(true)
+}
+
+/** Simulate view: SPY, 2016 onward, 1000 paths (slider minimum), run and wait for the result. */
+export async function runSimulate(page: Page, opts: { engine?: string; seed?: number } = {}) {
+  const sim = view(page, 'simulate')
+  await sim.locator('#cb-start').fill('2016-01-01')
+  await sim.locator('#cb-end').fill('2026-01-01')
+  await sim.getByLabel('Number of paths').fill('0')
+  if (opts.engine) {
+    await expect(sim.locator(`#cb-engine option[value="${opts.engine}"]`)).toBeEnabled()
+    await sim.locator('#cb-engine').selectOption(opts.engine)
+  }
+  if (opts.seed != null) await sim.locator('#cb-seed').fill(String(opts.seed))
+  const [resp] = await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 60_000 }),
+    sim.getByRole('button', { name: 'Run', exact: true }).click(),
+  ])
+  expect(resp.status()).toBe(200)
+  await expect(sim.getByTestId('meta-line')).toContainText(`engine ${opts.engine ?? 'gbm'}`, { timeout: 30_000 })
+  await expect(sim.getByTestId('stat-card')).toHaveCount(8)
+}
+
+/** Forecast Lab: random_walk + drift, horizon 5, holdout 60, step 5, 200 samples. */
+export async function runForecast(page: Page) {
+  const f = view(page, 'forecast')
+  await f.getByLabel('Start date (optional)').fill('2016-01-01')
+  await f.getByLabel('End date (optional)').fill('2026-01-01')
+  for (const m of ['arima', 'lightgbm']) {
+    const cb = f.getByRole('checkbox', { name: m, exact: true })
+    if (await cb.count()) await cb.setChecked(false)
+  }
+  await f.getByLabel('Horizon (days)').fill('5')
+  await f.getByLabel('Holdout (days)').fill('60')
+  await f.getByLabel('Step (days)').fill('5')
+  await f.getByLabel('Samples').fill('200')
+  await expect(f.getByTestId('estimate-text')).toBeVisible({ timeout: 20_000 })
+  await f.getByRole('button', { name: 'Run forecast' }).click()
+  await expect(f.getByTestId('forecast-results')).toBeVisible({ timeout: 60_000 })
+}
+
+/** Optimiser: sma_cross on a 2x2 grid. */
+export async function runOptimiser(page: Page) {
+  const o = view(page, 'optimiser')
+  await o.getByLabel('Start date (optional)').fill('2016-01-01')
+  await o.getByLabel('End date (optional)').fill('2026-01-01')
+  await expect(o.getByLabel('fast values')).toBeVisible()
+  await o.getByLabel('fast values').fill('10, 20')
+  await o.getByLabel('slow values').fill('100, 200')
+  await expect(o.getByTestId('cell-count')).toContainText('4 grid cells')
+  await o.getByRole('button', { name: 'Run optimiser' }).click()
+  await expect(o.getByTestId('optimise-results')).toBeVisible({ timeout: 90_000 })
+}
+
+/** Engine compare: gbm + merton at 1000 paths. */
+export async function runCompare(page: Page) {
+  const c = view(page, 'compare')
+  await c.getByLabel('Paths per engine').fill('1000')
+  await expect(c.getByRole('checkbox', { name: 'gbm', exact: true })).toBeChecked()
+  await expect(c.getByRole('checkbox', { name: 'merton', exact: true })).toBeChecked()
+  await c.getByRole('button', { name: 'Run comparison' }).click()
+  await expect(c.getByTestId('tail-row')).toHaveCount(2, { timeout: 60_000 })
+}
+
+/** Backtest Studio: choose strategy/mode and fill mode params (labels are the raw param names). */
+export async function backtestSetup(
+  page: Page,
+  o: { strategy?: string; mode: string; start?: string; modeParams?: Record<string, string> },
+) {
+  const b = view(page, 'backtest')
+  await expect(b.getByRole('button', { name: 'Run backtest' })).toBeVisible()
+  await b.getByLabel('Start', { exact: true }).fill(o.start ?? '2016-01-01')
+  await b.getByLabel('End', { exact: true }).fill('2026-01-01')
+  if (o.strategy) await b.getByLabel('Strategy', { exact: true }).selectOption(o.strategy)
+  await b.getByLabel('Mode', { exact: true }).selectOption(o.mode)
+  for (const [k, v] of Object.entries(o.modeParams ?? {})) {
+    const jsonField = b.getByLabel(`${k} (JSON)`)
+    if (await jsonField.count()) await jsonField.fill(v)
+    else await b.getByTestId('mode-params').getByLabel(k, { exact: true }).fill(v)
+  }
+  return b
+}

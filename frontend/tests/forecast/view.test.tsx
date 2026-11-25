@@ -1,0 +1,210 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
+
+const mocks = vi.hoisted(() => ({
+  react: vi.fn(() => Promise.resolve()),
+  purge: vi.fn(),
+  downloadImage: vi.fn(() => Promise.resolve('')),
+  resize: vi.fn(),
+  models: vi.fn(),
+  engines: vi.fn(),
+  estimate: vi.fn(),
+  forecast: vi.fn(),
+  forecastBackground: vi.fn(),
+  origins: vi.fn(),
+}))
+
+vi.mock('plotly.js-dist-min', () => {
+  const api = { react: mocks.react, purge: mocks.purge, downloadImage: mocks.downloadImage, Plots: { resize: mocks.resize } }
+  return { default: api, ...api }
+})
+
+vi.mock('../../src/api/client', async (orig) => {
+  const m = await orig<typeof import('../../src/api/client')>()
+  return {
+    ...m,
+    api: {
+      ...m.api,
+      models: mocks.models, engines: mocks.engines, forecastEstimate: mocks.estimate,
+      forecast: mocks.forecast, forecastBackground: mocks.forecastBackground, origins: mocks.origins,
+    },
+  }
+})
+
+import ForecastView from '../../src/views/forecast'
+import { ApiError } from '../../src/api/client'
+import { ARIMA, DRIFT, LGBM, RW, makeForecast, originsResponse } from './fixture'
+
+const MODELS = [
+  { name: 'random_walk', available: true, description: 'Baseline' },
+  { name: 'drift', available: true, description: 'Drift' },
+  { name: 'arima', available: true, description: 'ARIMA' },
+  { name: 'lightgbm', available: true, description: 'LGBM' },
+  { name: 'ensemble', available: true, description: 'Ensemble' },
+  { name: 'lstm', available: false, description: 'needs torch' },
+]
+
+beforeEach(() => {
+  Object.values(mocks).forEach((m) => m.mockClear())
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as unknown as HTMLCanvasElement['getContext'])
+  mocks.models.mockResolvedValue(MODELS)
+  mocks.engines.mockResolvedValue([
+    { name: 'gbm', available: true, param_keys: [], supports_antithetic: true, supports_qmc: false, multi_asset: false, description: 'GBM' },
+    { name: 'copula', available: true, param_keys: [], supports_antithetic: false, supports_qmc: false, multi_asset: true, description: 'Copula' },
+  ])
+  mocks.estimate.mockResolvedValue({ est_seconds: 3.2, origins: 12, fits: 52 })
+  mocks.origins.mockImplementation((_id: string, p: { model: string; offset: number; limit: number }) =>
+    Promise.resolve(originsResponse(p.model, 60, p.offset, p.limit)),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('Forecast view', () => {
+  it('shows the empty state and the model list with unavailable reasons', async () => {
+    render(<ForecastView />)
+    expect(screen.getByTestId('empty-state')).toHaveTextContent('No forecast yet')
+    const rw = await screen.findByRole('checkbox', { name: /random_walk/ })
+    expect(rw).toBeChecked()
+    expect(rw).toBeDisabled()
+    const lstm = screen.getByRole('checkbox', { name: /lstm/ })
+    expect(lstm).toBeDisabled()
+    expect(screen.getByText(/unavailable: needs torch/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'MC engine: gbm' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'MC engine: copula' })).toBeNull()
+  })
+
+  it('shows the cost estimate and the conformal warning for default settings', async () => {
+    render(<ForecastView />)
+    await waitFor(() => expect(screen.getByTestId('estimate-text')).toHaveTextContent('Estimated 3.2 s · 12 origins per model · 52 fits'))
+    expect(screen.getByText(/conformal will rarely engage; use step ≤ 5 or a longer holdout/)).toBeInTheDocument()
+    const req = mocks.estimate.mock.calls[0][0]
+    expect(req.models[0]).toBe('random_walk')
+    expect(req.data.symbol).toBe('SPY')
+  })
+
+  it('warns about the ensemble and clears the conformal warning with a small step', async () => {
+    render(<ForecastView />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: /^ensemble/ }))
+    expect(screen.getByText(/ensemble.*slow/i)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Step (days)'), { target: { value: '5' } })
+    expect(screen.queryByText(/conformal will rarely engage/)).toBeNull()
+  })
+
+  it('shows an estimate failure inline', async () => {
+    mocks.estimate.mockRejectedValue(new ApiError(422, 'model lstm is unavailable'))
+    render(<ForecastView />)
+    await waitFor(() => expect(screen.getByText(/Estimate failed: model lstm is unavailable/)).toBeInTheDocument())
+  })
+
+  it('runs and renders every result section from a realistic fixture', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, ARIMA, RW, LGBM]))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    await screen.findByTestId('forecast-results')
+
+    expect(screen.getAllByText('SAMPLE').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByTestId('warning-list')).toHaveTextContent('conformal recalibration applies')
+    expect(screen.getByTestId('warning-list')).toHaveTextContent('lightgbm: lightgbm: few training rows')
+    expect(screen.getByTestId('models-vs-actual')).toBeInTheDocument()
+
+    const board = screen.getByTestId('leaderboard')
+    const rows = within(board).getAllByRole('row')
+    expect(rows).toHaveLength(5)
+    expect(rows[1]).toHaveTextContent('drift') // lowest CRPS first
+    expect(rows[1]).toHaveTextContent('significantly better than random walk (survives Bonferroni)')
+    expect(rows[2]).toHaveTextContent('arima')
+    expect(rows[2]).toHaveTextContent('fails Bonferroni')
+    expect(within(board).getByText('lightgbm').closest('tr')).toHaveTextContent('no significant difference')
+    expect(within(board).getByRole('columnheader', { name: 'Cov 90 (exp 0.90)' })).toBeInTheDocument()
+    expect(within(board).getByRole('columnheader', { name: 'Lower CRPS than RW' })).toBeInTheDocument()
+    expect(within(board).queryByRole('columnheader', { name: 'Beats RW' })).toBeNull()
+    expect(screen.getByText('Lower CRPS alone is not evidence; see the DM test.')).toBeInTheDocument()
+    expect(screen.getByTestId('significance-summary')).toHaveTextContent('0.05/3 = 0.0167')
+
+    expect(screen.getByTestId('conformal-table')).toHaveTextContent('applied to 4 of 25 origins')
+    expect(screen.getByTestId('pit-chart')).toBeInTheDocument()
+    expect(screen.getByTestId('crps-horizon')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Export PNG').length).toBeGreaterThanOrEqual(3)
+    expect(screen.getByLabelText('Export crps-leaderboard CSV')).toBeInTheDocument()
+    expect(screen.getByLabelText('Export crps-leaderboard PNG')).toBeInTheDocument()
+  })
+
+  it('drill-down pages through /origins for the selected model', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    await screen.findByTestId('origins-range')
+    expect(mocks.origins).toHaveBeenLastCalledWith('run_fc_1', { model: 'drift', offset: 0, limit: 25 })
+    expect(screen.getByTestId('origins-range')).toHaveTextContent('Origins 1–25 of 60')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(screen.getByTestId('origins-range')).toHaveTextContent('Origins 26–50 of 60'))
+    expect(mocks.origins).toHaveBeenLastCalledWith('run_fc_1', { model: 'drift', offset: 25, limit: 25 })
+    fireEvent.change(screen.getByLabelText('Drill-down model'), { target: { value: 'random_walk' } })
+    await waitFor(() => expect(mocks.origins).toHaveBeenLastCalledWith('run_fc_1', { model: 'random_walk', offset: 0, limit: 25 }))
+  })
+
+  it('shows the API detail on a failed run', async () => {
+    mocks.forecast.mockRejectedValue(new ApiError(422, 'no data for ZZZZ'))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    const err = await screen.findByTestId('error-state')
+    expect(err).toHaveTextContent('no data for ZZZZ')
+  })
+
+  it('shows Cancelled (not an error) when a running forecast is cancelled', async () => {
+    mocks.forecast.mockImplementation(() => new Promise(() => {}))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    const c = await screen.findByTestId('cancelled')
+    expect(c).toHaveTextContent('Cancelled')
+    expect(screen.queryByTestId('error-state')).toBeNull()
+  })
+
+  it('shows an error state when the origin fetch fails', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
+    mocks.origins.mockRejectedValue(new ApiError(404, 'no per-origin records for run run_fc_1'))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    await waitFor(() => expect(screen.getByText(/no per-origin records for run run_fc_1/)).toBeInTheDocument())
+  })
+
+  it('an empty result (no scores) renders without crashing', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([], { actual: [], actual_dates: [], series: [] }))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    await screen.findByTestId('forecast-results')
+    expect(screen.getByTestId('significance-summary')).toHaveTextContent('No Diebold-Mariano')
+    expect(screen.getByText('No price data')).toBeInTheDocument()
+  })
+})
+
+describe('Forecast view 375 px layout (class/style checks; jsdom cannot measure)', () => {
+  it('every grid level can shrink and only the table scrolls', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, ARIMA, RW, LGBM]))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    const res = await screen.findByTestId('forecast-results')
+    const single = (el: HTMLElement) => {
+      expect(el.style.gridTemplateColumns).toMatch(/^minmax\(0(px)?, 1fr\)$/)
+      expect(el.style.minWidth).toBe('0px')
+    }
+    single(screen.getByTestId('forecast-root'))
+    single(res)
+    single(screen.getByRole('form', { name: 'Forecast settings' }))
+    res.querySelectorAll('section:not([data-testid="warning-list"])').forEach((s) => single(s as HTMLElement))
+    const scroller = within(screen.getByTestId('leaderboard')).getByRole('table').parentElement!
+    expect(scroller.className).toContain('overflow-x-auto')
+    expect(scroller.style.maxWidth).toBe('100%')
+  })
+})

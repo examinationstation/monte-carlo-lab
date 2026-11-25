@@ -1,0 +1,237 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+
+const mocks = vi.hoisted(() => ({
+  react: vi.fn(() => Promise.resolve()),
+  purge: vi.fn(),
+}))
+vi.mock('plotly.js-dist-min', () => {
+  const a = { react: mocks.react, purge: mocks.purge, restyle: vi.fn(), downloadImage: vi.fn(), Plots: { resize: vi.fn() } }
+  return { default: a, ...a }
+})
+
+import { ApiError, api } from '../../src/api/client'
+import BacktestView from '../../src/views/backtest'
+import Results, { FoldsTable, MetricGrid, StressTable } from '../../src/views/backtest/Results'
+import { PboGauge } from '../../src/charts/backtest/BacktestCharts'
+import { MODES, SCENARIOS, STRATEGIES, cpcvResult, makeFolds, makeResult, mcResult, permutationResult, stressResult } from './fixtures'
+import type { BacktestResult } from '../../src/api/client'
+
+beforeEach(() => {
+  mocks.react.mockClear()
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as unknown as HTMLCanvasElement['getContext'])
+  vi.spyOn(api, 'backtestStrategies').mockResolvedValue(STRATEGIES)
+  vi.spyOn(api, 'backtestModes').mockResolvedValue(MODES)
+  vi.spyOn(api, 'backtestScenarios').mockResolvedValue(SCENARIOS)
+  vi.spyOn(api, 'backtestEstimate').mockResolvedValue({ est_seconds: 1 })
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+async function ready() {
+  render(<BacktestView />)
+  await screen.findByRole('form', { name: 'Backtest settings' })
+}
+const run = () => fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }))
+
+describe('form generation', () => {
+  it('generates strategy params, mode params and costs from the catalogue', async () => {
+    await ready()
+    expect(screen.getByLabelText('fast')).toHaveValue(50)
+    expect(screen.getByLabelText('slow')).toHaveValue(200)
+    expect(screen.getByLabelText('train_bars')).toHaveValue(504)
+    expect(screen.getByLabelText('scheme')).toHaveValue('rolling')
+    expect(screen.getByLabelText('param_grid (JSON)')).toHaveValue('{}')
+    expect(screen.getByLabelText('Notional (account size)')).toHaveValue(100000)
+    expect(screen.getByText(/depends on notional versus the asset/)).toBeInTheDocument()
+    expect(screen.getByText(/Window sizes are in rows/)).toBeInTheDocument()
+  })
+  it('switching strategy regenerates params; string params are selects', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Strategy'), { target: { value: 'bollinger' } })
+    expect(screen.queryByLabelText('fast')).toBeNull()
+    expect(screen.getByLabelText('period')).toHaveValue(20)
+    const sel = screen.getByLabelText('mode', { selector: 'select' })
+    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['breakout', 'reversion'])
+  })
+  it('allow short is disabled with a tooltip unless uses_short', async () => {
+    await ready()
+    const box = screen.getByLabelText('Allow short')
+    expect(box).toBeDisabled()
+    expect(box.closest('span[title]')).toHaveAttribute('title', expect.stringMatching(/never goes short/))
+    fireEvent.change(screen.getByLabelText('Strategy'), { target: { value: 'rsi_mr' } })
+    expect(screen.getByLabelText('Allow short')).toBeEnabled()
+  })
+  it('mode change regenerates mode params; stress lists scenarios; split shows the warning', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'stress' } })
+    expect(screen.getByLabelText(/COVID-19 crash/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'split' } })
+    expect(screen.getByTestId('split-warning')).toHaveTextContent(/Least trustworthy/)
+    expect(screen.getByLabelText('train_fraction')).toHaveValue(0.7)
+  })
+})
+
+describe('states', () => {
+  it('shows a skeleton then the empty state', async () => {
+    render(<BacktestView />)
+    expect(screen.getByTestId('skeleton')).toBeInTheDocument()
+    await screen.findByTestId('empty-state')
+    expect(screen.getByText(/No backtest yet/)).toBeInTheDocument()
+  })
+  it('catalogue error shows the API detail', async () => {
+    vi.spyOn(api, 'backtestStrategies').mockRejectedValue(new ApiError(500, 'boom detail'))
+    render(<BacktestView />)
+    expect(await screen.findByText('boom detail')).toBeInTheDocument()
+  })
+  it('422 detail is displayed verbatim', async () => {
+    vi.spyOn(api, 'backtest').mockRejectedValue(new ApiError(422, "mode_params for 'cpcv': C(n_groups, n_test_groups) > 500 splits"))
+    await ready()
+    run()
+    expect(await screen.findByText(/C\(n_groups, n_test_groups\) > 500 splits/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
+  it('a cancelled run shows Cancelled, not an error', async () => {
+    vi.spyOn(api, 'backtest').mockRejectedValue(new ApiError(409, 'cancelled'))
+    await ready()
+    run()
+    expect(await screen.findByTestId('cancelled')).toHaveTextContent('Cancelled')
+    expect(screen.queryByTestId('error-state')).toBeNull()
+  })
+  it('form validation blocks the request', async () => {
+    const spy = vi.spyOn(api, 'backtest')
+    await ready()
+    fireEvent.change(screen.getByLabelText('Symbol'), { target: { value: '' } })
+    run()
+    expect(await screen.findByText(/Symbol is required/)).toBeInTheDocument()
+    expect(spy).not.toHaveBeenCalled()
+  })
+  it('runs and renders results', async () => {
+    const spy = vi.spyOn(api, 'backtest').mockResolvedValue(makeResult())
+    await ready()
+    run()
+    await screen.findByTestId('bt-results')
+    expect(spy).toHaveBeenCalledOnce()
+    const sent = spy.mock.calls[0][0] as unknown as Record<string, unknown>
+    expect(sent.strategy).toBe('sma_cross')
+    expect(screen.getByTestId('headline-period')).toHaveTextContent(/OOS-stitched/)
+  })
+})
+
+describe('results', () => {
+  it('walk-forward: all metric groups, benchmark toggle, charts drawn', () => {
+    render(<Results r={makeResult()} />)
+    for (const g of ['Return', 'Risk', 'Trades', 'Overfitting']) expect(screen.getByRole('heading', { name: g })).toBeInTheDocument()
+    expect(screen.getByText('Show benchmark equity')).toBeInTheDocument()
+    expect(mocks.react).toHaveBeenCalled()
+    // no CV or MC panels for a plain run
+    expect(screen.queryByTestId('sec-pbo')).toBeNull()
+    expect(screen.queryByTestId('sec-dist')).toBeNull()
+  })
+  it('cpcv: label, PBO gauge zone, logit histogram, DSR dash with the warning, null net returns', () => {
+    render(<Results r={cpcvResult()} />)
+    expect(screen.getByTestId('headline-period')).toHaveTextContent('Path 0 of CPCV (one of 5 paths)')
+    expect(screen.getByTestId('pbo-zone')).toHaveTextContent('PBO 0.62: Likely overfit')
+    expect(screen.getByTestId('bt-pbo-hist')).toBeInTheDocument()
+    expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('CPCV path Sharpes')
+    expect(screen.getByTestId('dsr-note')).toHaveTextContent('Deflated Sharpe unavailable: only 1 trial logged.')
+    const dsr = screen.getAllByTestId('metric-card').find((c) => c.textContent?.startsWith('DSR'))!
+    expect(dsr).toHaveTextContent('—')
+    // folds: net_return null -> dash
+    const rows = within(screen.getByRole('table', { name: 'Folds' })).getAllByRole('row')
+    expect(rows[1]).toHaveTextContent('—')
+    // warnings are listed
+    expect(screen.getByText(/only 1 trial logged/, { selector: 'li' })).toBeInTheDocument()
+  })
+  it('permutation: title, observed Sharpe and p-value', () => {
+    render(<Results r={permutationResult()} />)
+    expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('Null distribution (shuffled)')
+    expect(screen.getByTestId('perm-summary')).toHaveTextContent('Observed Sharpe 0.80; p-value 0.034')
+  })
+  it('mc_paths: bands, ruin probability and drawdown quantiles', () => {
+    render(<Results r={mcResult()} />)
+    expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('Synthetic-path Sharpes')
+    expect(screen.getByTestId('bt-bands')).toBeInTheDocument()
+    const risk = screen.getByTestId('mc-risk')
+    expect(risk).toHaveTextContent('7.0%')
+    expect(risk).toHaveTextContent('−45.0%')
+  })
+  it('stress: table with nulls as dashes', () => {
+    render(<Results r={stressResult()} />)
+    const t = screen.getByRole('table', { name: 'Stress windows' })
+    expect(t).toHaveTextContent('covid_2020')
+    expect(t).toHaveTextContent('−12.0%')
+    expect(within(t).getAllByText('—').length).toBeGreaterThanOrEqual(3)
+  })
+  it('split result shows the least-trustworthy warning', () => {
+    render(<Results r={makeResult({ mode: 'split' })} />)
+    expect(screen.getByTestId('split-result-warning')).toHaveTextContent(/Least trustworthy/)
+    expect(screen.getByTestId('headline-period')).toHaveTextContent(/Test segment/)
+  })
+  it('sample data is labelled', () => {
+    const r = makeResult()
+    render(<Results r={{ ...r, data: { ...r.data, is_sample: true } } as BacktestResult} />)
+    expect(screen.getByTestId('sample-banner')).toHaveTextContent('SAMPLE')
+  })
+})
+
+describe('metrics with nulls', () => {
+  it('renders an em dash for every undefined metric', () => {
+    const base = makeResult()
+    const nulls = Object.fromEntries(Object.entries(base.metrics).map(([k, v]) => [k, typeof v === 'number' && ['n_trades', 'n_obs', 'n_trials'].includes(k) ? v : null]))
+    render(<MetricGrid r={makeResult({ metrics: nulls as BacktestResult['metrics'] })} />)
+    const dashes = screen.getAllByTestId('metric-card').filter((c) => c.textContent?.includes('—'))
+    expect(dashes.length).toBeGreaterThanOrEqual(20)
+    expect(screen.getByTestId('dsr-note')).toHaveTextContent(/undefined/)
+  })
+  it('MinTRL compares to n_obs', () => {
+    render(<MetricGrid r={makeResult()} />)
+    expect(screen.getByText('500 vs 1000 obs')).toBeInTheDocument()
+    expect(screen.getByTestId('mintrl-note')).toHaveTextContent('long enough')
+    cleanup()
+    const r = makeResult()
+    render(<MetricGrid r={{ ...r, metrics: { ...r.metrics, min_track_record_length: 5000 } }} />)
+    expect(screen.getByTestId('mintrl-note')).toHaveTextContent('too short')
+  })
+  it('explains the three n_trials', () => {
+    render(<MetricGrid r={makeResult()} />)
+    expect(screen.getByTestId('ntrials-explain').querySelectorAll('li')).toHaveLength(3)
+    expect(screen.getByText('n_trials logged').closest('[data-testid="metric-card"]')).toHaveAttribute('title', expect.stringMatching(/three meanings/))
+  })
+})
+
+describe('PBO gauge and tables', () => {
+  it.each([[0.1, 'Low'], [0.35, 'Moderate'], [0.8, 'Likely overfit']])('zone for %s', (v, label) => {
+    render(<PboGauge pbo={v} />)
+    expect(screen.getByTestId('pbo-zone')).toHaveTextContent(label)
+    expect(screen.getByLabelText('PBO zones')).toHaveTextContent('Moderate (0.2 – 0.5)')
+  })
+  it('null PBO renders a dash', () => {
+    render(<PboGauge pbo={null} />)
+    expect(screen.getByTestId('pbo-zone')).toHaveTextContent('PBO: —')
+  })
+  it('virtualises 500 CPCV folds', () => {
+    render(<FoldsTable folds={makeFolds(500)} />)
+    const table = screen.getByRole('table', { name: 'Folds' })
+    expect(table).toHaveAttribute('aria-rowcount', '501')
+    const rows = within(table).getAllByRole('row')
+    expect(rows.length).toBeLessThan(40)
+    const scroller = screen.getByTestId('folds-scroll')
+    scroller.scrollTop = 40 * 300
+    fireEvent.scroll(scroller)
+    expect(within(table).getAllByRole('row').some((r) => r.getAttribute('aria-rowindex') === '302')).toBe(true)
+  })
+  it('draws train segments and the test range on the mini timeline', () => {
+    render(<FoldsTable folds={makeFolds(2)} />)
+    const svg = screen.getAllByTestId('mini-timeline')[0]
+    expect(svg.querySelectorAll('rect[data-kind="train"]')).toHaveLength(2)
+    expect(svg.querySelectorAll('rect[data-kind="test"]')).toHaveLength(1)
+  })
+  it('empty folds and stress', () => {
+    render(<><FoldsTable folds={[]} /><StressTable rows={[]} /></>)
+    expect(screen.getByText('No folds for this mode.')).toBeInTheDocument()
+    expect(screen.getByText(/No stress windows/)).toBeInTheDocument()
+  })
+})
