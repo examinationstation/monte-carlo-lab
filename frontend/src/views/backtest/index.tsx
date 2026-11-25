@@ -2,7 +2,7 @@ import { FlaskConical, Play, Dices } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, type BacktestRequest, type BacktestResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
-import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Skeleton } from '../../components'
+import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Section, Skeleton } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { BacktestForm } from './BacktestForm'
 import Results from './Results'
@@ -103,7 +103,9 @@ export default function BacktestView() {
       }}
     >
       <PageHeader view="backtest" />
-      <BacktestForm form={form} setForm={setForm} strategies={cat.strategies} modes={cat.modes} scenarios={cat.scenarios} onRun={() => run()} running={busy} estSeconds={estSeconds} />
+      <Section id="settings" title="Settings" reveal={false}>
+        <BacktestForm form={form} setForm={setForm} strategies={cat.strategies} modes={cat.modes} scenarios={cat.scenarios} onRun={() => run()} running={busy} estSeconds={estSeconds} />
+      </Section>
       {formErrors.length > 0 && <ErrorState title="Check the form" detail={formErrors.join(' ')} />}
       {busy && (
         <>
@@ -124,7 +126,7 @@ export default function BacktestView() {
         <EmptyState
           icon={FlaskConical}
           title="No backtest yet"
-          hint="Pick a strategy and a validation mode, then press Run backtest. Walk-forward, purged k-fold and CPCV report out-of-sample results."
+          hint="Pick a strategy and a validation mode, then run. Walk-forward, purged k-fold and CPCV are out-of-sample."
           actions={quickActions}
         />
       )}

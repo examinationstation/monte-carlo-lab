@@ -6,7 +6,7 @@ import {
 import { api, type ConsoleInfo } from '../../api/client'
 import type { components } from '../../api/types'
 import {
-  Badge, Button, EmptyState, ErrorState, Icon, PageHeader, Skeleton, StatGrid, StatTile, type LucideIcon, type Tone,
+  Badge, Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Section, Skeleton, StatGrid, StatTile, type LucideIcon, type Tone,
 } from '../../components'
 import { renderMarkdown } from './markdown'
 
@@ -94,7 +94,8 @@ export default function ConsoleView() {
       />
       <p className="flex items-center gap-2 text-sm text-muted">
         <Icon icon={BookOpenCheck} size={16} />
-        Read-only view of docs/. Nothing here writes to the project.
+        Read-only view of docs/.
+        <InfoTip text="Nothing here writes to the project." />
       </p>
 
       {info === null && error === null && <Skeleton lines={5} label="Loading console" />}
@@ -135,6 +136,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+      <Section id="overview" title="Overview" reveal={false}>
       <StatGrid min={170}>
         <StatTile
           label="Waves done"
@@ -158,7 +160,9 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
           help="Reports found in docs/verify/."
         />
       </StatGrid>
+      </Section>
 
+      <Section id="waves" title="Waves" reveal={false}>
       <section aria-label="Wave status" className="glass grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 p-4">
         <SectionTitle icon={Flag}>Waves</SectionTitle>
         {info.waves.length > 0 ? (
@@ -240,7 +244,9 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
           {info.next_step ? info.next_step : 'No NEXT line in docs/PLAN.md.'}
         </p>
       </section>
+      </Section>
 
+      <Section id="reports" title="Reports" reveal={false}>
       <section aria-label="Verifier reports" className="glass grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-4">
         <SectionTitle icon={ShieldCheck}>Verifier reports</SectionTitle>
         {info.reports.length === 0 ? (
@@ -255,7 +261,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                     <button
                       type="button"
                       aria-pressed={active}
-                      className="lift flex w-full cursor-pointer items-center justify-between gap-2 rounded-control border px-3 py-2 text-left text-sm"
+                      className="lift flex w-full cursor-pointer transition-colors hover:bg-hover items-center justify-between gap-2 rounded-control border px-3 py-2 text-left text-sm"
                       style={{
                         borderColor: active ? 'var(--accent)' : 'var(--border)',
                         background: active ? 'var(--hover)' : 'transparent',
@@ -282,9 +288,12 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
           </div>
         )}
       </section>
+      </Section>
 
+      <Section id="notes" title="Notes" reveal={false} className="grid gap-5">
       <MarkdownPanel title="Clarifications" icon={HelpCircle} source={info.clarifications} />
       <MarkdownPanel title="Lessons" icon={Lightbulb} source={info.lessons} />
+      </Section>
     </div>
   )
 }

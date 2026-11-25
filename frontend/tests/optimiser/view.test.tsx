@@ -24,6 +24,7 @@ const STRATS = [
 ]
 
 beforeEach(() => {
+  sessionStorage.clear()
   Object.values(mocks).forEach((m) => m.mockClear())
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as unknown as HTMLCanvasElement['getContext'])
   vi.spyOn(api, 'backtestStrategies').mockResolvedValue(STRATS)
@@ -105,6 +106,31 @@ describe('Optimiser view', () => {
     expect(labels.some((t) => t?.includes('DSR') && t.includes('0.610'))).toBe(true)
     // heatmap drawn with the 4x4 surface; toggling to 3D redraws as a surface trace
     await waitFor(() => expect(heatmapCalls().length).toBeGreaterThan(0))
+  })
+
+  it('submits the default request unchanged with Advanced closed', async () => {
+    const opt = vi.spyOn(api, 'optimise').mockResolvedValue(makeResult())
+    await ready()
+    expect(screen.getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-expanded', 'false')
+    await run()
+    await screen.findByTestId('optimise-results')
+    expect(opt.mock.calls[0][0]).toEqual({
+      data: { symbol: 'SPY' },
+      strategy: 'sma_cross',
+      strategy_params: expect.any(Object),
+      n_trials: 1,
+      space: { fast: [10, 20, 50], slow: [100, 150, 200] },
+      method: 'grid',
+      objective: 'sharpe',
+      oos_fraction: 0.3,
+      costs: { commission_bps: 1, slippage_bps: 2, spread_bps: 1, impact_coef: 0, borrow_bps_annual: 0, funding_bps_daily: 0, notional: 100000 },
+    })
+    for (const id of ['warnings', 'surface', 'key-numbers', 'overfitting', 'trials']) expect(document.getElementById(id), id).not.toBeNull()
+  })
+
+  it('keeps advanced fields (dates, OOS, costs) in the DOM while closed', async () => {
+    await ready()
+    for (const l of ['Start date (optional)', 'Held-out fraction (OOS)', 'Commission (bps)']) expect(screen.getByLabelText(l)).toBeInTheDocument()
   })
 
   it('toggles to the 3D surface', async () => {

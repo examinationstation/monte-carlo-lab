@@ -7,7 +7,7 @@ import { motion } from 'framer-motion'
 import { PathFan, fanXRange } from '../charts'
 import { TerrainChart, buildTerrain } from '../charts/terrain'
 import { chart } from './chartLookup'
-import { ChartCard, EmptyState, ErrorState, Icon, Segmented, Skeleton, StatGrid, StatTile, useIsMobile, type ChartMode } from '../components'
+import { ChartCard, EmptyState, ErrorState, Icon, Section, Segmented, Skeleton, StatGrid, StatTile, useIsMobile, type ChartMode } from '../components'
 import type { SimResult } from '../api/client'
 import { useSimStore } from '../state/simStore'
 import type { SimRun } from './useSimulate'
@@ -122,7 +122,7 @@ function ModelDetails({ children }: { children: ReactNode }) {
         <Icon icon={open ? ChevronDown : ChevronRight} size={16} className="text-muted" />
         <Icon icon={Network} size={16} className="text-accent" />
         Model details
-        <span className="ml-auto hidden text-xs font-normal text-muted sm:inline">Fitted parameters and diagnostics</span>
+        <span className="ml-auto hidden text-xs font-normal text-muted sm:inline">Fitted parameters</span>
       </button>
       {open && <div className="mt-3 min-w-0 overflow-x-auto">{children}</div>}
     </section>
@@ -240,17 +240,20 @@ function Result({ r }: { r: SimResult }) {
           SAMPLE DATA — synthetic series, not real market prices
         </div>
       )}
+      <Section id="sim-key" title="Key numbers" reveal={false}>
       <StatGrid min={mobile ? 140 : 230}>
         {statTiles(r).map((c) => (
           <StatTile key={c.label} testId="stat-card" label={c.label} value={c.value} format={fmtPct} icon={c.icon} tone={c.tone} help={c.help} countUp />
         ))}
       </StatGrid>
+      </Section>
 
+      <Section id="sim-fan" title="Path fan" reveal={false}>
       <ChartCard
         title="Path fan"
         subtitle={sub}
         icon={Waypoints}
-        info="Each faint line is one simulated price path. The shaded bands show where 50% and 90% of the paths fall and the bright line is the median. Switch to 3D to see where the paths bunch up."
+        info="Each faint line is one simulated price path. The shaded bands show where 50% and 90% of the paths fall and the bright line is the median. Switch to 3D to see where the paths bunch up. In 3D, drag to rotate and scroll to zoom."
         summary={summary}
         mode={mode}
         onModeChange={(m) => pick(m)}
@@ -277,8 +280,8 @@ function Result({ r }: { r: SimResult }) {
         footer={
           mode === '3d'
             ? style === 'cloud'
-              ? 'Path cloud: how crowded the price levels are at each step. Drag to rotate, scroll to zoom.'
-              : `Probability terrain: height is the chance density of the price on each day, computed from ${r.display_paths.length.toLocaleString('en-US')} display paths. The ridge is the median.`
+              ? 'Path cloud: how crowded each price level is. Drag to rotate.'
+              : `Terrain: height is price density per day, from ${r.display_paths.length.toLocaleString('en-US')} display paths.`
             : undefined
         }
       >
@@ -300,7 +303,10 @@ function Result({ r }: { r: SimResult }) {
           </>
         )}
       </ChartCard>
+      </Section>
 
+      {(extra.vol || extra.regime || extra.assets || extra.corr) && (
+      <Section id="sim-panels" title="Volatility, regimes, assets" reveal={false} className="grid min-w-0 gap-4">
       {extra.vol && (
         <ChartCard testId="panel-volfan" title="Volatility fan" icon={Waves} fullscreenable={false} isSample={r.data.is_sample}
           info="How volatile the model expects the asset to be over time. A rising band means the model sees stormier days ahead.">
@@ -326,6 +332,10 @@ function Result({ r }: { r: SimResult }) {
         </ChartCard>
       )}
 
+      </Section>
+      )}
+
+      <Section id="sim-details" title="Details" reveal={false} className="grid min-w-0 gap-4">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted" data-testid="meta-line">
         <Icon icon={Clock} size={13} />
         <span>
@@ -337,6 +347,7 @@ function Result({ r }: { r: SimResult }) {
         <DiagnosticsTable {...extra.diag} />
       </ModelDetails>
       <Warnings items={warnings} />
+      </Section>
     </motion.div>
   )
 }
@@ -361,7 +372,7 @@ export function SimulateView({ sim }: { sim: SimRun }) {
       testId="sim-empty"
       icon={Waypoints}
       title="Pick a symbol and press Run"
-      hint="Or press Ctrl+Enter. Results appear here: a fan of possible price paths, the odds of gains and losses, and a 3D view of where the paths concentrate."
+      hint="Or press Ctrl+Enter."
       actions={QUICK_STARTS.map((q) => ({
         label: q.label,
         onClick: () => {

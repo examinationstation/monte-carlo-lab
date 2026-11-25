@@ -108,7 +108,7 @@ export function EngineParams({ result }: { result: SimResult | undefined }) {
         (keys.length > 0 && result ? (
           <div className="mt-4 grid gap-5">
             <p className="text-xs text-muted">
-              These values were fitted to the price history. Change one and press Run to see a what-if; edited fields are marked
+              Fitted to the price history. Edit one and press Run for a what-if; edits are marked
               <Badge tone="warn" className="mx-1">override</Badge>
               and can be reset.
             </p>

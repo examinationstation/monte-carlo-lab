@@ -45,6 +45,7 @@ const MODELS = [
 ]
 
 beforeEach(() => {
+  sessionStorage.clear()
   Object.values(mocks).forEach((m) => m.mockClear())
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as unknown as HTMLCanvasElement['getContext'])
   mocks.models.mockResolvedValue(MODELS)
@@ -72,6 +73,7 @@ describe('Forecast view', () => {
     const lstm = screen.getByRole('checkbox', { name: /lstm/ })
     expect(lstm).toBeDisabled()
     expect(screen.getByText(/unavailable: needs torch/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Advanced/ })) // engines live in the Advanced section
     expect(screen.getByRole('checkbox', { name: 'MC engine: gbm' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'MC engine: copula' })).toBeNull()
   })
@@ -280,5 +282,32 @@ describe('Forecast view 375 px layout (class/style checks; jsdom cannot measure)
     const scroller = within(screen.getByTestId('leaderboard')).getByRole('table').parentElement!
     expect(scroller.className).toContain('overflow-x-auto')
     expect(scroller.style.maxWidth).toBe('100%')
+  })
+})
+
+describe('Forecast view (Wave 9)', () => {
+  it('submits the default request unchanged with Advanced closed', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    expect(screen.getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    await screen.findByTestId('forecast-results')
+    expect(mocks.forecast.mock.calls[0][0]).toEqual({
+      data: { symbol: 'SPY' },
+      models: ['random_walk', 'drift', 'arima', 'lightgbm'],
+      engines: [],
+      horizon_days: 20, holdout_days: 250, step: 20, conformal: true, n_samples: 1000, max_origins: 60,
+    })
+  })
+
+  it('keeps advanced fields in the DOM while closed and exposes the results sections', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    expect(screen.getByLabelText('Step (days)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    await screen.findByTestId('forecast-results')
+    for (const id of ['key-numbers', 'forecasts', 'leaderboard', 'calibration']) expect(document.getElementById(id), id).not.toBeNull()
   })
 })

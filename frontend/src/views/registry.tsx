@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Skeleton } from '../components/Feedback'
+import { SectionScope } from '../components/motion/Section'
 import SimulateRoute from './simulate/index'
 import { VIEWS, type ViewId } from './meta'
 
@@ -47,9 +48,12 @@ function ViewSlot({ id, active }: { id: ViewId; active: boolean }) {
       style={active ? undefined : { display: 'none' }}
       className={`view-enter flex min-w-0 flex-col gap-4`}
     >
-      <Suspense fallback={<Skeleton lines={4} height={48} label="Loading view" />}>
-        <View />
-      </Suspense>
+      {/* One section scope per view: <Section> blocks register here and the "on this page" rail shows for the active view. */}
+      <SectionScope active={active}>
+        <Suspense fallback={<Skeleton lines={4} height={48} label="Loading view" />}>
+          <View />
+        </Suspense>
+      </SectionScope>
     </div>
   )
 }

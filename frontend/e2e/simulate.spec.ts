@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
+/** Opens the form's Advanced disclosure (dates, source, seed, QMC, price levels) when it is closed. */
+async function openAdvanced(page: Page) {
+  const b = page.getByRole('button', { name: /Advanced/ })
+  if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
+}
+
 const EXPECTED_POINTS = 300 * 253 + 299
 
 const chartState = (page: Page) =>
@@ -69,6 +75,7 @@ test('SPY GBM fan renders from real data', async ({ page }) => {
 test('bad symbol shows error', async ({ page }) => {
   await page.goto('/#/simulate')
   await page.getByLabel('Symbol').fill('ZZZZZZZZZZ9')
+  await openAdvanced(page)
   await page.getByLabel('Source').selectOption('yfinance')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
 
@@ -80,6 +87,7 @@ test('bad symbol shows error', async ({ page }) => {
 
 test('sample source shows SAMPLE banner', async ({ page }) => {
   await page.goto('/#/simulate')
+  await openAdvanced(page)
   await page.getByLabel('Source').selectOption('sample')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })

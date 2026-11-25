@@ -1,7 +1,7 @@
 import { AlertTriangle, Boxes, Check, Clock, Database, Hourglass, Layers, Lock, Play, Ruler, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { api, type EngineInfo, type Estimate, type ForecastRequest } from '../../api/client'
-import { Badge, Button, CheckField, Chip, ControlCard, FormSection, Icon, InfoTip, NumberField, TextField } from '../../components'
+import { Advanced, Badge, Button, CheckField, Chip, ControlCard, FormSection, Icon, InfoTip, NumberField, TextField } from '../../components'
 import { expectedOrigins, formWarnings, validateForm } from '../../charts/forecast/helpers'
 import { DEEP_HINT, groupModels, isDeepModel, modelBlurb, modelIcon } from '../../charts/forecast/models'
 
@@ -58,7 +58,7 @@ function PickCard({
         {...(ariaName ? { 'aria-label': ariaName } : { 'aria-labelledby': nameId })} aria-describedby={note ? noteId : undefined}
       />
       <span
-        className={`flex h-full min-w-0 items-start gap-2.5 rounded-control border p-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
+        className={`glass lift flex h-full min-w-0 items-start gap-2.5 rounded-control border p-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
           checked ? 'border-cyan/60 bg-cyan/10' : 'border-line-strong bg-transparent hover:border-cyan/40 hover:bg-hover'
         } ${tone === 'off' ? 'opacity-60' : ''}`}
       >
@@ -180,7 +180,7 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
       title="Forecast settings"
       ariaLabel="Forecast settings"
       icon={SlidersHorizontal}
-      description="Pick a ticker and the models to race. Random walk always runs as the baseline."
+      description="Pick a ticker and models. Random walk always runs."
       onSubmit={() => {
         if (request && !busy) onRun(request)
       }}
@@ -206,16 +206,14 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
         </>
       }
     >
-      <FormSection title="Data" icon={Database} help="Which price history to forecast. Leave the dates empty to use everything available.">
+      <FormSection title="Data" icon={Database} help="Which price history to forecast.">
         <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="SPY or BTC/USD" />
-        <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         <div className="col-span-full flex flex-wrap gap-1.5" role="group" aria-label="Quick tickers">
           {TICKERS.map((t) => <Chip key={t} mono selected={symbol.trim().toUpperCase() === t} onClick={() => setSymbol(t)}>{t}</Chip>)}
         </div>
       </FormSection>
 
-      <FormSection title="Models" icon={Layers} min={230} help="Each model forecasts the same holdout. Random walk (no skill, just today's price) is the yardstick; most models do not beat it.">
+      <FormSection title="Models" icon={Layers} min={230} help="Same holdout for every model. Random walk (today's price) is the yardstick; most models do not beat it.">
         {modelErr && <p role="alert" className="col-span-full text-sm text-down">Could not load models: {modelErr}</p>}
         {!modelList && !modelErr && <span className="col-span-full text-sm text-muted">Loading models...</span>}
         <div className="col-span-full grid min-w-0 gap-5">
@@ -265,29 +263,35 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
         </div>
       </FormSection>
 
-      {(singleAsset.length > 0 || engineErr) && (
-        <FormSection title="Monte Carlo engines (optional)" icon={Boxes} min={240} help="Also score single-asset Monte Carlo engines as if they were forecasting models, on the same holdout.">
-          {engineErr && <p className="col-span-full text-sm text-muted">Engines unavailable: {engineErr}</p>}
-          {singleAsset.map((e) => (
-            <PickCard
-              key={e.name} name={e.name} ariaName={`MC engine: ${e.name}`} icon={Boxes} checked={engines.includes(e.name)} disabled={!e.available}
-              tone={e.available ? undefined : 'off'} info={e.description} onChange={() => toggle(engines, e.name, setEngines)}
-              note={e.available ? undefined : 'unavailable'}
-            />
-          ))}
+      <Advanced persistKey="forecast-form" hint="dates, engines, backtest design">
+        <FormSection title="Dates" icon={Database} help="Leave empty to use all available history.">
+          <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </FormSection>
-      )}
+        {(singleAsset.length > 0 || engineErr) && (
+          <FormSection title="Monte Carlo engines (optional)" icon={Boxes} min={240} help="Score single-asset MC engines as forecasters on the same holdout.">
+            {engineErr && <p className="col-span-full text-sm text-muted">Engines unavailable: {engineErr}</p>}
+            {singleAsset.map((e) => (
+              <PickCard
+                key={e.name} name={e.name} ariaName={`MC engine: ${e.name}`} icon={Boxes} checked={engines.includes(e.name)} disabled={!e.available}
+                tone={e.available ? undefined : 'off'} info={e.description} onChange={() => toggle(engines, e.name, setEngines)}
+                note={e.available ? undefined : 'unavailable'}
+              />
+            ))}
+          </FormSection>
+        )}
 
-      <FormSection title="Backtest design" icon={Ruler} min={140} help="Rolling origins: the models forecast from many past dates and are scored on what happened next.">
-        <NumberField label="Horizon (days)" value={horizon} onChange={setHorizon} min={1} max={252} step={1} help="How many trading days ahead each forecast looks." />
-        <NumberField label="Holdout (days)" value={holdout} onChange={setHoldout} min={20} max={2000} step={1} help="The most recent days kept out for scoring." />
-        <NumberField label="Step (days)" value={step} onChange={setStep} min={1} max={252} step={1} hint="Rolling-origin step" help="Days between forecast origins inside the holdout." />
-        <NumberField label="Samples" value={nSamples} onChange={setNSamples} min={100} max={5000} step={100} hint="Per forecast" help="Simulated outcomes per forecast, used to build the quantiles." />
-        <NumberField label="Max origins" value={maxOrigins} onChange={setMaxOrigins} min={1} max={500} step={1} help="Upper cap on forecast origins, to keep the run short." />
-        <div className="self-end pb-1.5">
-          <CheckField label="Conformal calibration" checked={conformal} onChange={setConformal} help="Widens or narrows the bands using past errors so they cover what they claim. Needs at least 20 prior origins." />
-        </div>
-      </FormSection>
+        <FormSection title="Backtest design" icon={Ruler} min={140} help="Models forecast from many past dates and are scored on what happened next.">
+          <NumberField label="Horizon (days)" value={horizon} onChange={setHorizon} min={1} max={252} step={1} help="How many trading days ahead each forecast looks." />
+          <NumberField label="Holdout (days)" value={holdout} onChange={setHoldout} min={20} max={2000} step={1} help="The most recent days kept out for scoring." />
+          <NumberField label="Step (days)" value={step} onChange={setStep} min={1} max={252} step={1} hint="Rolling-origin step" help="Days between forecast origins inside the holdout." />
+          <NumberField label="Samples" value={nSamples} onChange={setNSamples} min={100} max={5000} step={100} hint="Per forecast" help="Simulated outcomes per forecast, used to build the quantiles." />
+          <NumberField label="Max origins" value={maxOrigins} onChange={setMaxOrigins} min={1} max={500} step={1} help="Upper cap on forecast origins, to keep the run short." />
+          <div className="self-end pb-1.5">
+            <CheckField label="Conformal calibration" checked={conformal} onChange={setConformal} help="Widens or narrows the bands using past errors so they cover what they claim. Needs at least 20 prior origins." />
+          </div>
+        </FormSection>
+      </Advanced>
 
       {errors.length > 0 && (
         <ul role="alert" className="list-disc pl-5 text-sm text-down">

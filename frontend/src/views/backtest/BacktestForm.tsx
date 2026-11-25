@@ -1,6 +1,6 @@
 import { BarChart3, Coins, Database, FlaskConical, Play, Rocket, Scale } from 'lucide-react'
 import {
-  Button, Chip, CheckField, ControlCard, FormSection, NumberField, POPULAR_SYMBOLS, SelectField, TextField,
+  Advanced, Button, Chip, CheckField, ControlCard, FormSection, NumberField, POPULAR_SYMBOLS, SelectField, TextField,
 } from '../../components'
 import { HELP } from './catalog'
 import { Disclosure } from './Disclosure'
@@ -136,7 +136,7 @@ export function BacktestForm({
     <ControlCard
       title="Backtest settings"
       icon={FlaskConical}
-      description="Pick what to test and how strictly to judge it. The defaults are a sensible, honest starting point."
+      description="Pick a strategy and how strictly to judge it."
       onSubmit={onRun}
       testId="backtest-form"
       actions={
@@ -151,10 +151,8 @@ export function BacktestForm({
         </>
       }
     >
-      <FormSection title="Data" icon={Database} help="Which prices to test on. Everything is computed from adjusted closes.">
+      <FormSection title="Data" icon={Database} help="Prices to test on, from adjusted closes.">
         <TextField label="Symbol" help={HELP.symbol} value={form.symbol} onChange={(e) => patch({ symbol: e.target.value })} hint="SPY, BRK-B or BTC/USD" />
-        <TextField label="Start" help={HELP.start} type="date" value={form.start} onChange={(e) => patch({ start: e.target.value })} hint="blank = 10 years back" />
-        <TextField label="End" help={HELP.end} type="date" value={form.end} onChange={(e) => patch({ end: e.target.value })} hint="blank = today" />
         <div className="flex flex-wrap gap-1.5" style={FULL} role="group" aria-label="Quick tickers">
           {POPULAR_SYMBOLS.map((s) => (
             <Chip key={s} mono selected={form.symbol.trim().toUpperCase() === s} onClick={() => patch({ symbol: s })}>
@@ -164,7 +162,7 @@ export function BacktestForm({
         </div>
       </FormSection>
 
-      <FormSection title="Pick a strategy" icon={Rocket} help="The trading rule being tested. Choose a card or use the list; the settings below belong to the chosen strategy.">
+      <FormSection title="Pick a strategy" icon={Rocket} help="The trading rule being tested. Pick a card or use the list; the settings below belong to it.">
         <div style={FULL} className="grid min-w-0 gap-3">
           <StrategyPicker strategies={strategies} value={form.strategy} onChange={pickStrategy} />
         </div>
@@ -178,7 +176,7 @@ export function BacktestForm({
         <ParamFields idPrefix="strategy" defaults={strat?.defaults ?? {}} values={form.strategyParams} onChange={(strategyParams) => patch({ strategyParams })} strategy={form.strategy} engines={engines} />
       </FormSection>
 
-      <FormSection title="How to validate it" icon={FlaskConical} help="Out-of-sample modes only score data the strategy was not tuned on. Simulation and significance modes ask how lucky the result could be.">
+      <FormSection title="How to validate it" icon={FlaskConical} help="Out-of-sample modes score only untuned data. Simulation and significance modes ask how lucky the result was.">
         <div style={FULL} className="grid min-w-0 gap-3">
           <ModePicker modes={modes} value={form.mode} onChange={pickMode} />
         </div>
@@ -199,53 +197,60 @@ export function BacktestForm({
         <p className="text-xs text-muted" style={FULL}>Window sizes are in rows (trading bars), not calendar days.</p>
       </FormSection>
 
-      <Disclosure title="Position sizing" icon={Scale} summary={form.sizing + (form.allowShort && shortOk ? ' · shorting allowed' : '')} testId="sizing-section">
-        <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
-          <SelectField label="Sizing" help={HELP.sizing} value={form.sizing} onChange={(e) => patch({ sizing: e.target.value as Sizing, sizingParams: {} })}>
-            {['fixed', 'kelly', 'half_kelly', 'vol_target'].map((o) => (
-              <option key={o} value={o}>
-                {o}
-              </option>
+      <Advanced persistKey="backtest-form" hint="dates, sizing, costs, benchmark, seed">
+        <FormSection title="Dates" icon={Database} help="Blank start means 10 years back; blank end means today.">
+          <TextField label="Start" help={HELP.start} type="date" value={form.start} onChange={(e) => patch({ start: e.target.value })} hint="blank = 10 years back" />
+          <TextField label="End" help={HELP.end} type="date" value={form.end} onChange={(e) => patch({ end: e.target.value })} hint="blank = today" />
+        </FormSection>
+
+        <Disclosure title="Position sizing" icon={Scale} summary={form.sizing + (form.allowShort && shortOk ? ' · shorting allowed' : '')} testId="sizing-section">
+          <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+            <SelectField label="Sizing" help={HELP.sizing} value={form.sizing} onChange={(e) => patch({ sizing: e.target.value as Sizing, sizingParams: {} })}>
+              {['fixed', 'kelly', 'half_kelly', 'vol_target'].map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </SelectField>
+            {SIZING_PARAMS[form.sizing].map((p) => (
+              <NumberField
+                key={p.key}
+                label={p.label}
+                value={form.sizingParams[p.key] ?? null}
+                onChange={(v) => patch({ sizingParams: { ...form.sizingParams, [p.key]: v } })}
+                step="any"
+                hint={`Blank = ${p.def}.`}
+                help={p.help}
+              />
             ))}
-          </SelectField>
-          {SIZING_PARAMS[form.sizing].map((p) => (
-            <NumberField
-              key={p.key}
-              label={p.label}
-              value={form.sizingParams[p.key] ?? null}
-              onChange={(v) => patch({ sizingParams: { ...form.sizingParams, [p.key]: v } })}
-              step="any"
-              hint={`Blank = ${p.def}.`}
-              help={p.help}
-            />
-          ))}
-          <div className="flex items-end pb-2">
-            <CheckField
-              label="Allow short"
-              help={HELP.allowShort}
-              disabled={!shortOk}
-              checked={shortOk && form.allowShort}
-              onChange={(v) => patch({ allowShort: v })}
-              title={shortOk ? 'Allow the strategy to take short positions' : 'This strategy never goes short (uses_short is false), so shorting is disabled.'}
-            />
+            <div className="flex items-end pb-2">
+              <CheckField
+                label="Allow short"
+                help={HELP.allowShort}
+                disabled={!shortOk}
+                checked={shortOk && form.allowShort}
+                onChange={(v) => patch({ allowShort: v })}
+                title={shortOk ? 'Allow the strategy to take short positions' : 'This strategy never goes short (uses_short is false), so shorting is disabled.'}
+              />
+            </div>
           </div>
-        </div>
-      </Disclosure>
+        </Disclosure>
 
-      <Disclosure title="Trading costs" icon={Coins} summary={costSummary} help={HELP.costs} testId="costs-section">
-        <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
-          {COST_FIELDS.map((f) => (
-            <NumberField key={f.key} label={f.label} value={form.costs[f.key]} min={0} step={f.step} help={f.help} onChange={(v) => patch({ costs: { ...form.costs, [f.key]: v } })} />
-          ))}
-        </div>
-      </Disclosure>
+        <Disclosure title="Trading costs" icon={Coins} summary={costSummary} help={HELP.costs} testId="costs-section">
+          <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+            {COST_FIELDS.map((f) => (
+              <NumberField key={f.key} label={f.label} value={form.costs[f.key]} min={0} step={f.step} help={f.help} onChange={(v) => patch({ costs: { ...form.costs, [f.key]: v } })} />
+            ))}
+          </div>
+        </Disclosure>
 
-      <FormSection title="Benchmark and statistics" icon={BarChart3} help="What to compare against, and the inputs of the overfitting statistics (deflated Sharpe, PBO).">
-        <TextField label="Benchmark" help={HELP.benchmark} value={form.benchmark} onChange={(e) => patch({ benchmark: e.target.value })} hint="auto = SPY (equity) or BTC/USD (crypto); blank = none" />
-        <NumberField label="Risk-free rate (annual)" help={HELP.riskFree} value={form.riskFree} min={0} max={0.25} step="any" onChange={(v) => patch({ riskFree: v })} hint="Fraction, 0.04 = 4%" />
-        <NumberField label="n_trials" help={HELP.nTrials} value={form.nTrials} min={1} step={1} onChange={(v) => patch({ nTrials: v })} hint={N_TRIALS_HINT} />
-        <NumberField label="Seed" help={HELP.seed} value={form.seed} min={0} step={1} onChange={(v) => patch({ seed: v })} />
-      </FormSection>
+        <FormSection title="Benchmark and statistics" icon={BarChart3} help="What to compare against, plus inputs of the overfitting statistics (deflated Sharpe, PBO).">
+          <TextField label="Benchmark" help={HELP.benchmark} value={form.benchmark} onChange={(e) => patch({ benchmark: e.target.value })} hint="auto = SPY (equity) or BTC/USD (crypto); blank = none" />
+          <NumberField label="Risk-free rate (annual)" help={HELP.riskFree} value={form.riskFree} min={0} max={0.25} step="any" onChange={(v) => patch({ riskFree: v })} hint="Fraction, 0.04 = 4%" />
+          <NumberField label="n_trials" help={HELP.nTrials} value={form.nTrials} min={1} step={1} onChange={(v) => patch({ nTrials: v })} hint={N_TRIALS_HINT} />
+          <NumberField label="Seed" help={HELP.seed} value={form.seed} min={0} step={1} onChange={(v) => patch({ seed: v })} />
+        </FormSection>
+      </Advanced>
     </ControlCard>
   )
 }

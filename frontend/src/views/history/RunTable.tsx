@@ -66,8 +66,8 @@ export function RunTable({
               <tr
                 key={r.run_id}
                 data-testid="run-row"
-                className="border-t border-line transition-colors hover:bg-hover"
-                style={selected ? { background: 'var(--hover)', boxShadow: 'inset 3px 0 0 var(--accent)' } : undefined}
+                className="run-row border-t border-line transition-all duration-200 hover:-translate-y-px hover:bg-[linear-gradient(100deg,var(--hover),transparent_70%)] hover:shadow-[inset_0_1px_0_var(--glass-edge-hi,rgb(255_255_255/.1))] focus-within:bg-hover"
+                style={selected ? { background: 'linear-gradient(100deg, var(--hover), transparent 80%)', boxShadow: 'inset 3px 0 0 var(--accent)' } : undefined}
               >
                 <td className="p-2">
                   <input

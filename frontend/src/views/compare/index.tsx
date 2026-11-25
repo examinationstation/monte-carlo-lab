@@ -3,7 +3,7 @@ import {
   Activity, BadgeCheck, CircleAlert, CircleCheck, CircleDashed, CircleSlash, Gauge, GitCompare, History, LoaderCircle, Play, Scale, SlidersHorizontal, Sparkles, Target,
 } from 'lucide-react'
 import {
-  Button, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, Icon, InfoTip, JobProgress, NumberField, Notice, PageHeader, SampleBadge,
+  Advanced, Button, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, Icon, InfoTip, JobProgress, NumberField, Notice, PageHeader, SampleBadge, Section,
   Skeleton, StatGrid, StatTile, TextField, WarningList, CheckField, type ChartMode,
 } from '../../components'
 import { ApiError, api, type EngineInfo, type Forecast, type ForecastRequest, type SimRequest, type SimResult } from '../../api/client'
@@ -120,9 +120,9 @@ function Leaderboard({ fc, tokens }: { fc: Forecast; tokens: ThemeTokens }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted">
-        cov90 is the share of realised outcomes inside the 90% interval (target 90%). The ± is the binomial SE with n = number of origins; rolling origins overlap, so the true uncertainty is larger.
-        A model is marked better than random walk only when the Diebold-Mariano p-value is below 0.05 and its CRPS is lower.
+      <p className="flex items-center gap-1 text-xs text-muted">
+        cov90 = share of outcomes inside the 90% interval (target 90%). ± is the binomial SE.
+        <InfoTip text="Rolling origins overlap, so the true uncertainty is larger than the SE shown. A model is marked better than random walk only when the Diebold-Mariano p-value is below 0.05 and its CRPS is lower." />
       </p>
     </div>
   )
@@ -254,17 +254,18 @@ export default function CompareView() {
     <section aria-label="Engine compare" className="grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="compare" chips={sampleData ? <SampleBadge /> : undefined} />
 
+      <Section id="compare-setup" title="Setup" reveal={false} className="grid min-w-0 gap-5">
       <ControlCard
         title="Compare engines"
         icon={SlidersHorizontal}
-        description="Same data and seed for every engine, so they differ by risk model only."
+        description="Same data and seed for every engine."
         onSubmit={() => void run()}
         actions={
           <>
             <Button type="submit" variant="primary" icon={Play} disabled={!inputsOk || !countOk || running} loading={running}>
               Run comparison
             </Button>
-            <span className="text-xs text-muted">Engines run one after another, in the order shown.</span>
+            <span className="text-xs text-muted">Engines run in turn.</span>
           </>
         }
       >
@@ -272,7 +273,6 @@ export default function CompareView() {
           <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} help="The ticker to simulate, for example SPY or BTC/USD." />
           <NumberField label="Horizon (trading days)" value={horizon} onChange={setHorizon} min={1} max={2520} step={1} help="How many trading days ahead each engine simulates. 63 is about three months." />
           <NumberField label="Paths per engine" value={nPaths} onChange={setNPaths} min={1} max={100000} step="any" help="How many random futures each engine draws. More paths means smoother tail estimates but a longer wait." />
-          <NumberField label="Seed" value={seed} onChange={setSeed} min={0} step={1} help="The random-number starting point. The same seed gives the same result every time." />
         </FormSection>
 
         <FormSection title={`Engines (${MIN_ENGINES} to ${MAX_ENGINES}, single-asset only)`} icon={GitCompare} help="Pick two to five models. Multi-asset engines such as the copula are not offered here." min={150}>
@@ -286,7 +286,7 @@ export default function CompareView() {
             engines.map((e) => {
               const on = selected.includes(e.name)
               return (
-                <div key={e.name} className="flex min-w-0 items-center gap-2 overflow-hidden rounded-control border border-line px-2.5 py-2 [&>div:last-child]:min-w-0 [&_label]:truncate" style={{ background: on ? 'var(--hover)' : undefined }}>
+                <div key={e.name} className="glass lift flex min-w-0 items-center gap-2 overflow-hidden rounded-control px-2.5 py-2 [&>div:last-child]:min-w-0 [&_label]:truncate" style={{ background: on ? 'var(--hover)' : undefined }}>
                   <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: familyColor(modelFamily(e.name), tokens) }} />
                   <CheckField label={e.name} checked={on} disabled={!on && selected.length >= MAX_ENGINES} onChange={() => toggle(e.name)} title={e.description} />
                 </div>
@@ -297,8 +297,15 @@ export default function CompareView() {
             <span role="alert" className="text-xs text-down">Select between {MIN_ENGINES} and {MAX_ENGINES} engines.</span>
           )}
         </FormSection>
+        <Advanced persistKey="compare-form" hint="Seed">
+          <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+            <NumberField label="Seed" value={seed} onChange={setSeed} min={0} step={1} help="The random-number starting point. The same seed gives the same result every time." />
+          </div>
+        </Advanced>
       </ControlCard>
+      </Section>
 
+      <Section id="compare-results" title="Engine results" reveal={false} className="grid min-w-0 gap-5">
       {running && (
         <div data-testid="run-progress">
           <JobProgress label="Comparison" pct={total > 0 ? (doneCount / total) * 100 : null} stage={`Engine ${Math.min(doneCount + 1, total)} of ${total}`} onCancel={cancel} />
@@ -322,7 +329,7 @@ export default function CompareView() {
         <EmptyState
           icon={GitCompare}
           title="Nothing to compare yet"
-          hint="Pick two to five engines and run the comparison. Each engine is simulated in turn with the same seed."
+          hint="Pick two to five engines and run."
         />
       )}
 
@@ -349,8 +356,8 @@ export default function CompareView() {
 
           <ChartCard
             title="Median and 5%-95% band by engine"
-            subtitle="Solid line is the median path; the shaded band holds 90 of 100 simulated paths."
-            info="Where the lines and bands separate, the engines disagree. Click a legend entry or untick an engine to hide it."
+            subtitle="Median line; shaded band holds 90% of paths."
+            info="Where the lines and bands separate, the engines disagree. Click a legend entry or untick an engine to hide it. The solid line is the median path; the shaded band holds 90 of 100 simulated paths."
             icon={Activity}
             isSample={sampleData}
             summary={`Fan overlay of ${shown.length} engines: ${shown.map((r) => r.engine).join(', ')}.`}
@@ -375,7 +382,7 @@ export default function CompareView() {
 
           <ChartCard
             title="Tail risk by engine"
-            subtitle="VaR and CVaR are loss fractions of the starting price at the horizon (positive means a loss)."
+            subtitle="Loss as a share of the starting price (positive = loss)."
             info="Compare rows to see which engine is most worried about the bad cases."
             icon={Target}
             fullscreenable={false}
@@ -423,12 +430,14 @@ export default function CompareView() {
           <WarningList warnings={allWarnings} />
         </>
       )}
+      </Section>
 
+      <Section id="compare-calibration" title="Calibration" reveal={false} className="grid min-w-0 gap-5">
       <ControlCard
         title="Calibration on history"
         icon={History}
         ariaLabel="Calibration on history"
-        description={<>Scores the selected engines (as <code>mc:&lt;engine&gt;</code>) against a random walk on a rolling holdout, using the default holdout and horizon.</>}
+        description="Selected engines against a random walk on a rolling holdout."
         onSubmit={calibrate}
         actions={
           <Button type="submit" variant="primary" icon={Sparkles} disabled={!countOk || !sym || busy} loading={busy}>
@@ -436,8 +445,9 @@ export default function CompareView() {
           </Button>
         }
       >
-        <p className="text-sm text-muted">
-          Calibration asks: when a model says &quot;90% of outcomes will land in this range&quot;, does that really happen about 90% of the time? Lower CRPS is better.
+        <p className="flex items-center gap-1 text-sm text-muted">
+          Does a model&apos;s 90% range hold about 90% of the time? Lower CRPS is better.
+          <InfoTip text="Engines are scored as mc:<engine> against a random walk, using the default holdout and horizon. When a model says 90% of outcomes will land in a range, calibration checks whether that really happens about 90% of the time." />
         </p>
       </ControlCard>
 
@@ -455,7 +465,7 @@ export default function CompareView() {
 
           <ChartCard
             title="Calibration map"
-            subtitle="Each point is one model. Closer to the origin is better on both axes."
+            subtitle="One point per model; nearer the origin is better."
             info="Left is a sharper forecast (lower CRPS). Down is better calibration (the 90% range really holds about 90% of outcomes). In 3D the height is how wide the model's 90% band is, as a share of its forecast. Colour is the engine family."
             icon={Scale}
             mode={calMode}
@@ -484,6 +494,7 @@ export default function CompareView() {
           <WarningList warnings={fc.warnings} />
         </>
       )}
+      </Section>
     </section>
   )
 }

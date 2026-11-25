@@ -13,7 +13,13 @@
   --bg: #070b14;
   --surface: #0d1322;
   --elevated: #131b2f;
-  --glass: rgb(19 27 47 / 0.72);
+  --glass: rgb(19 27 47 / 0.84);
+  --glass-edge-hi: rgb(255 255 255 / 0.85);
+  --glass-edge-lo: rgb(255 255 255 / 0.07);
+  --glass-inner: rgb(255 255 255 / 0.08);
+  --sheen: rgb(255 255 255 / 0.1);
+  --art-max: 0.9; /* strongest alpha of the hero artwork (opacity of the whole art group) */
+  --scrim-min: 0.86; /* weakest alpha of the scrim anywhere the header TEXT can be (the first 42rem); art shows through beyond it */
   --hover: rgb(148 163 184 / 0.1);
   --field-bg: rgb(255 255 255 / 0.04);
 
@@ -22,7 +28,7 @@
   --control-border: #64748b;
 
   --text: #e6eaf2;
-  --text-dim: #8b95a9;
+  --text-dim: #a9b3c6; /* raised from #8b95a9 (Wave 9): muted text over glass must hold 4.5:1 on the brightest aurora pixel */
 
   --accent-1: #22d3ee;
   --accent-2: #8b5cf6;
@@ -36,7 +42,7 @@
   --up: #34d399;
   --down: #f87171;
   --warn: #fbbf24;
-  --info: #60a5fa;
+  --info: #9cc8fd;
 
   --shadow-1: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -8px rgb(0 0 0 / 0.5);
   --shadow-2: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 40px -12px rgb(0 0 0 / 0.65);
@@ -66,7 +72,11 @@
   --bg: #f5f7fb;
   --surface: #ffffff;
   --elevated: #ffffff;
-  --glass: rgb(255 255 255 / 0.78);
+  --glass: rgb(255 255 255 / 0.74);
+  --glass-edge-hi: rgb(255 255 255 / 0.95);
+  --glass-edge-lo: rgb(15 23 42 / 0.06);
+  --glass-inner: rgb(255 255 255 / 0.7);
+  --sheen: rgb(255 255 255 / 0.55);
   --hover: rgb(15 23 42 / 0.05);
   --field-bg: #ffffff;
 
@@ -75,20 +85,20 @@
   --control-border: #7b8798;
 
   --text: #0f172a;
-  --text-dim: #5b6577;
+  --text-dim: #4b5567; /* darkened from #5b6577 (Wave 9), same reason */
 
   --accent-1: #0891b2;
   --accent-2: #7c3aed;
-  --accent: #0c6a82; /* text-safe: AA on white and on its own 15% tint */
+  --accent: #0a5c73; /* text-safe: AA on white and on its own 15% tint */
   --btn-from: #0e7490;
   --btn-to: #6d28d9;
   --on-btn: #ffffff;
 
   /* Darker than the chart fills (#059669 / #dc2626 / #b45309) so text and tinted badges stay AA. */
-  --up: #046c4e;
-  --down: #b91c1c;
-  --warn: #9a4a0c;
-  --info: #1d4ed8;
+  --up: #045a40;
+  --down: #a31515;
+  --warn: #84400a;
+  --info: #1a3fb8;
 
   --shadow-1: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -10px rgb(15 23 42 / 0.12);
   --shadow-2: 0 2px 4px rgb(15 23 42 / 0.08), 0 20px 40px -14px rgb(15 23 42 / 0.2);
@@ -134,6 +144,9 @@ html,
 body,
 #root {
   min-height: 100%;
+}
+html {
+  scroll-behavior: smooth; /* switched off under prefers-reduced-motion at the end of this file */
 }
 body {
   margin: 0;
@@ -181,7 +194,7 @@ input[type="number"],
 .app-bg {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -20; /* the backdrop canvas (-z-10) paints above this CSS fallback */
   pointer-events: none;
   background:
     radial-gradient(900px 500px at 12% -8%, var(--mesh-a), transparent 60%),
@@ -190,13 +203,90 @@ input[type="number"],
 }
 
 @layer components {
+  /*
+   * Hyperreal glass: frosted blur, an inner highlight, layered shadows, film grain, a 1px specular top edge
+   * (::before, a masked gradient ring) and a pointer sheen (::after, a radial highlight at --mx/--my, set by the
+   * single shared handler in components/motion/pointer.tsx). Both pseudo-elements sit UNDER the content
+   * (z-index -1 inside the element's own stacking context), so they never reduce text contrast.
+   */
   .glass {
-    background: var(--glass);
+    position: relative;
+    isolation: isolate;
+    background-color: var(--glass);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
     border: 1px solid var(--border);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(26px) saturate(185%);
+    -webkit-backdrop-filter: blur(26px) saturate(185%);
     border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-1);
+    /* inner highlight, a soft light rim just inside the edge, then the layered drop shadows */
+    box-shadow: inset 0 1px 0 var(--glass-inner), inset 0 0 22px -8px var(--glass-inner), var(--shadow-1);
+  }
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--glass-edge-hi), var(--glass-edge-lo) 45%, var(--glass-edge-lo) 80%, var(--glass-edge-hi) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0.95;
+  }
+  .glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), var(--sheen), transparent 70%);
+    transition: opacity 220ms ease;
+  }
+  .glass:hover::after {
+    opacity: 1;
+  }
+  /* Stronger glass for the sticky top bar once the page has scrolled. */
+  .glass-bar {
+    background-color: color-mix(in srgb, var(--bg) 62%, transparent);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    border-bottom: 1px solid var(--border);
+    box-shadow: inset 0 -1px 0 var(--glass-inner);
+    transition: height 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+  }
+  .glass-bar[data-compact="true"] {
+    background-color: color-mix(in srgb, var(--bg) 80%, transparent);
+    box-shadow: inset 0 -1px 0 var(--glass-inner), 0 10px 30px -14px rgb(0 0 0 / 0.55);
+  }
+  /* Page hero artwork: decorative SVG behind the title, with a scrim so the text keeps WCAG AA. */
+  .hero-art {
+    transform: translate3d(0, calc(var(--art-y, 0) * 0.14px), 0) scale(1.12);
+    will-change: transform;
+  }
+  .hero-scrim {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bg) 96%, transparent) 0,
+      color-mix(in srgb, var(--bg) calc(var(--scrim-min) * 100%), transparent) 42rem,
+      color-mix(in srgb, var(--bg) 12%, transparent) 56rem
+    );
+  }
+  /* Right-hand artwork boost: only shows beyond the 42rem text zone (see .hero-scrim), so text contrast is unaffected. */
+  .hero-boost {
+    -webkit-mask-image: linear-gradient(90deg, transparent 42rem, #000 54rem);
+    mask-image: linear-gradient(90deg, transparent 42rem, #000 54rem);
+  }
+  .hero-glow {
+    background:
+      radial-gradient(circle at 88% 30%, color-mix(in srgb, var(--accent-1) 55%, transparent), transparent 38%),
+      radial-gradient(circle at 70% 85%, color-mix(in srgb, var(--accent-2) 50%, transparent), transparent 40%);
+  }
+  .text-on-art {
+    text-shadow: 0 1px 14px color-mix(in srgb, var(--bg) 85%, transparent);
   }
   .panel {
     background: var(--surface);
@@ -211,6 +301,14 @@ input[type="number"],
     transform: translateY(-2px);
     box-shadow: var(--shadow-2);
     border-color: var(--border-strong);
+  }
+  /* A gentle glow in the tile's tone (--tone is set inline by StatTile). */
+  .stat-glow:hover {
+    border-color: color-mix(in srgb, var(--tone, var(--accent-1)) 45%, var(--border-strong));
+    box-shadow:
+      inset 0 1px 0 var(--glass-inner),
+      0 0 0 1px color-mix(in srgb, var(--tone, var(--accent-1)) 22%, transparent),
+      0 14px 40px -14px color-mix(in srgb, var(--tone, var(--accent-1)) 55%, transparent);
   }
   .grad-text {
     background: var(--grad);
@@ -240,7 +338,27 @@ input[type="number"],
     line-height: 1;
     cursor: pointer;
     white-space: nowrap;
+    position: relative;
+    overflow: hidden;
     transition: filter 120ms ease, background 120ms ease, border-color 120ms ease, transform 120ms ease;
+  }
+  /* Click ripple: components/motion/Ripple.ts sets --rx/--ry and toggles data-ripple. */
+  .btn::after {
+    content: "";
+    position: absolute;
+    left: var(--rx, 50%);
+    top: var(--ry, 50%);
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0;
+    transform: scale(0);
+    pointer-events: none;
+  }
+  .btn[data-ripple]::after {
+    animation: omega-ripple 560ms ease-out;
   }
   .btn:hover:not(:disabled) {
     border-color: var(--accent-1);
@@ -256,7 +374,7 @@ input[type="number"],
     background: var(--btn-grad);
     color: var(--on-btn);
     border-color: transparent;
-    box-shadow: 0 6px 18px -8px rgb(109 40 217 / 0.7);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 22px -8px rgb(109 40 217 / 0.7);
   }
   .btn-primary:hover:not(:disabled) {
     filter: brightness(1.12);
@@ -338,18 +456,45 @@ input[type="number"],
   }
 
   .view-enter {
-    animation: omega-view-in 180ms ease-out both;
+    /* `backwards`, not `both`: a fill-forwards transform/filter animation keeps the element a containing block for position: fixed descendants (chart fullscreen, section rail). */
+    animation: omega-view-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .omega-adv-open {
+    animation: omega-adv-in 200ms ease-out both;
   }
 }
 
+/* View transition: fade, rise and de-blur (240 ms). */
 @keyframes omega-view-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
+    filter: blur(6px);
   }
   to {
     opacity: 1;
     transform: none;
+    filter: none;
+  }
+}
+@keyframes omega-adv-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes omega-ripple {
+  from {
+    opacity: 0.3;
+    transform: scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(24);
   }
 }
 @keyframes omega-shimmer {
@@ -367,6 +512,13 @@ input[type="number"],
   }
   50% {
     opacity: 0.45;
+  }
+}
+
+/* Gutter for the "on this page" rail (set on <html> by SectionRail while it is shown, so it never depends on where the rail sits in the DOM). Unlayered on purpose: it must beat the utility padding on <main>. */
+@media (min-width: 1280px) {
+  html[data-rail] #main-content {
+    padding-right: 4rem;
   }
 }
 

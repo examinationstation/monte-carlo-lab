@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Notice, PageHeader, JobProgress, SampleBadge } from '../../components'
+import { Notice, PageHeader, JobProgress, SampleBadge, Section } from '../../components'
 import { EngineParams } from '../EngineParams'
 import { SimulateView } from '../SimulateView'
 import { useSimulate, type SimRun } from '../useSimulate'
@@ -10,6 +10,7 @@ function SimulateBody({ sim }: { sim: SimRun }) {
   return (
     <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="simulate" chips={sim.data?.data.is_sample ? <SampleBadge /> : undefined} />
+      <Section id="sim-settings" title="Settings" reveal={false} className="grid min-w-0 gap-5">
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="min-w-0">
         <SimForm onRun={sim.run} running={sim.status === 'pending'} />
       </motion.div>
@@ -24,6 +25,7 @@ function SimulateBody({ sim }: { sim: SimRun }) {
       )}
       {sim.cancelled && <Notice testId="sim-cancelled">Cancelled. Press Run to start again.</Notice>}
       <EngineParams result={sim.data} />
+      </Section>
       <SimulateView sim={sim} />
     </div>
   )

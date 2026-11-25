@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { analyseSignificance, countBeating, crpsImprovement, dmPhrase, pitMaxGap, sortScores } from '../../src/charts/forecast/helpers'
 import { FAN_LEVELS, bandWidths, fanSummary, quantileFan2dFigure, quantileFan3dFigure, quantileFanGrid } from '../../src/charts/forecast/fan3d'
 import { DEEP_MODELS, groupModels, groupOf, isDeepModel, modelIcon } from '../../src/charts/forecast/models'
-import { readThemeTokens } from '../../src/charts/plotTheme'
+import { readThemeTokens, surfaceLighting } from '../../src/charts/plotTheme'
 import { ARIMA, DRIFT, LGBM, RW, makeForecast, score } from './fixture'
 
 const SERIES = {
@@ -125,5 +125,16 @@ describe('model groups', () => {
 
   it('score() fixture sanity for makeForecast series length', () => {
     expect(makeForecast().series[0].dates).toHaveLength(5)
+  })
+})
+
+describe('lit 3D (Wave 9)', () => {
+  it('applies surfaceLighting to the quantile-fan surface', () => {
+    const t = readThemeTokens()
+    const fig = quantileFan3dFigure('drift', quantileFanGrid(SERIES), t)!
+    const surf = fig.data[0] as Record<string, unknown>
+    expect(surf.type).toBe('surface')
+    expect(surf.lighting).toEqual(surfaceLighting(t).lighting)
+    expect(surf.lightposition).toEqual(surfaceLighting(t).lightposition)
   })
 })

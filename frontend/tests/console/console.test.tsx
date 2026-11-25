@@ -172,3 +172,13 @@ describe('wave helpers', () => {
     expect(waveProgress(INFO.waves)).toEqual({ done: 2, total: 3 })
   })
 })
+
+describe('console sections', () => {
+  test('wraps its blocks in registered sections', async () => {
+    const { container } = render(<ConsoleView />)
+    await screen.findByTestId('wave-progress')
+    for (const id of ['overview', 'waves', 'reports', 'notes']) {
+      expect(container.querySelector(`section[data-section="${id}"]`)).not.toBeNull()
+    }
+  })
+})

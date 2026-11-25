@@ -1,7 +1,9 @@
 import { useId, type FormEvent, type ReactNode } from 'react'
 import { VIEW_BY_ID, type ViewId } from '../views/meta'
 import { AdviceChip } from './Badge'
+import { HeroArt } from './backdrop/HeroArt'
 import { Icon, type LucideIcon } from './icons'
+import { Reveal } from './motion/Reveal'
 import { InfoTip } from './Tooltip'
 
 /**
@@ -25,29 +27,35 @@ export function PageHeader({
 }) {
   const meta = view ? VIEW_BY_ID[view] : undefined
   const I = icon ?? meta?.icon
+  const heading = title ?? meta?.title
+  const q = question ?? meta?.question
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3" data-testid="page-header">
-      <div className="flex min-w-0 items-start gap-4">
-        {I && (
-          <span
-            aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-panel"
-            style={{ background: 'var(--btn-grad)' }}
-          >
-            <Icon icon={I} size={24} />
-          </span>
-        )}
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{title ?? meta?.title}</h1>
-          {(question ?? meta?.question) && <p className="mt-1 max-w-3xl text-sm text-muted sm:text-base">{question ?? meta?.question}</p>}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {advice && <AdviceChip />}
-            {chips}
+    <Reveal>
+      <header className="glass relative isolate flex flex-wrap items-start justify-between gap-x-6 gap-y-3 overflow-hidden px-4 py-4 sm:px-6 sm:py-5" data-testid="page-header">
+        <HeroArt seed={view ?? heading ?? 'page'} />
+        <div aria-hidden="true" data-testid="hero-scrim" className="hero-scrim pointer-events-none absolute inset-0" />
+        <div className="text-on-art relative flex min-w-0 items-start gap-4">
+          {I && (
+            <span
+              aria-hidden="true"
+              className="grid size-12 shrink-0 place-items-center rounded-2xl text-white shadow-panel"
+              style={{ background: 'var(--btn-grad)', boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.3), var(--shadow-1)' }}
+            >
+              <Icon icon={I} size={24} />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{heading}</h1>
+            {q && <p className="mt-1 max-w-xl text-sm text-muted sm:text-base">{q}</p>}
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {advice && <AdviceChip />}
+              {chips}
+            </div>
           </div>
         </div>
-      </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </header>
+        {actions && <div className="relative flex flex-wrap items-center gap-2">{actions}</div>}
+      </header>
+    </Reveal>
   )
 }
 
@@ -90,22 +98,26 @@ export function ControlCard({
   )
   const cls = 'glass grid min-w-0 gap-5 p-4 sm:p-5'
   const label = ariaLabel ?? title
-  return onSubmit ? (
-    <form
-      className={cls}
-      aria-label={label}
-      data-testid={testId}
-      onSubmit={(e: FormEvent) => {
-        e.preventDefault()
-        onSubmit()
-      }}
-    >
-      {inner}
-    </form>
-  ) : (
-    <section className={cls} aria-label={label} data-testid={testId}>
-      {inner}
-    </section>
+  return (
+    <Reveal className="min-w-0 [&>*]:h-full">
+      {onSubmit ? (
+        <form
+          className={cls}
+          aria-label={label}
+          data-testid={testId}
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault()
+            onSubmit()
+          }}
+        >
+          {inner}
+        </form>
+      ) : (
+        <section className={cls} aria-label={label} data-testid={testId}>
+          {inner}
+        </section>
+      )}
+    </Reveal>
   )
 }
 

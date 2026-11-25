@@ -1,0 +1,90 @@
+{
+  "goal": "The frontend is reworked per docs/plans/ui_wave9_brief.md (hyperreal glass, decorative animated background imagery, scroll transitions and reveal, tilt/magnetic/sheen interactivity, lit 3D surfaces, concise copy with Advanced disclosures) with no backend change, every feature and test intent kept, and all gates green.",
+  "final_verify": [
+    "frontend: npx tsc --noEmit -p tsconfig.app.json",
+    "frontend: npx vitest run",
+    "frontend: npm run build; npm run check:bundle",
+    "frontend: npx playwright test (backend + frontend running)",
+    "git diff --stat -- backend is empty"
+  ],
+  "waves": [
+    {
+      "wave": "9a",
+      "tasks": [
+        {
+          "id": "w9-shell",
+          "title": "Hyperreal design layer: glass, background canvas, motion kit, shell, Home",
+          "instructions": "See docs/plans/ui_wave9_brief.md sections 1-6. Build: hyperreal glass tokens and classes in theme.css; one shared pointer handler setting --mx/--my; src/components/motion/* (Reveal, RevealGroup, Tilt, Magnetic, Ripple, SectionRail, ScrollProgress, Advanced disclosure); src/components/backdrop/* (2D canvas aurora + starfield + contour lines, group hue, reduced-motion static frame, hidden pause) and PageHeader hero art (seeded SVG); apply Reveal/Tilt/sheen inside the shared kit (PageHeader, ControlCard, StatTile, ChartCard, EmptyState, Button) so every view gets them for free; compact glass top bar on scroll, scroll progress, sliding sidebar active pill, view transition; lit terrain (plotTheme lighting helper `surfaceLighting(t)` exported for other 3D charts) and Home auto-orbit with pause; condense Home and every meta.ts question to one short line. Update docs/plans/ui_kit.md with a 'Wave 9 additions' section (exact props) for the 9b builders.",
+          "owns": [
+            "frontend/index.html", "frontend/src/main.tsx", "frontend/src/App.tsx", "frontend/src/theme.css",
+            "frontend/src/charts/plotTheme.ts", "frontend/src/charts/usePlotly.ts", "frontend/src/charts/common.tsx",
+            "frontend/src/charts/index.ts", "frontend/src/charts/terrain/**",
+            "frontend/src/components/**", "frontend/src/views/Nav.tsx", "frontend/src/views/meta.ts",
+            "frontend/src/views/registry.tsx", "frontend/src/views/home/**", "frontend/src/state/uiStore.ts",
+            "frontend/tests/App.test.tsx", "frontend/tests/shell/**", "frontend/tests/home/**", "frontend/tests/terrain/**",
+            "frontend/tests/charts/**", "frontend/tests/setup.ts",
+            "frontend/e2e/views.spec.ts", "frontend/e2e/layout.spec.ts", "frontend/e2e/gl3d.spec.ts", "frontend/e2e/edge.spec.ts",
+            "frontend/e2e/screens/_helpers.ts",
+            "docs/plans/ui_kit.md"
+          ],
+          "depends_on": [],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run; npm run build; npm run check:bundle",
+          "hard": true
+        }
+      ]
+    },
+    {
+      "wave": "9b",
+      "tasks": [
+        {
+          "id": "w9-sim-analysis",
+          "title": "Path Fan, Distribution, Compare, Convergence, Regime: concise forms, sections, lit 3D",
+          "instructions": "Adopt the Wave 9 kit: Advanced disclosure for secondary fields, RevealGroup sections with SectionRail ids, shorter copy (InfoTips for long help), surfaceLighting on every 3D surface/mesh. Keep all behaviour.",
+          "owns": [
+            "frontend/src/views/simulate/**", "frontend/src/views/SimulateView.tsx", "frontend/src/views/EngineParams.tsx",
+            "frontend/src/views/useSimulate.ts", "frontend/src/views/useEngines.ts", "frontend/src/views/chartLookup.tsx",
+            "frontend/src/state/simStore.ts", "frontend/src/views/distribution/**",
+            "frontend/src/views/compare/**", "frontend/src/views/convergence/**", "frontend/src/views/regime/**",
+            "frontend/src/charts/PathFan.tsx", "frontend/src/charts/AssetFans.tsx", "frontend/src/charts/CorrelationHeatmap.tsx",
+            "frontend/src/charts/DiagnosticsTable.tsx", "frontend/src/charts/VolFan.tsx", "frontend/src/charts/RegimeChart.tsx",
+            "frontend/src/charts/cloud/**", "frontend/src/charts/distribution/**", "frontend/src/charts/compare/**",
+            "frontend/src/charts/convergence/**", "frontend/src/charts/regime/**",
+            "frontend/tests/PathFan.test.tsx", "frontend/tests/SimulateView.test.tsx", "frontend/tests/charts2.test.tsx",
+            "frontend/tests/cloud/**", "frontend/tests/distribution/**", "frontend/tests/compare/**",
+            "frontend/tests/convergence/**", "frontend/tests/regime/**",
+            "frontend/e2e/simulate.spec.ts", "frontend/e2e/engines.spec.ts"
+          ],
+          "depends_on": ["w9-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/PathFan.test.tsx tests/SimulateView.test.tsx tests/charts2.test.tsx tests/cloud tests/distribution tests/compare tests/convergence tests/regime",
+          "hard": true
+        },
+        {
+          "id": "w9-predict-strategy",
+          "title": "Forecast Lab, Backtest Studio, Optimiser: concise forms, sections, lit 3D",
+          "instructions": "Same as w9-sim-analysis for these views.",
+          "owns": [
+            "frontend/src/views/forecast/**", "frontend/src/charts/forecast/**", "frontend/tests/forecast/**",
+            "frontend/src/views/backtest/**", "frontend/src/views/optimiser/**",
+            "frontend/src/charts/backtest/**", "frontend/src/charts/optimiser/**",
+            "frontend/tests/backtest/**", "frontend/tests/optimiser/**", "frontend/e2e/backtest.spec.ts"
+          ],
+          "depends_on": ["w9-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/forecast tests/backtest tests/optimiser",
+          "hard": true
+        },
+        {
+          "id": "w9-workspace",
+          "title": "Run History + Omega Console: concise, reveal, interactive rows",
+          "instructions": "Adopt the Wave 9 kit: reveal, tilt-free hover sheen on rows, shorter copy. Keep diffs, paging, SAMPLE badges, safe markdown.",
+          "owns": [
+            "frontend/src/views/history/**", "frontend/src/views/console/**",
+            "frontend/tests/history/**", "frontend/tests/console/**"
+          ],
+          "depends_on": ["w9-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/history tests/console",
+          "hard": false
+        }
+      ]
+    }
+  ]
+}

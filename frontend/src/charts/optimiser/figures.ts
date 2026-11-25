@@ -1,4 +1,4 @@
-import { lerpColor, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, withAlpha, type ThemeTokens } from '../plotTheme'
+import { lerpColor, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import { cellAnnotations, rowsToCsv } from '../common'
 import type { PlotSpec } from '../usePlotly'
 
@@ -126,7 +126,7 @@ export function surface3dFigure(s: SurfaceData | null | undefined, theme?: Theme
       z: s.z,
       colorscale: sequentialScale(t),
       connectgaps: false,
-      lighting: { ambient: 0.62, diffuse: 0.85, specular: 0.28, roughness: 0.55, fresnel: 0.3 },
+      ...surfaceLighting(t),
       contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } },
       colorbar: { thickness: 10, len: 0.6, tickfont: { color: t.textDim, size: 10 }, outlinewidth: 0, title: { text: 'objective', font: { color: t.textDim, size: 11 } } },
       hovertemplate: `${s.x_param}=%{x}<br>${s.y_param}=%{y}<br>value=%{z:.3f}<extra></extra>`,

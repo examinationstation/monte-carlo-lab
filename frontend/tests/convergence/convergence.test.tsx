@@ -142,6 +142,7 @@ describe('ConvergenceView', () => {
     useResultStore.setState({ lastSim: sim({ req: { engine: 'garch' } }) })
     const spy = vi.spyOn(api, 'simulate').mockImplementation(async (req) => sim({ req }))
     render(<ConvergenceView />)
+    fireEvent.click(screen.getByRole('button', { name: /Advanced/ })) // antithetic / QMC live in the disclosure
     expect(screen.getByRole('checkbox', { name: /Antithetic/ })).toBeDisabled()
     expect(screen.getByRole('checkbox', { name: /QMC/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Run comparison' }))

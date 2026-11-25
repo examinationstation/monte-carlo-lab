@@ -1,11 +1,13 @@
 import { Box, Maximize2, Minimize2, RotateCcw, Square, Layers, ArrowDownToLine, ArrowRightFromLine } from 'lucide-react'
-import { useEffect, useId, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { CAMERA_PRESETS, type CameraPreset } from '../charts/plotTheme'
 import { SampleBadge } from './Badge'
 import { IconButton } from './Button'
 import { useEscape } from './hooks'
 import { Icon, type LucideIcon } from './icons'
 import { Segmented } from './Inputs'
+import { Reveal } from './motion/Reveal'
 import { InfoTip } from './Tooltip'
 
 export type ChartMode = '2d' | '3d'
@@ -76,6 +78,8 @@ export function ChartCard({
   isSample, height = 420, fullscreenable = true, footer, testId, children,
 }: ChartCardProps) {
   const [full, setFull] = useState(false)
+  const slot = useRef<HTMLDivElement>(null)
+  const [slotH, setSlotH] = useState(0)
   const [vh, setVh] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight))
   const sumId = useId()
   useEscape(full, () => setFull(false))
@@ -102,7 +106,7 @@ export function ChartCard({
   const h = full ? Math.max(260, vh - 170) : height
   const show3dTools = cameraRef != null || onResetCamera != null ? (mode ? mode === '3d' : true) : false
   const disabled3d = !!disable3d
-  return (
+  const card = (
     <section
       aria-label={ariaLabel ?? title}
       data-testid={testId}
@@ -142,7 +146,10 @@ export function ChartCard({
               size="sm"
               label={full ? 'Exit fullscreen' : 'Fullscreen'}
               aria-pressed={full}
-              onClick={() => setFull((f) => !f)}
+              onClick={() => {
+                setSlotH(slot.current?.offsetHeight ?? 0)
+                setFull((f) => !f)
+              }}
             />
           )}
         </div>
@@ -158,5 +165,14 @@ export function ChartCard({
       {footer != null && <div className="text-xs text-muted">{footer}</div>}
     </section>
   )
+  // Fullscreen renders the card in a portal on <body>: `position: fixed` inside the page is trapped by any ancestor with a
+  // transform, filter or backdrop-filter (reveals, view transition, .glass sections). The inline slot keeps its height.
+  return (
+    <Reveal className="min-w-0 [&>*]:h-full">
+      <div ref={slot} style={full ? { minHeight: slotH } : undefined} className="min-w-0">
+        {full ? null : card}
+      </div>
+      {full && typeof document !== 'undefined' ? createPortal(card, document.body) : null}
+    </Reveal>
+  )
 }
-

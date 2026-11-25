@@ -1,5 +1,5 @@
 import type { MutableRefObject } from 'react'
-import { CAMERA_PRESETS, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, withAlpha, type ThemeTokens } from '../plotTheme'
+import { CAMERA_PRESETS, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import { rowsToCsv } from '../common'
 import type { PlotSpec } from '../usePlotly'
 import { CLOUD_MAX_PATHS, computeDensity, overlayPaths, type DensityGrid } from './density'
@@ -47,7 +47,7 @@ export function cloudFigure(p: PathCloudProps, grid: DensityGrid | null = comput
     {
       type: 'surface', name: 'density', x: grid.steps, y: grid.prices, z: grid.z,
       colorscale: sequentialScale(t),
-      lighting: { ambient: 0.62, diffuse: 0.85, specular: 0.28, roughness: 0.55, fresnel: 0.3 },
+      ...surfaceLighting(t),
       showscale: true,
       colorbar: { title: { text: 'relative density', font: { color: t.textDim, size: 11 } }, tickfont: { color: t.textDim, size: 10 }, thickness: 10, len: 0.55 },
       hovertemplate: 'step %{x}<br>price %{y:,.2f}<br>density %{z:.3f}<extra></extra>',

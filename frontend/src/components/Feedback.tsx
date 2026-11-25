@@ -3,6 +3,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Button } from './Button'
 import { formatDuration, useElapsedSeconds } from './hooks'
 import { Icon, type LucideIcon } from './icons'
+import { Reveal } from './motion/Reveal'
+import { Tilt } from './motion/Tilt'
 
 const shimmer: CSSProperties = {
   background: 'linear-gradient(90deg, var(--panel) 25%, var(--panel-border) 50%, var(--panel) 75%)',
@@ -45,7 +47,8 @@ export function EmptyState({
   testId?: string
 }) {
   return (
-    <div className="glass grid place-items-center gap-3 px-6 py-10 text-center" data-testid={testId}>
+    <Reveal>
+    <Tilt max={2.5} className="glass grid place-items-center gap-3 px-6 py-10 text-center" data-testid={testId}>
       <span className="grid size-14 place-items-center rounded-2xl border border-line-strong bg-hover text-accent" aria-hidden="true">
         <Icon icon={icon} size={26} />
       </span>
@@ -61,7 +64,8 @@ export function EmptyState({
         </div>
       )}
       {action}
-    </div>
+    </Tilt>
+    </Reveal>
   )
 }
 

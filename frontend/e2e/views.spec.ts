@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import {
-  VIEW_IDS, backendReady, expect, expectPlots, goHash, openView, runCompare, runForecast, runOptimiser,
+  VIEW_IDS, backendReady, expect, expectPlots, goHash, openAdvanced, openView, runCompare, runForecast, runOptimiser,
   runSimulate, test, view, type ViewId,
 } from './screens/_helpers'
 
@@ -172,10 +172,12 @@ test('History lists the runs just made and diffs two', async ({ page }) => {
       page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 60_000 }),
       (async () => {
         if (ids.length === 0) {
+          await openAdvanced(sim)
           await sim.locator('#cb-start').fill('2016-01-01')
           await sim.locator('#cb-end').fill('2026-01-01')
           await sim.getByLabel('Number of paths').fill('0')
         }
+        await openAdvanced(sim)
         await sim.locator('#cb-seed').fill(String(seed))
         await sim.getByRole('button', { name: 'Run', exact: true }).click()
       })(),
@@ -346,6 +348,7 @@ test('screenshots: every view, dark and light', async ({ page }) => {
   log('backtest')
   await goHash(page, 'backtest')
   const b = view(page, 'backtest')
+  await openAdvanced(b)
   await b.getByLabel('Start', { exact: true }).fill('2016-01-01')
   await b.getByLabel('End', { exact: true }).fill('2026-01-01')
   await b.getByLabel('Mode', { exact: true }).selectOption('cpcv')

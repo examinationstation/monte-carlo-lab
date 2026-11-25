@@ -28,7 +28,7 @@ function PickCard({ icon, title, mono, blurb, selected, tabbable, badge, onSelec
       data-testid={testId}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className={`lift group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control border p-3 text-left transition-colors ${
+      className={`glass lift group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control border p-3 text-left transition-colors ${
         selected ? 'border-cyan/60 bg-cyan/10 shadow-lift' : 'border-line bg-hover/40 hover:border-line-strong'
       }`}
     >
@@ -39,7 +39,7 @@ function PickCard({ icon, title, mono, blurb, selected, tabbable, badge, onSelec
         <span className={`min-w-0 text-sm font-semibold [overflow-wrap:anywhere] ${mono ? 'font-mono' : ''}`}>{title}</span>
         {badge}
       </span>
-      <span className="text-xs leading-relaxed text-muted">{blurb}</span>
+      <span className="line-clamp-2 text-xs text-muted" title={blurb}>{blurb}</span>
     </button>
   )
 }

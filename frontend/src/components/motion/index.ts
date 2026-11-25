@@ -1,0 +1,11 @@
+// Wave 9 motion kit. See docs/plans/ui_kit.md ("Wave 9 additions").
+export { Reveal, RevealGroup, type RevealProps, type RevealGroupProps } from './Reveal'
+export { Tilt, tiltAngles, TILT_MAX, type TiltProps } from './Tilt'
+export { Magnetic, useMagnetic, magneticOffset, MAGNETIC_MAX } from './Magnetic'
+export { useRipple } from './Ripple'
+export { ScrollProgress } from './ScrollProgress'
+export { Section, SectionRail, SectionScope, useSections, type SectionProps, type SectionEntry } from './Section'
+export { Advanced, type AdvancedProps } from './Advanced'
+export { PointerSheen, pointerState } from './pointer'
+export { scrollState, subscribeScroll, useScrolled } from './scroll'
+export { usePointerFx, useRevealEnabled, useFinePointer } from './useMotionEnabled'

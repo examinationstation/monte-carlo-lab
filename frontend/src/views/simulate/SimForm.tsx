@@ -1,7 +1,7 @@
-import { CalendarRange, Cpu, Dices, Play, Search, SlidersHorizontal, Target } from 'lucide-react'
+import { CalendarRange, Dices, Play, Search, SlidersHorizontal, Target } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, type DataSource, type EngineName, type SymbolHit } from '../../api/client'
-import { Badge, Chip, ControlCard, Field, FormSection, Icon, IconButton, InfoTip, Button } from '../../components'
+import { Advanced, Badge, Chip, ControlCard, Field, FormSection, Icon, IconButton, InfoTip, Button } from '../../components'
 import {
   COPULA_MAX_EXTRA, HORIZON_MAX, MAX_CELLS, MULTI_ASSET_ENGINE, N_PATHS_MAX, N_PATHS_MIN, useSimStore, type CopulaFamily,
 } from '../../state/simStore'
@@ -217,7 +217,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
     <ControlCard
       title="Simulation settings"
       icon={SlidersHorizontal}
-      description="Pick what to simulate and how. Sensible defaults are already filled in."
+      description="Defaults are filled in."
       ariaLabel="Simulation settings"
       onSubmit={() => {
         if (canRun) onRun()
@@ -238,24 +238,8 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
         </>
       }
     >
-      <FormSection title="Market data" icon={CalendarRange} help="Which price history the model learns from. Leave the dates empty to use everything available.">
+      <FormSection title="Setup" icon={SlidersHorizontal} help="What to simulate and how many paths. More paths are smoother but slower; the horizon is in trading days." min={200}>
         <SymbolInput id="cb-symbol" label="Symbol" value={s.symbol} onChange={s.setSymbol} help="Ticker of the asset, for example SPY, AAPL or BTC/USD." />
-        <Field label="Start" htmlFor="cb-start" help="First day of history to learn from (optional).">
-          <input id="cb-start" type="date" className="field" value={s.start ?? ''} onChange={(e) => s.setStart(e.target.value || null)} />
-        </Field>
-        <Field label="End" htmlFor="cb-end" help="Last day of history to learn from (optional).">
-          <input id="cb-end" type="date" className="field" value={s.end ?? ''} onChange={(e) => s.setEnd(e.target.value || null)} />
-        </Field>
-        <Field label="Source" htmlFor="cb-source" help="Where prices come from. Auto picks the best available one; sample is synthetic data and is always labelled SAMPLE.">
-          <select id="cb-source" className="field" value={s.source} onChange={(e) => s.setSource(e.target.value as DataSource)}>
-            {SOURCES.map((x) => (
-              <option key={x} value={x}>{x}</option>
-            ))}
-          </select>
-        </Field>
-      </FormSection>
-
-      <FormSection title="Model" icon={Cpu} help="The random-price model behind the paths. Different models disagree mostly about how wild the bad cases can get." min={220}>
         <Field label="Engine" htmlFor="cb-engine" help="The simulation model. The card below explains what the selected one assumes.">
           <select
             id="cb-engine"
@@ -272,24 +256,34 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
             ))}
           </select>
         </Field>
-        <div className="flex flex-wrap items-end gap-x-5 gap-y-2 pb-1">
-          <Toggle
-            label="Antithetic"
-            help="Pairs each random path with its mirror image. The averages get less noisy for the same number of paths."
-            checked={s.antithetic}
-            disabled={!antiOk}
-            title={antiOk ? undefined : `${engineLabel(s.engine)} does not support antithetic variates`}
-            onChange={s.setAntithetic}
+        <Field label={`Paths: ${s.n_paths.toLocaleString('en-US')}`} htmlFor="cb-npaths" help="How many random price paths to simulate (1,000 to 100,000).">
+          <input
+            id="cb-npaths"
+            type="range"
+            min={0}
+            max={SLIDER_STEPS}
+            step={1}
+            value={nToPos(s.n_paths)}
+            aria-label="Number of paths"
+            aria-valuetext={`${s.n_paths} paths`}
+            className="h-9 w-full cursor-pointer accent-cyan"
+            onChange={(e) => s.setNPaths(posToN(Number(e.target.value)))}
           />
-          <Toggle
-            label="QMC"
-            help="Quasi-Monte Carlo (Sobol): evenly spread instead of purely random draws. Often converges faster, works only for some engines."
-            checked={s.qmc}
-            disabled={!qmcOk}
-            title={qmcOk ? undefined : `${engineLabel(s.engine)} does not support quasi-Monte Carlo (Sobol)`}
-            onChange={s.setQmc}
+        </Field>
+        <Field label="Horizon (days)" htmlFor="cb-horizon" help={`How many trading days ahead to simulate (1 to ${HORIZON_MAX.toLocaleString('en-US')}). About 252 trading days make a year.`}>
+          <input
+            id="cb-horizon"
+            type="number"
+            min={1}
+            max={HORIZON_MAX}
+            className="field num"
+            value={s.horizon}
+            onChange={(e) => {
+              const n = Math.floor(Number(e.target.value))
+              if (Number.isFinite(n) && n > 0) s.setHorizon(n)
+            }}
           />
-        </div>
+        </Field>
         <div
           data-testid="engine-info"
           className="flex min-w-0 items-start gap-3 rounded-control border border-line bg-hover p-3"
@@ -350,35 +344,42 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
         )}
       </FormSection>
 
-      <FormSection title="Simulation size" icon={Dices} help="More paths give smoother, more reliable numbers but take longer. The horizon is how many trading days ahead to look.">
-        <Field label={`Paths: ${s.n_paths.toLocaleString('en-US')}`} htmlFor="cb-npaths" help="How many random price paths to simulate (1,000 to 100,000).">
-          <input
-            id="cb-npaths"
-            type="range"
-            min={0}
-            max={SLIDER_STEPS}
-            step={1}
-            value={nToPos(s.n_paths)}
-            aria-label="Number of paths"
-            aria-valuetext={`${s.n_paths} paths`}
-            className="h-9 w-full cursor-pointer accent-cyan"
-            onChange={(e) => s.setNPaths(posToN(Number(e.target.value)))}
-          />
+      <Advanced persistKey="simulate-form" hint="Dates, source, seed, price levels">
+        <div className="grid min-w-0 gap-5">
+          <FormSection title="Market data" icon={CalendarRange} help="Which price history the model learns from. Leave the dates empty to use everything available.">
+        <Field label="Start" htmlFor="cb-start" help="First day of history to learn from (optional).">
+          <input id="cb-start" type="date" className="field" value={s.start ?? ''} onChange={(e) => s.setStart(e.target.value || null)} />
         </Field>
-        <Field label="Horizon (days)" htmlFor="cb-horizon" help={`How many trading days ahead to simulate (1 to ${HORIZON_MAX.toLocaleString('en-US')}). About 252 trading days make a year.`}>
-          <input
-            id="cb-horizon"
-            type="number"
-            min={1}
-            max={HORIZON_MAX}
-            className="field num"
-            value={s.horizon}
-            onChange={(e) => {
-              const n = Math.floor(Number(e.target.value))
-              if (Number.isFinite(n) && n > 0) s.setHorizon(n)
-            }}
-          />
+        <Field label="End" htmlFor="cb-end" help="Last day of history to learn from (optional).">
+          <input id="cb-end" type="date" className="field" value={s.end ?? ''} onChange={(e) => s.setEnd(e.target.value || null)} />
         </Field>
+        <Field label="Source" htmlFor="cb-source" help="Where prices come from. Auto picks the best available one; sample is synthetic data and is always labelled SAMPLE.">
+          <select id="cb-source" className="field" value={s.source} onChange={(e) => s.setSource(e.target.value as DataSource)}>
+            {SOURCES.map((x) => (
+              <option key={x} value={x}>{x}</option>
+            ))}
+          </select>
+        </Field>
+          </FormSection>
+          <FormSection title="Variance and seed" icon={Dices} help="Antithetic and QMC reduce noise for the same number of paths. The same seed and settings always give the same paths.">
+        <div className="flex flex-wrap items-end gap-x-5 gap-y-2 pb-1">
+          <Toggle
+            label="Antithetic"
+            help="Pairs each random path with its mirror image. The averages get less noisy for the same number of paths."
+            checked={s.antithetic}
+            disabled={!antiOk}
+            title={antiOk ? undefined : `${engineLabel(s.engine)} does not support antithetic variates`}
+            onChange={s.setAntithetic}
+          />
+          <Toggle
+            label="QMC"
+            help="Quasi-Monte Carlo (Sobol): evenly spread instead of purely random draws. Often converges faster, works only for some engines."
+            checked={s.qmc}
+            disabled={!qmcOk}
+            title={qmcOk ? undefined : `${engineLabel(s.engine)} does not support quasi-Monte Carlo (Sobol)`}
+            onChange={s.setQmc}
+          />
+        </div>
         <Field label="Seed" htmlFor="cb-seed" help="Starting point of the random numbers. The same seed and settings always give the same paths.">
           <div className="flex gap-1.5">
             <input
@@ -395,16 +396,17 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
             <IconButton icon={Dices} variant="secondary" label="Randomise seed" onClick={() => s.setSeed(Math.floor(Math.random() * 1_000_000_000))} />
           </div>
         </Field>
-      </FormSection>
-
-      <FormSection title="Price levels (optional)" icon={Target} help="Add a target and a stop to learn how likely the price is to touch them on the way.">
+          </FormSection>
+          <FormSection title="Price levels (optional)" icon={Target} help="Add a target and a stop to learn how likely the price is to touch them on the way.">
         <Field label="Target price (optional)" htmlFor="cb-target" help="A price you hope to reach. The result shows the chance the path touches it at any point.">
           <input id="cb-target" type="number" min={0} step="any" className="field num" value={s.target ?? ''} onChange={(e) => s.setTarget(parseOptNumber(e.target.value))} />
         </Field>
         <Field label="Stop price (optional)" htmlFor="cb-stop" help="A price you want to avoid. The result shows the chance the path touches it at any point.">
           <input id="cb-stop" type="number" min={0} step="any" className="field num" value={s.stop ?? ''} onChange={(e) => s.setStop(parseOptNumber(e.target.value))} />
         </Field>
-      </FormSection>
+          </FormSection>
+        </div>
+      </Advanced>
     </ControlCard>
   )
 }

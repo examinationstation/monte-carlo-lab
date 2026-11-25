@@ -7,7 +7,7 @@ export { StatTile, StatGrid, type StatTileProps } from './StatTile'
 export { PageHeader, ControlCard, FormSection } from './Cards'
 export { ChartCard, CameraControls, type ChartCardProps, type ChartMode } from './ChartCard'
 export { Badge, SampleBadge, AdviceChip, Chip, TONE_CLASS, TONE_TEXT, type Tone } from './Badge'
-export { Button, IconButton, type ButtonProps, type ButtonVariant } from './Button'
+export { Button, ButtonLink, IconButton, type ButtonProps, type ButtonVariant } from './Button'
 export { Tooltip, InfoTip } from './Tooltip'
 export { Dialog } from './Dialog'
 export { SymbolPicker, POPULAR_SYMBOLS, GLOBAL_SYMBOL_ID } from './SymbolPicker'
@@ -20,3 +20,8 @@ export { Icon, KIND_ICON, STATUS_ICON, type LucideIcon } from './icons'
 export { useMediaQuery, useReducedMotion, useIsMobile, useCountUp, useElapsedSeconds, useEscape, useToggle, formatDuration } from './hooks'
 export { ViewStub } from './ViewStub'
 export { ApiHealth, HEALTH_POLL_MS } from './ApiHealth'
+export { Backdrop, HeroArt, GROUP_PALETTE, paletteForGroup } from './backdrop'
+export {
+  Reveal, RevealGroup, Tilt, Magnetic, ScrollProgress, Section, SectionRail, SectionScope, Advanced, PointerSheen,
+  useRipple, useMagnetic, useScrolled, type SectionProps, type AdvancedProps,
+} from './motion'

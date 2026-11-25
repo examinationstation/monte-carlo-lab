@@ -4,6 +4,7 @@ import { fetchTrialMatrixCsv, normaliseTrials } from '../../src/views/optimiser/
 import { ApiError, api } from '../../src/api/client'
 import { bestCell, logitHistogramFigure, scaleColor, surface3dFigure, surfaceHeatmapFigure } from '../../src/charts/optimiser'
 import { makeResult, makeSpikeResult } from './fixtures'
+import { surfaceLighting } from '../../src/charts/plotTheme'
 
 const smaRows = () => rowsFromStrategy({ fast: 50, slow: 200 }, { fast: [10, 20, 50], slow: [100, 150, 200] })
 
@@ -171,5 +172,15 @@ describe('3D surface restyle', () => {
     expect(scaleColor(scale, Number.NaN)).toBe('rgb(0,0,0)')
     const three: [number, string][] = [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']]
     expect(scaleColor(three, 0.25)).toBe('rgb(128,0,0)')
+  })
+})
+
+describe('lit 3D (Wave 9)', () => {
+  it('applies surfaceLighting to the parameter surface', () => {
+    const fig = surface3dFigure(makeResult().surface)!
+    const surf = fig.data[0] as Record<string, unknown>
+    expect(surf.type).toBe('surface')
+    expect(surf.lighting).toEqual(surfaceLighting().lighting)
+    expect(surf.lightposition).toEqual(surfaceLighting().lightposition)
   })
 })

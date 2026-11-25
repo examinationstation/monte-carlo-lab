@@ -3,6 +3,7 @@ import {
   buildDensitySurface, densitySurfaceRows, densitySurfaceSummary, gaussianKde, peakReturnBin, returnsAtStep, rowMass,
 } from '../../src/charts/distribution/densitySurface'
 import { densitySurfaceFigure } from '../../src/charts/distribution/DensitySurfaceChart'
+import { surfaceLighting } from '../../src/charts/plotTheme'
 import { silvermanBandwidth } from '../../src/charts/terrain/terrain'
 
 /** Inverse normal CDF by bisection on an erf approximation (Abramowitz-Stegun 7.1.26, |err| < 1.5e-7). */
@@ -164,6 +165,10 @@ describe('summary, rows and figure', () => {
     expect(f3.data.map((d) => d.type)).toEqual(['surface', 'scatter3d', 'scatter3d', 'scatter3d'])
     expect(f3.data[0].z).toBe(s.z)
     expect(f3.layout.scene.zaxis.title.text).toBe('Probability density')
+    // Wave 9: the surface is lit with the shared helper and projects contours onto the floor.
+    expect(f3.data[0].lighting).toEqual(surfaceLighting().lighting)
+    expect(f3.data[0].lightposition).toEqual(surfaceLighting().lightposition)
+    expect(f3.data[0].contours.z.project.z).toBe(true)
     const f2 = densitySurfaceFigure(s, undefined, { webgl: false })
     expect(f2.data[0].type).toBe('heatmap')
     expect(f2.layout.scene).toBeUndefined()

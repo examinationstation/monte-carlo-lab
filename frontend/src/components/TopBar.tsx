@@ -3,6 +3,7 @@ import { ApiHealth } from './ApiHealth'
 import { Brand } from './Brand'
 import { IconButton } from './Button'
 import { Icon } from './icons'
+import { useScrolled } from './motion/scroll'
 import { SymbolPicker } from './SymbolPicker'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -22,8 +23,14 @@ export interface TopBarProps {
 
 /** Sticky top bar: menu (mobile), ticker picker, job indicator, palette, API health, theme toggle, help. */
 export function TopBar({ isMobile, drawerOpen, onMenu, onHelp, onPalette, symbol, onSymbol, indicator, runHint }: TopBarProps) {
+  // Stronger glass and a slightly shorter bar once the page has scrolled 24 px.
+  const compact = useScrolled(24)
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-bg/80 px-3 backdrop-blur-md sm:gap-3 sm:px-5">
+    <header
+      data-compact={compact}
+      data-testid="top-bar"
+      className={`glass-bar sticky top-0 z-30 flex items-center gap-2 px-3 sm:gap-3 sm:px-5 ${compact ? 'h-14' : 'h-16'}`}
+    >
       {isMobile && (
         <>
           <IconButton icon={Menu} label="Open navigation" aria-expanded={drawerOpen} aria-controls="app-sidebar" onClick={onMenu} />

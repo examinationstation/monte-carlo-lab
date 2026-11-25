@@ -3,7 +3,7 @@ import {
 } from 'lucide-react'
 import type { OptimiseResult } from '../../api/client'
 import { LogitHistogram, PboGauge, SurfaceChart } from '../../charts/optimiser'
-import { Badge, ChartCard, Icon, InfoTip, SampleBadge, StatTile, WarningList, type StatTileProps } from '../../components'
+import { Badge, ChartCard, Icon, InfoTip, SampleBadge, Section, StatTile, WarningList, type StatTileProps } from '../../components'
 import { TrialsTable } from './TrialsTable'
 
 const f = (v: number | null | undefined, d = 3) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : null)
@@ -59,6 +59,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
   const verdictTone = v === 'plateau' ? 'up' : v === 'spike' ? 'down' : 'neutral'
   return (
     <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimise-results">
+      <Section id="warnings" title="Warnings" className="grid min-w-0 gap-5" reveal={false}>
       {sample && (
         <div role="alert" data-testid="sample-banner" className="glass flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warn" style={{ borderColor: 'color-mix(in srgb, var(--warn) 55%, transparent)' }}>
           <SampleBadge />
@@ -79,6 +80,9 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
         </div>
       )}
 
+      </Section>
+
+      <Section id="surface" title="Surface and verdict" className="grid min-w-0 gap-5" reveal={false}>
       <section className="glass grid min-w-0 gap-3 p-4 sm:p-5" aria-label="Plateau or spike" data-testid="plateau-verdict">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -94,8 +98,8 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
           <span data-testid="plateau-score" className="num text-sm font-semibold">score {f(r.plateau_score, 2) ?? '—'}</span>
         </div>
         <p className="text-xs text-muted">
-          Plateau score = median neighbour / best (the best cell's neighbours within one step). Below 0.5 means the best cell is an isolated spike.
-          {v === 'undefined' && ' It is undefined when the best value is not positive or the best cell has no scored neighbours.'}
+          Score = median neighbour / best. Below 0.5 is an isolated spike.
+          {v === 'undefined' && ' Undefined when the best value is not positive or it has no scored neighbours.'}
         </p>
       </section>
 
@@ -107,12 +111,14 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
       )}
 
       <SurfaceChart surface={r.surface ?? null} isSample={sample} />
+      </Section>
 
+      <Section id="key-numbers" title="Key numbers" className="grid min-w-0 gap-5" reveal={false}>
       <section className="glass grid min-w-0 gap-3 p-4 sm:p-5" aria-label="Best configuration" data-testid="best-config">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Icon icon={Medal} size={16} className="text-accent" />
           Best configuration found
-          <span className="text-xs font-normal text-muted">(in-sample; check the held-out value below)</span>
+          <span className="text-xs font-normal text-muted">(in-sample; check OOS below)</span>
         </h3>
         {params.length === 0 ? (
           <p className="text-sm text-muted">No parameters.</p>
@@ -179,13 +185,15 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
         <li data-testid="count-logged">Distinct configurations logged for this symbol and strategy: {r.n_trials_logged}</li>
         <li data-testid="count-dsr">DSR deflated by: {r.n_trials} trials</li>
       </ul>
+      </Section>
 
+      <Section id="overfitting" title="Overfitting" className="grid min-w-0 gap-5" reveal={false}>
       {r.pbo_logits.length > 0 && (
         <ChartCard
           title="PBO logit distribution"
           ariaLabel="PBO logits"
           icon={Combine}
-          subtitle="Each bar counts splits by how the in-sample winner ranked out of sample."
+          subtitle="Splits by how the in-sample winner ranked out of sample."
           info="A logit at or below zero means the in-sample winner ranked in the bottom half out of sample. If much of the histogram sits left of the dashed line, the winner was probably luck."
           isSample={sample}
           fullscreenable={false}
@@ -195,7 +203,11 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
       )}
 
       <WarningList warnings={[...new Set([...r.data.warnings, ...r.warnings])]} />
-      <TrialsTable trials={r.trials} runId={r.run_id} />
+      </Section>
+
+      <Section id="trials" title="Trial log" reveal={false}>
+        <TrialsTable trials={r.trials} runId={r.run_id} />
+      </Section>
       <p className="text-xs text-muted">
         <Icon icon={BarChart3} size={12} className="mr-1 inline" />
         Research and education tool, not investment advice. Searching many configurations inflates in-sample results.

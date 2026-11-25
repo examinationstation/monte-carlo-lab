@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type MutableRefObject } from 'react'
 import {
-  CAMERA_PRESETS, fullTokens, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, useThemeVersion, withAlpha, type ThemeTokens,
+  CAMERA_PRESETS, fullTokens, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, useThemeVersion, withAlpha, type ThemeTokens,
 } from '../plotTheme'
 import { usePlotly, usePlotlyReady, type PlotSpec } from '../usePlotly'
 import { buildDensitySurface, densitySurfaceSummary, type DensitySurface } from './densitySurface'
@@ -45,8 +45,8 @@ export function densitySurfaceFigure(s: DensitySurface, tokens: ThemeTokens = re
     {
       type: 'surface', name: 'density', x: s.returns, y: s.horizons, z: s.z, colorscale: scale, cmin: 0, cmax: s.zMax, showscale: showScale,
       colorbar: { thickness: 10, len: 0.55, x: 1.0, tickfont: { color: t.textDim, size: 10 }, title: { text: 'density', font: { color: t.textDim, size: 11 } } },
-      lighting: { ambient: 0.62, diffuse: 0.85, specular: 0.28, roughness: 0.55, fresnel: 0.3 },
-      contours: { z: { show: false } },
+      ...surfaceLighting(t),
+      contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } },
       hovertemplate: tpl,
     },
     {

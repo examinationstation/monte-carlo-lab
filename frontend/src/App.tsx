@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Keyboard, Moon, Sun, Tag } from 'lucide-react'
-import { CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, ShortcutHelp, TopBar, useIsMobile, type PaletteItem } from './components'
+import { Backdrop, CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, PointerSheen, ScrollProgress, ShortcutHelp, TopBar, useIsMobile, type PaletteItem } from './components'
 import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
 import { useSimStore } from './state/simStore'
@@ -104,6 +104,9 @@ function Shell() {
   return (
     <div className="flex min-h-screen">
       <div className="app-bg" aria-hidden="true" />
+      <Backdrop group={current.group} />
+      <PointerSheen />
+      <ScrollProgress />
       <Sidebar current={view} isMobile={isMobile} open={drawer} onClose={() => setDrawer(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <button

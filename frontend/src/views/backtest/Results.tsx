@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { BacktestResult } from '../../api/client'
-import { ChartCard, Icon, SampleBadge, StatGrid, StatTile, WarningList, type StatTileProps } from '../../components'
+import { ChartCard, Icon, SampleBadge, Section, StatGrid, StatTile, WarningList, type StatTileProps } from '../../components'
 import {
   BandsCard, CandleChart, EquityChart, MonthlyHeatmap, PboGauge, PboHistogram, RollingSharpeChart, SharpeDistribution,
 } from '../../charts/backtest/BacktestCharts'
@@ -291,6 +291,7 @@ export default function Results({ r }: { r: R }) {
   const sample = r.data.is_sample
   return (
     <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="bt-results">
+      <Section id="warnings" title="Warnings" className="grid min-w-0 gap-5" reveal={false}>
       {sample && (
         <div role="alert" data-testid="sample-banner" className="glass flex flex-wrap items-center gap-2 border-warn/50 px-4 py-3 text-sm font-semibold text-warn" style={{ borderColor: 'color-mix(in srgb, var(--warn) 55%, transparent)' }}>
           <SampleBadge />
@@ -310,11 +311,15 @@ export default function Results({ r }: { r: R }) {
           <strong>Headline period:</strong> {headline}. <span className="num">{r.data.symbol} · {r.strategy} · {r.mode} · {r.data.n_bars} bars ({r.data.first} to {r.data.last}).</span>
         </span>
       </p>
+      </Section>
 
-      <Panel title="Metrics" icon={BarChart3} testId="sec-metrics" note={<p className="mt-0.5 text-xs text-muted">Hover the <span aria-hidden="true">i</span> beside any metric for a plain-English explanation.</p>}>
+      <Section id="metrics" title="Metrics" reveal={false}>
+      <Panel title="Metrics" icon={BarChart3} testId="sec-metrics" note={<p className="mt-0.5 text-xs text-muted">Hover the <span aria-hidden="true">i</span> on any metric for a plain explanation.</p>}>
         <MetricGrid r={r} />
       </Panel>
+      </Section>
 
+      <Section id="performance" title="Performance charts" className="grid min-w-0 gap-5" reveal={false}>
       <ChartCard
         title="Equity and drawdown"
         icon={TrendingUp}
@@ -342,7 +347,7 @@ export default function Results({ r }: { r: R }) {
       <ChartCard
         title="Monthly returns"
         icon={CalendarDays}
-        subtitle="Each cell is one calendar month; blue gained, orange lost (the sign is printed in every cell)."
+        subtitle="One cell per month; blue gained, orange lost."
         info="Look for a result that depends on a few great months, or on a single year. A robust strategy earns across many cells."
         testId="sec-monthly"
         isSample={sample}
@@ -362,12 +367,14 @@ export default function Results({ r }: { r: R }) {
       >
         <RollingSharpeChart result={r} />
       </ChartCard>
+      </Section>
 
+      <Section id="overfitting" title="Overfitting checks" className="grid min-w-0 gap-5" reveal={false}>
       {hasPbo && (
         <ChartCard
           title="Probability of backtest overfitting"
           icon={ScanSearch}
-          subtitle="How often the best in-sample setting falls below the median out of sample."
+          subtitle="How often the best in-sample setting lands below median out of sample."
           info={H.pbo + ' The histogram shows the logit of that out-of-sample rank for each split; at or below zero is the overfit side.'}
           testId="sec-pbo"
           isSample={sample}
@@ -384,7 +391,7 @@ export default function Results({ r }: { r: R }) {
         <ChartCard
           title="Sharpe distribution"
           icon={Sigma}
-          subtitle="The spread of Sharpe ratios across paths, simulations or shuffles."
+          subtitle="Spread of Sharpe across paths, simulations or shuffles."
           info="One Sharpe number can be luck. The distribution shows how much it varies: a wide spread or one that straddles zero means the edge is not reliable."
           testId="sec-dist"
           isSample={sample}
@@ -394,18 +401,24 @@ export default function Results({ r }: { r: R }) {
         </ChartCard>
       )}
 
+      </Section>
+
+      <Section id="simulation" title="Simulation and risk" className="grid min-w-0 gap-5" reveal={false}>
       {hasBands && <BandsCard result={r} />}
       {hasRisk && (
         <Panel title="Ruin and drawdown odds" icon={Skull} testId="sec-risk">
           <Risk r={r} />
         </Panel>
       )}
+      </Section>
+
+      <Section id="folds-stress" title="Folds and stress" className="grid min-w-0 gap-5" reveal={false}>
 
       {r.folds.length > 0 && (
         <ChartCard
           title={`Folds (${r.folds.length})`}
           icon={Layers}
-          subtitle="Every train/test split used, with the Sharpe and net return on its test block."
+          subtitle="Each train/test split with its test Sharpe and return."
           info="Blue is the data the parameters were tuned on; orange is the unseen test block. Results are judged only on the orange parts."
           testId="sec-folds"
           fullscreenable={false}
@@ -417,7 +430,7 @@ export default function Results({ r }: { r: R }) {
         <ChartCard
           title="Stress windows"
           icon={Flame}
-          subtitle="How the strategy and the benchmark behaved inside historical crashes."
+          subtitle="Strategy vs benchmark inside historical crashes."
           info="Named historical sell-offs. A strategy that loses less than the benchmark here is giving real protection."
           testId="sec-stress"
           isSample={sample}
@@ -426,6 +439,7 @@ export default function Results({ r }: { r: R }) {
           <StressTable rows={r.stress} />
         </ChartCard>
       )}
+      </Section>
       <p className="text-xs text-muted">
         <Icon icon={CircleCheck} size={12} className="mr-1 inline" />
         Research and education tool, not investment advice. Run <span className="num">{r.run_id}</span>, <span className="num">{Math.round(r.runtime_ms)}</span> ms.

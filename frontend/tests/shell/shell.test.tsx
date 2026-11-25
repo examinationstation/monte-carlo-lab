@@ -239,3 +239,20 @@ test('Escape closes a dialog exactly once (Dialog owns it)', async () => {
   fireEvent.keyDown(input, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+test('Wave 9 shell: one backdrop canvas, a scroll-progress bar, one sliding nav pill on the active link, and a compact-able top bar', async () => {
+  render(<App />)
+  await screen.findByTestId('home-root', {}, { timeout: 15000 })
+  expect(screen.getAllByTestId('backdrop')).toHaveLength(1)
+  expect(screen.getByTestId('backdrop')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.getByTestId('scroll-progress')).toHaveAttribute('aria-hidden', 'true')
+  const nav = screen.getByRole('navigation', { name: 'Views' })
+  const pills = nav.querySelectorAll('[data-testid="nav-pill"]')
+  expect(pills).toHaveLength(1)
+  expect(pills[0].closest('a')).toHaveAttribute('aria-current', 'page')
+  expect(screen.getByTestId('top-bar')).toHaveAttribute('data-compact', 'false')
+  // the pill moves with the route
+  await setHash('#/regime')
+  await waitFor(() => expect(nav.querySelectorAll('[data-testid="nav-pill"]')).toHaveLength(1))
+  expect(nav.querySelector('[data-testid="nav-pill"]')!.closest('a')).toHaveTextContent('Regime')
+})

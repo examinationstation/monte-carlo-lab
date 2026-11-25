@@ -6,10 +6,10 @@ export { usePlotly, detectWebGL, plotConfig, PLOT_CONFIG, setSceneCamera, loadPl
 export type { PlotSpec, UsePlotly } from './usePlotly'
 export {
   plotBaseLayout, readThemeTokens, useThemeVersion, useThemeTokens, withAlpha, lerpColor, contrastRatio, readableOn,
-  sceneLayout, sequentialScale, divergingScale, CAMERA_PRESETS,
+  sceneLayout, sequentialScale, divergingScale, surfaceLighting, CAMERA_PRESETS,
 } from './plotTheme'
 export type { ThemeTokens, CameraPreset } from './plotTheme'
-export { buildTerrain, terrainFigure, terrainSummary, TerrainChart } from './terrain'
+export { buildTerrain, terrainFigure, terrainSummary, TerrainChart, useAutoOrbit } from './terrain'
 export type { Terrain, TerrainOptions } from './terrain'
 
 export { VolFan, volFanFigure, volFanCsv } from './VolFan'

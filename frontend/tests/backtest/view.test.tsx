@@ -14,10 +14,12 @@ import { ApiError, api } from '../../src/api/client'
 import BacktestView from '../../src/views/backtest'
 import Results, { FoldsTable, MetricGrid, StressTable } from '../../src/views/backtest/Results'
 import { PboGauge } from '../../src/charts/backtest/BacktestCharts'
+import { buildRequest, initialForm, parseModes, parseStrategies } from '../../src/views/backtest/formModel'
 import { MODES, SCENARIOS, STRATEGIES, cpcvResult, makeFolds, makeResult, mcResult, permutationResult, stressResult } from './fixtures'
 import type { BacktestResult } from '../../src/api/client'
 
 beforeEach(() => {
+  sessionStorage.clear()
   mocks.react.mockClear()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as unknown as HTMLCanvasElement['getContext'])
   vi.spyOn(api, 'backtestStrategies').mockResolvedValue(STRATEGIES)
@@ -80,7 +82,7 @@ describe('pickers and help', () => {
     const cards = screen.getByRole('radiogroup', { name: 'Strategy cards' })
     expect(within(cards).getAllByRole('radio')).toHaveLength(4)
     expect(within(cards).getByRole('radio', { name: /sma_cross/ })).toHaveAttribute('aria-checked', 'true')
-    expect(cards).toHaveTextContent(/Hold when the fast moving average/)
+    expect(cards).toHaveTextContent(/Hold while the fast average beats the slow one/)
     fireEvent.click(within(cards).getByRole('radio', { name: /bollinger/ }))
     expect(screen.getByLabelText('Strategy')).toHaveValue('bollinger')
     expect(screen.getByLabelText('period')).toHaveValue(20)
@@ -174,6 +176,37 @@ describe('states', () => {
     const sent = spy.mock.calls[0][0] as unknown as Record<string, unknown>
     expect(sent.strategy).toBe('sma_cross')
     expect(screen.getByTestId('headline-period')).toHaveTextContent(/OOS-stitched/)
+  })
+})
+
+describe('Wave 9 form', () => {
+  it('submits the default request unchanged with Advanced closed', async () => {
+    const spy = vi.spyOn(api, 'backtest').mockResolvedValue(makeResult())
+    await ready()
+    expect(screen.getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-expanded', 'false')
+    run()
+    await screen.findByTestId('bt-results')
+    const strategies = parseStrategies(STRATEGIES)
+    const modes = parseModes(MODES)
+    const expected = buildRequest(initialForm(strategies, modes), strategies, modes).req
+    expect(expected).not.toBeNull()
+    expect(spy.mock.calls[0][0]).toEqual(expected)
+  })
+  it('keeps dates, sizing, costs and seed in the DOM while Advanced is closed', async () => {
+    await ready()
+    for (const l of ['Start', 'End', 'Seed', 'Benchmark']) expect(screen.getByLabelText(l)).toBeInTheDocument()
+    expect(screen.getByTestId('sizing-section')).toBeInTheDocument()
+  })
+  it('strategy cards stay keyboard-accessible radios', async () => {
+    await ready()
+    const card = screen.getByTestId('strategy-card-sma_cross')
+    expect(card).toHaveAttribute('role', 'radio')
+    fireEvent.keyDown(card, { key: 'ArrowRight' })
+    expect(screen.getByLabelText('Strategy')).not.toHaveValue('sma_cross')
+  })
+  it('results expose named sections for the page rail', () => {
+    render(<Results r={makeResult()} />)
+    for (const id of ['warnings', 'metrics', 'performance']) expect(document.getElementById(id), id).not.toBeNull()
   })
 })
 

@@ -11,14 +11,14 @@ export interface StrategyMeta {
 }
 
 export const STRATEGY_META: Record<string, StrategyMeta> = {
-  buy_hold: { icon: Anchor, blurb: 'Buy once and never trade. The baseline every other idea has to beat.' },
-  sma_cross: { icon: TrendingUp, blurb: 'Hold when the fast moving average is above the slow one, otherwise stay in cash.' },
-  ema_cross: { icon: Activity, blurb: 'Like the SMA cross but reacts faster, because recent prices count more.' },
-  rsi_mr: { icon: Gauge, blurb: 'Bet on a bounce after a sharp fall (and a drop after a sharp rise).' },
-  bollinger: { icon: Waves, blurb: 'Trade when the price breaks out of, or snaps back into, its volatility band.' },
-  momentum_12_1: { icon: Rocket, blurb: 'Hold what rose over the past year, skipping the most recent month.' },
-  vol_target: { icon: Target, blurb: 'Always invested, but sized down when the market gets choppy.' },
-  mc_signal: { icon: Dices, blurb: 'Simulate the next weeks and trade only when the odds of a gain look good enough.' },
+  buy_hold: { icon: Anchor, blurb: 'Buy once, never trade. The baseline.' },
+  sma_cross: { icon: TrendingUp, blurb: 'Hold while the fast average beats the slow one.' },
+  ema_cross: { icon: Activity, blurb: 'Like SMA cross, but reacts faster.' },
+  rsi_mr: { icon: Gauge, blurb: 'Bet on a bounce after a sharp fall.' },
+  bollinger: { icon: Waves, blurb: 'Trade breakouts from the volatility band.' },
+  momentum_12_1: { icon: Rocket, blurb: 'Hold past-year winners, skip the last month.' },
+  vol_target: { icon: Target, blurb: 'Always in, sized down when choppy.' },
+  mc_signal: { icon: Dices, blurb: 'Trade only when simulated odds look good.' },
 }
 export const FALLBACK_STRATEGY_META: StrategyMeta = { icon: Sparkles, blurb: 'A strategy from the catalogue.' }
 export const strategyMeta = (name: string): StrategyMeta => STRATEGY_META[name] ?? FALLBACK_STRATEGY_META
@@ -40,15 +40,15 @@ export const MODE_GROUPS: { id: ModeGroupId; title: string; blurb: string; icon:
 ]
 
 export const MODE_META: Record<string, ModeMeta> = {
-  split: { icon: Scissors, title: 'Train / test split', blurb: 'Tune on the first part, test on the rest. Quick, but one lucky split proves nothing.', group: 'oos' },
-  walk_forward: { icon: Footprints, title: 'Walk-forward', blurb: 'Re-tune on a rolling window, then trade the next block. The honest default.', group: 'oos' },
-  purged_kfold: { icon: Layers, title: 'Purged k-fold', blurb: 'Cross-validation with a gap so the training data cannot leak into the test.', group: 'oos' },
-  cpcv: { icon: Combine, title: 'CPCV', blurb: 'Many purged train/test combinations: a Sharpe distribution and the odds of overfitting (PBO).', group: 'oos' },
-  mc_paths: { icon: Dices, title: 'Monte Carlo paths', blurb: 'Fit a price model and run the strategy on synthetic paths: equity bands, ruin and drawdown odds.', group: 'sim' },
-  trade_bootstrap: { icon: RefreshCw, title: 'Bootstrap', blurb: 'Resample your own trades or return blocks to see how lucky the result was.', group: 'sim' },
-  permutation: { icon: Shuffle, title: 'Permutation test', blurb: 'Shuffle the market returns to build a no-skill benchmark and a p-value for the edge.', group: 'sig' },
-  stress: { icon: Flame, title: 'Stress windows', blurb: 'Replay named crashes (2008, COVID, ...) and compare with the benchmark.', group: 'sig' },
-  event: { icon: Zap, title: 'Event engine', blurb: 'A bar-by-bar single run that must match the fast engine. Good for a sanity check.', group: 'plain' },
+  split: { icon: Scissors, title: 'Train / test split', blurb: 'Tune on part, test on the rest. Quick, weakest.', group: 'oos' },
+  walk_forward: { icon: Footprints, title: 'Walk-forward', blurb: 'Re-tune on a rolling window. The honest default.', group: 'oos' },
+  purged_kfold: { icon: Layers, title: 'Purged k-fold', blurb: 'Cross-validation with a gap to stop leakage.', group: 'oos' },
+  cpcv: { icon: Combine, title: 'CPCV', blurb: 'Many train/test combos: Sharpe spread and PBO.', group: 'oos' },
+  mc_paths: { icon: Dices, title: 'Monte Carlo paths', blurb: 'Run on synthetic paths: equity bands, ruin odds.', group: 'sim' },
+  trade_bootstrap: { icon: RefreshCw, title: 'Bootstrap', blurb: 'Resample trades to see how lucky it was.', group: 'sim' },
+  permutation: { icon: Shuffle, title: 'Permutation test', blurb: 'Shuffle returns for a no-skill p-value.', group: 'sig' },
+  stress: { icon: Flame, title: 'Stress windows', blurb: 'Replay named crashes against the benchmark.', group: 'sig' },
+  event: { icon: Zap, title: 'Event engine', blurb: 'Bar-by-bar single run; a sanity check.', group: 'plain' },
 }
 export const FALLBACK_MODE_META: ModeMeta = { icon: FlaskConical, title: '', blurb: '', group: 'plain' }
 export const modeMeta = (name: string, description = ''): ModeMeta => {

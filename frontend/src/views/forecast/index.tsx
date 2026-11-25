@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, type Forecast, type ForecastRequest } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import { useResultStore } from '../../state/resultStore'
-import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Skeleton } from '../../components'
+import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Section, Skeleton } from '../../components'
 import { ForecastForm } from './ForecastForm'
 import { Results } from './Results'
 
@@ -40,7 +40,9 @@ export default function ForecastView() {
   return (
     <div className="grid min-w-0 gap-5" data-testid="forecast-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
       <PageHeader view="forecast" />
-      <ForecastForm busy={busy} onRun={(r) => void job.start(r)} onEstimate={onEstimate} />
+      <Section id="settings" title="Settings" reveal={false}>
+        <ForecastForm busy={busy} onRun={(r) => void job.start(r)} onEstimate={onEstimate} />
+      </Section>
       {busy && (
         <>
           <JobProgress
@@ -56,7 +58,7 @@ export default function ForecastView() {
       )}
       {job.status === 'cancelled' && (
         <Notice icon={CircleSlash} testId="cancelled">
-          Cancelled. Nothing was kept from this run; adjust the settings and run again.
+          Cancelled. Nothing was kept; adjust and run again.
         </Notice>
       )}
       {job.status === 'error' && job.error && <ErrorState title="Forecast failed" detail={job.error.message} />}
@@ -64,7 +66,7 @@ export default function ForecastView() {
         <EmptyState
           icon={TrendingUp}
           title="No forecast yet"
-          hint="Choose a symbol and models, check the cost estimate, then press Run forecast. Remember: random walk is the baseline, and most models do not beat it."
+          hint="Pick a symbol and models, then run. Random walk is the baseline most models fail to beat."
           actions={[{ label: 'Try SPY · random walk vs drift · 6 origins', icon: Rocket, onClick: () => void job.start(QUICK_REQUEST) }]}
         />
       )}

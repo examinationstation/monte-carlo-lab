@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarClock, Layers, Radar, RefreshCw, Repeat2, Shuffle, Table2, Timer, Waves } from 'lucide-react'
 import { api, ApiError, type SimRequest } from '../../api/client'
 import {
-  Button, ChartCard, EmptyState, ErrorState, InfoTip, JobProgress, PageHeader, SampleBadge, StatGrid, StatTile, WarningList, type ChartMode,
+  Button, ChartCard, EmptyState, ErrorState, InfoTip, JobProgress, PageHeader, SampleBadge, Section, StatGrid, StatTile, WarningList, type ChartMode,
 } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { RegimeShareChart, regimeColor } from '../../charts/RegimeChart'
@@ -93,7 +93,7 @@ export default function RegimeView() {
         <EmptyState
           icon={Radar}
           title="No simulation yet"
-          hint="The Regime view reads the last run from the Simulate view. Run a simulation first (the HMM engine fits the regimes)."
+          hint="Reads your last run. Run a simulation first (the HMM engine fits the regimes)."
           actions={[{ label: 'Go to Simulate', icon: ArrowRight, onClick: goSimulate }]}
         />
       </div>
@@ -150,6 +150,7 @@ export default function RegimeView() {
       {progress}
       {error && <ErrorState title="HMM run failed" detail={error.message} onRetry={() => void runHmm()} />}
 
+      <Section id="regime-key" title="Key numbers" reveal={false} className="grid min-w-0 gap-5">
       <p className="text-sm text-muted" data-testid="regime-heading">
         {lastSim.data.symbol} regimes ({info.labels.length} states, engine {lastSim.engine})
       </p>
@@ -160,11 +161,13 @@ export default function RegimeView() {
         <StatTile label="Chance it stays" value={stay} format={(v) => pct(v)} icon={Repeat2} tone="up" help={HELP.stay} />
         <StatTile label="Typical stay" value={dur} format={(v) => `${v.toFixed(1)} bars`} icon={Timer} tone="warn" help={HELP.duration} />
       </StatGrid>
+      </Section>
 
+      <Section id="regime-price" title="Price by regime" reveal={false}>
       <ChartCard
         title="Price by regime"
         ariaLabel="Price by regime"
-        subtitle={mode === '3d' ? `Each dot is one bar: time, return and the rolling volatility of the last ${ROLL_WINDOW} bars.` : 'Price history coloured and dashed by the most likely state.'}
+        subtitle={mode === '3d' ? 'One dot per bar: time, return, rolling volatility.' : 'Price history coloured by the most likely state.'}
         info={mode === '3d' ? HELP.cloud : 'Each stretch of the price line is drawn in the colour (and dash style) of the regime the model thinks the market was in.'}
         icon={Radar}
         mode={mode}
@@ -190,9 +193,11 @@ export default function RegimeView() {
           )
         }
       </ChartCard>
+      </Section>
 
+      <Section id="regime-states" title="States and transitions" reveal={false}>
       <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' }}>
-        <ChartCard title="Transition matrix (one bar)" ariaLabel="Transition matrix" subtitle="Chance of moving from each regime (row) to each regime (column)." info={HELP.transition} icon={Shuffle} height={340} fullscreenable={false}>
+        <ChartCard title="Transition matrix (one bar)" ariaLabel="Transition matrix" subtitle="Chance of moving from row regime to column regime." info={HELP.transition} icon={Shuffle} height={340} fullscreenable={false}>
           {({ height }) => <TransitionChart matrix={info.transition_matrix} labels={info.labels} height={height} />}
         </ChartCard>
 
@@ -226,16 +231,19 @@ export default function RegimeView() {
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-xs text-muted">
-            Mean and volatility are annualised from per-bar log-return estimates (mean × {ppy}, vol × √{ppy}). Labels are the ones the API assigns from the fitted mean and volatility; they describe the fit, not a forecast.
+          <p className="mt-3 flex items-center gap-1 text-xs text-muted">
+            Mean and volatility annualised from per-bar log returns (mean × {ppy}, vol × √{ppy}). Describes the fit, not a forecast.
+            <InfoTip text="Labels are the ones the API assigns from the fitted mean and volatility of each state." />
           </p>
         </ChartCard>
       </div>
+      </Section>
 
+      <Section id="regime-forward" title="Forward regime share" reveal={false} className="grid min-w-0 gap-5">
       <ChartCard
         title="Forward regime share (share of simulated paths in each state)"
         ariaLabel="Forward regime share"
-        subtitle="How the mix of regimes across the simulated paths changes over the forecast."
+        subtitle="Mix of regimes across simulated paths over time."
         info={HELP.share}
         icon={CalendarClock}
         isSample={isSample}
@@ -244,6 +252,7 @@ export default function RegimeView() {
         {({ height }) => <RegimeShareChart labels={info.labels} futureDates={lastSim.future_dates} regimeShare={info.regime_share} height={height} />}
       </ChartCard>
       <WarningList warnings={warnings} />
+      </Section>
     </div>
   )
 }

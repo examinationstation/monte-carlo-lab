@@ -62,7 +62,7 @@ export function Leaderboard({ scores, sig }: { scores: Score[]; sig: Significanc
             const covOff = typeof s.coverage90 === 'number' ? s.coverage90 - 0.9 : null
             const phraseTone = g?.kind === 'better' ? 'text-up' : g?.kind === 'worse' ? 'text-down' : 'text-muted'
             return (
-              <tr key={s.model} className="border-t border-line align-middle">
+              <tr key={s.model} className="border-t border-line align-middle transition-colors hover:bg-hover">
                 <td className="px-2 py-2.5">
                   <span className={`num inline-grid size-7 place-items-center rounded-full text-xs font-semibold ${i === 0 ? 'bg-cyan/15 text-accent' : 'bg-hover text-muted'}`}>
                     {i === 0 ? <Icon icon={Crown} size={14} label="Rank 1" /> : i + 1}

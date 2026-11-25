@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, type OptimiseRequest, type OptimiseResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import {
-  Button, Chip, ControlCard, EmptyState, ErrorState, FormSection, JobProgress, NumberField, Notice, PageHeader, POPULAR_SYMBOLS,
-  SelectField, Segmented, Skeleton, TextField,
+  Advanced, Button, Chip, ControlCard, EmptyState, ErrorState, FormSection, JobProgress, NumberField, Notice, PageHeader, POPULAR_SYMBOLS,
+  Section, SelectField, Segmented, Skeleton, TextField,
 } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { Disclosure } from '../backtest/Disclosure'
@@ -143,10 +143,11 @@ export default function OptimiserView() {
   return (
     <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimiser-view">
       <PageHeader view="optimiser" />
+      <Section id="settings" title="Settings" reveal={false}>
       <ControlCard
         title="Optimiser settings"
         icon={Search}
-        description="Search a grid of settings for the best one, then check whether it holds up out of sample."
+        description="Search settings, then check they hold out of sample."
         onSubmit={run}
         actions={
           <>
@@ -154,15 +155,13 @@ export default function OptimiserView() {
               Run optimiser
             </Button>
             <span className="max-w-prose text-xs text-muted">
-              Research and education only, not investment advice. Searching many configurations inflates in-sample results; read the plateau, OOS, DSR and PBO.
+              Research and education only, not investment advice. Searching inflates in-sample results; read plateau, OOS, DSR and PBO.
             </span>
           </>
         }
       >
-        <FormSection title="Data" icon={Database} help="Which prices to optimise on.">
+        <FormSection title="Data" icon={Database} help="Prices to optimise on.">
           <TextField label="Symbol" help="The ticker to optimise, for example SPY, BRK-B or BTC/USD." value={symbol} onChange={(e) => setSymbol(e.target.value)} />
-          <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} help="First day of history. Blank means ten years back." />
-          <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} help="Last day of history. Blank means today." />
           <div className="flex flex-wrap gap-1.5" style={{ gridColumn: '1 / -1' }} role="group" aria-label="Quick tickers">
             {POPULAR_SYMBOLS.map((s) => (
               <Chip key={s} mono selected={symbol.trim().toUpperCase() === s} onClick={() => setSymbol(s)}>
@@ -190,7 +189,7 @@ export default function OptimiserView() {
           </p>
         )}
 
-        <FormSection title="How to search" icon={Target} help="The search method, what counts as best, and which settings to vary.">
+        <FormSection title="How to search" icon={Target} help="Method, objective and the settings to vary.">
           <div className="grid min-w-0 content-start gap-1.5" style={{ gridColumn: '1 / -1' }}>
             <Segmented
               label="Method"
@@ -216,47 +215,55 @@ export default function OptimiserView() {
           </div>
         </FormSection>
 
-        <FormSection title="Validation" icon={Grid3x3} help="How the result is checked, and which two parameters form the heatmap.">
-          {axisSelect('Heatmap x axis', xParam, setXParam, 'Which searched parameter runs along the horizontal axis. auto picks the first.')}
-          {axisSelect('Heatmap y axis', yParam, setYParam, 'Which searched parameter runs along the vertical axis. auto picks the second.')}
-          <NumberField
-            label="Held-out fraction (OOS)"
-            help="The share of the most recent history kept aside and never used for tuning. The best settings are re-scored on it as an honest check."
-            value={oos}
-            onChange={setOos}
-            min={0}
-            max={0.7}
-            step={0.05}
-            hint="0 disables the out-of-sample score"
-          />
-          <NumberField
-            label="Trials tried elsewhere (n_trials, for DSR)"
-            help="How many other ideas or settings you tried before this search. The deflated Sharpe uses it to penalise cherry-picking."
-            value={nTrials}
-            onChange={setNTrials}
-            min={1}
-            step={1}
-          />
-        </FormSection>
+        <Advanced persistKey="optimiser-form" hint="dates, validation, costs">
+          <FormSection title="Dates" icon={Database} help="Blank start means ten years back; blank end means today.">
+            <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} help="First day of history. Blank means ten years back." />
+            <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} help="Last day of history. Blank means today." />
+          </FormSection>
 
-        <Disclosure
-          title="Trading costs"
-          icon={Coins}
-          summary={`${commission ?? '—'} bps commission · ${slippage ?? '—'} slippage · ${spread ?? '—'} spread`}
-          help="Every cost below is subtracted from returns while searching, so settings that only work without costs do not win."
-          testId="opt-costs"
-        >
-          <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
-            <NumberField label="Commission (bps)" value={commission} onChange={setCommission} min={0} step={0.5} help="Fee per trade, in basis points." />
-            <NumberField label="Slippage (bps)" value={slippage} onChange={setSlippage} min={0} step={0.5} help="Assumed price slip per trade." />
-            <NumberField label="Spread (bps)" value={spread} onChange={setSpread} min={0} step={0.5} help="Half-spread paid on each trade." />
-            <NumberField label="Impact coefficient" value={impact} onChange={setImpact} min={0} max={1000} step={0.5} help="Impact bps = coef x |dpos| x sqrt(|dpos| x notional / ADV)." />
-            <NumberField label="Borrow (bps / year)" value={borrow} onChange={setBorrow} min={0} max={10000} step={10} help="Annual cost charged on short positions." />
-            <NumberField label="Funding (bps / day)" value={funding} onChange={setFunding} min={0} max={1000} step={0.5} help="Daily funding cost (crypto perpetuals)." />
-            <NumberField label="Notional (account size)" value={notional} onChange={setNotional} min={1} step="any" help="Account size, used by market impact only." />
-          </div>
-        </Disclosure>
+          <FormSection title="Validation" icon={Grid3x3} help="How the result is checked, and the heatmap axes.">
+            {axisSelect('Heatmap x axis', xParam, setXParam, 'Which searched parameter runs along the horizontal axis. auto picks the first.')}
+            {axisSelect('Heatmap y axis', yParam, setYParam, 'Which searched parameter runs along the vertical axis. auto picks the second.')}
+            <NumberField
+              label="Held-out fraction (OOS)"
+              help="The share of the most recent history kept aside and never used for tuning. The best settings are re-scored on it as an honest check."
+              value={oos}
+              onChange={setOos}
+              min={0}
+              max={0.7}
+              step={0.05}
+              hint="0 disables the out-of-sample score"
+            />
+            <NumberField
+              label="Trials tried elsewhere (n_trials, for DSR)"
+              help="How many other ideas or settings you tried before this search. The deflated Sharpe uses it to penalise cherry-picking."
+              value={nTrials}
+              onChange={setNTrials}
+              min={1}
+              step={1}
+            />
+          </FormSection>
+
+          <Disclosure
+            title="Trading costs"
+            icon={Coins}
+            summary={`${commission ?? '—'} bps commission · ${slippage ?? '—'} slippage · ${spread ?? '—'} spread`}
+            help="Every cost below is subtracted from returns while searching, so settings that only work without costs do not win."
+            testId="opt-costs"
+          >
+            <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+              <NumberField label="Commission (bps)" value={commission} onChange={setCommission} min={0} step={0.5} help="Fee per trade, in basis points." />
+              <NumberField label="Slippage (bps)" value={slippage} onChange={setSlippage} min={0} step={0.5} help="Assumed price slip per trade." />
+              <NumberField label="Spread (bps)" value={spread} onChange={setSpread} min={0} step={0.5} help="Half-spread paid on each trade." />
+              <NumberField label="Impact coefficient" value={impact} onChange={setImpact} min={0} max={1000} step={0.5} help="Impact bps = coef x |dpos| x sqrt(|dpos| x notional / ADV)." />
+              <NumberField label="Borrow (bps / year)" value={borrow} onChange={setBorrow} min={0} max={10000} step={10} help="Annual cost charged on short positions." />
+              <NumberField label="Funding (bps / day)" value={funding} onChange={setFunding} min={0} max={1000} step={0.5} help="Daily funding cost (crypto perpetuals)." />
+              <NumberField label="Notional (account size)" value={notional} onChange={setNotional} min={1} step="any" help="Account size, used by market impact only." />
+            </div>
+          </Disclosure>
+        </Advanced>
       </ControlCard>
+      </Section>
 
       {busy && (
         <div className="grid min-w-0 gap-3">
@@ -273,7 +280,7 @@ export default function OptimiserView() {
       )}
       {job.status === 'cancelled' && (
         <Notice testId="cancelled">
-          <strong>Cancelled.</strong> The run was cancelled. Adjust the settings and run again.
+          <strong>Cancelled.</strong> Adjust the settings and run again.
         </Notice>
       )}
       {job.status === 'error' && job.error && <ErrorState title="Optimiser failed" detail={job.error.message} onRetry={run} />}
@@ -281,7 +288,7 @@ export default function OptimiserView() {
         <EmptyState
           icon={BarChart3}
           title="No optimisation yet"
-          hint="Pick a strategy, check the search space and press Run optimiser. The surface, plateau verdict, OOS, DSR and PBO appear here."
+          hint="Pick a strategy and search space, then run. Surface, plateau, OOS, DSR and PBO appear here."
           actions={[{ label: 'Reset to SPY · SMA cross · grid', icon: Play, variant: 'secondary', onClick: quick }]}
         />
       )}

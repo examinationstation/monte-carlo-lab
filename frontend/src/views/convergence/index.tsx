@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowRight, CircleSlash, Dices, Gauge, Layers, Play, Repeat2, Ruler, Sigma, Sparkles, Target, TrendingDown } from 'lucide-react'
 import type { EngineInfo, SimRequest, SimResult } from '../../api/client'
 import {
-  Button, CheckField, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, JobProgress, Notice, NumberField, PageHeader, SampleBadge, StatGrid, StatTile,
+  Advanced, Button, CheckField, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, JobProgress, Notice, NumberField, PageHeader, SampleBadge, Section, StatGrid, StatTile,
 } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { useEngines } from '../useEngines'
@@ -123,17 +123,17 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
   const best = rows.reduce<CompareRow | null>((a, r) => (r.key !== 'pseudo' && r.vr !== null && (a === null || r.vr > (a.vr ?? 0)) ? r : a), null)
 
   return (
+    <Section id="convergence-qmc" title="QMC vs MC" reveal={false}>
     <section className="grid min-w-0 gap-4" aria-label="QMC versus MC" data-testid="qmc-section">
       <ControlCard
         title="QMC vs MC"
         icon={Dices}
         ariaLabel="QMC versus MC controls"
         description={
-          <>
-            Re-runs {base.data.symbol} on the {base.engine ?? 'gbm'} engine ({base.horizon_days ?? 252} days) with fewer paths, three ways. The variance-reduction factor is
-            Var(pseudo) / Var(variant) of the mean terminal price, from each run&apos;s own reported std error. For QMC and antithetic runs that std error treats the paths as independent,
-            so it can misstate their true error: read the factor as indicative.
-          </>
+          <span className="inline-flex flex-wrap items-center gap-1">
+            Re-runs {base.data.symbol} ({base.engine ?? 'gbm'}, {base.horizon_days ?? 252} days) with fewer paths, three ways.
+            <InfoTip text="The variance-reduction factor is Var(pseudo) / Var(variant) of the mean terminal price, from each run's own reported std error. For QMC and antithetic runs that std error treats the paths as independent, so it can misstate their true error: read the factor as indicative." />
+          </span>
         }
         onSubmit={go}
         actions={
@@ -144,9 +144,13 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
       >
         <FormSection title="Method" icon={Sparkles} help="Pseudo-random is the plain baseline. Antithetic pairs every path with its mirror image. QMC (Sobol) spreads the random numbers evenly instead of at random.">
           <NumberField label="Paths per run" value={n} onChange={setN} min={256} max={100000} step="any" hint="Default 4096 (QMC rounds up to a power of 2)" help={HELP.paths} />
-          <CheckField label={`Antithetic${supportsAnti ? '' : ' (not supported by this engine)'}`} checked={supportsAnti && useAnti} disabled={!supportsAnti} onChange={setUseAnti} help="Each random draw is paired with its opposite, which cancels some of the noise." />
-          <CheckField label={`QMC${supportsQmc ? '' : ' (not supported by this engine)'}`} checked={supportsQmc && useQmc} disabled={!supportsQmc} onChange={setUseQmc} help="Quasi-Monte Carlo uses a Sobol sequence that fills the space evenly, so it often converges faster than random draws." />
         </FormSection>
+        <Advanced persistKey="convergence-qmc" hint="Antithetic, QMC">
+          <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+            <CheckField label={`Antithetic${supportsAnti ? '' : ' (not supported by this engine)'}`} checked={supportsAnti && useAnti} disabled={!supportsAnti} onChange={setUseAnti} help="Each random draw is paired with its opposite, which cancels some of the noise." />
+            <CheckField label={`QMC${supportsQmc ? '' : ' (not supported by this engine)'}`} checked={supportsQmc && useQmc} disabled={!supportsQmc} onChange={setUseQmc} help="Quasi-Monte Carlo uses a Sobol sequence that fills the space evenly, so it often converges faster than random draws." />
+          </div>
+        </Advanced>
       </ControlCard>
       <RunStatus runs={runs} label="Comparison" />
       {rows.length > 0 && (
@@ -164,7 +168,7 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
         </StatGrid>
       )}
       {rows.length > 0 && (
-        <ChartCard title="Method table" subtitle="Same engine, same paths per run, three ways of drawing the random numbers." icon={Ruler} fullscreenable={false} info={HELP.vr}>
+        <ChartCard title="Method table" subtitle="Same engine and paths, three ways of drawing." icon={Ruler} fullscreenable={false} info={HELP.vr}>
           <div className="max-w-full overflow-x-auto">
             <table className="num w-full text-sm" data-testid="compare-table">
               <thead>
@@ -190,7 +194,7 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
       {series.length > 0 && (
         <ChartCard
           title="Std error by method"
-          subtitle="Lower is better; a steeper fall means faster convergence."
+          subtitle="Lower is better."
           info="Each line is the standard error of the mean terminal price against the number of paths used. The method whose line sits lowest is the most precise for the same work."
           icon={TrendingDown}
           height={340}
@@ -199,6 +203,7 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
         </ChartCard>
       )}
     </section>
+    </Section>
   )
 }
 
@@ -217,12 +222,18 @@ function SeedStability({ base }: { base: SimRequest }) {
   const worst = spreads.reduce<(typeof spreads)[number] | null>((a, x) => (x.s.cv !== null && (a === null || x.s.cv > (a.s.cv ?? 0)) ? x : a), null)
 
   return (
+    <Section id="convergence-seeds" title="Seed stability" reveal={false}>
     <section className="grid min-w-0 gap-4" aria-label="Seed stability" data-testid="seed-section">
       <ControlCard
         title="Seed stability"
         icon={Repeat2}
         ariaLabel="Seed stability controls"
-        description={<>Re-runs the same request with {SEED_MIN}–{SEED_MAX} consecutive seeds starting at seed {base.seed ?? 42}. A large coefficient of variation means the number depends on the seed, not the model.</>}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-1">
+            Same request, {SEED_MIN}–{SEED_MAX} consecutive seeds from {base.seed ?? 42}.
+            <InfoTip text="A large coefficient of variation means the number depends on the seed, not the model." />
+          </span>
+        }
         onSubmit={() => void runs.start(specs)}
         actions={
           <Button type="submit" variant="primary" icon={Play} disabled={running || specs.length === 0} loading={running}>
@@ -281,6 +292,7 @@ function SeedStability({ base }: { base: SimRequest }) {
         </>
       )}
     </section>
+    </Section>
   )
 }
 
@@ -294,7 +306,7 @@ export default function ConvergenceView() {
         <EmptyState
           icon={Layers}
           title="No simulation yet"
-          hint="The Convergence view diagnoses the last run from the Simulate view. Run a simulation first."
+          hint="Diagnoses your last simulation. Run one first."
           actions={[{ label: 'Go to Simulate', icon: ArrowRight, onClick: () => { location.hash = '#/simulate' } }]}
         />
       </div>
@@ -314,6 +326,7 @@ export default function ConvergenceView() {
           SAMPLE DATA — synthetic series, not real market prices
         </div>
       )}
+      <Section id="convergence-key" title="Key numbers" reveal={false} className="grid min-w-0 gap-5">
       {conv.length > 0 && (
         <StatGrid>
           <StatTile label="Paths simulated" value={lastN} icon={Layers} tone="accent" countUp format={(v) => Math.round(v).toLocaleString('en-US')} help={HELP.paths} />
@@ -329,6 +342,8 @@ export default function ConvergenceView() {
           />
         </StatGrid>
       )}
+      </Section>
+      <Section id="convergence-charts" title="Convergence charts" reveal={false}>
       <section className="grid min-w-0 gap-4" aria-label="Standard error against n_paths">
         {conv.length === 0 ? (
           <div className="glass p-5">
@@ -338,8 +353,8 @@ export default function ConvergenceView() {
           <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}>
             <ChartCard
               title={`Std error vs n_paths (${lastSim.data.symbol}, ${lastSim.engine}, ${lastSim.n_paths.toLocaleString('en-US')} paths)`}
-              subtitle="Standard error of the mean terminal price using the first n paths. Plain Monte Carlo falls on the dashed 1/√n line; a flatter curve means the paths are correlated."
-              info={HELP.se}
+              subtitle="Std error using the first n paths; dashed line is 1/√n."
+              info={`${HELP.se} Plain Monte Carlo falls on the dashed 1/√n line; a flatter curve means the paths are correlated.`}
               icon={TrendingDown}
               isSample={lastSim.data.is_sample}
               height={340}
@@ -348,7 +363,7 @@ export default function ConvergenceView() {
             </ChartCard>
             <ChartCard
               title="Mean terminal price with a 2 SE band"
-              subtitle="The band should tighten and the mean should settle as paths are added."
+              subtitle="The band should tighten as paths are added."
               info={HELP.band}
               icon={Target}
               isSample={lastSim.data.is_sample}
@@ -359,6 +374,7 @@ export default function ConvergenceView() {
           </div>
         )}
       </section>
+      </Section>
       <QmcVsMc base={base} engineInfo={info} />
       <SeedStability base={base} />
     </div>

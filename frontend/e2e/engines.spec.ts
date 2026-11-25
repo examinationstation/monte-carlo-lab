@@ -16,6 +16,12 @@ const test = base.extend<{ consoleErrors: string[] }>({
   ],
 })
 
+/** Opens the form's Advanced disclosure (dates, source, seed, QMC, price levels) when it is closed. */
+async function openAdvanced(page: Page) {
+  const b = page.getByRole('button', { name: /Advanced/ })
+  if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
+}
+
 const runBtn = (page: Page) => page.getByRole('button', { name: 'Run', exact: true })
 
 /** Click Run, wait for the /simulate response and for the result of `engine` to be on screen. */
@@ -31,6 +37,7 @@ async function run(page: Page, engine: string) {
 
 async function setup(page: Page, engine: string, source = 'sample') {
   await page.goto('/#/simulate')
+  await openAdvanced(page)
   await page.getByLabel('Source').selectOption(source)
   // engine options come from /engines; wait until the target one is enabled
   await expect(page.locator(`#cb-engine option[value="${engine}"]`)).toBeEnabled()
@@ -66,6 +73,7 @@ test('engine picker lists 13 engines; heston disables QMC with a tooltip', async
   await expect(options).toHaveCount(13)
   await expect(page.locator('#cb-engine option[value="heston"]')).toBeEnabled()
 
+  await openAdvanced(page)
   const qmc = page.getByLabel('QMC')
   await expect(qmc).toBeEnabled() // gbm supports QMC
   await page.getByLabel('Engine').selectOption('heston')

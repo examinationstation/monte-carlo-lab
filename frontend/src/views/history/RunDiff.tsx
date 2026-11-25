@@ -19,7 +19,7 @@ export function RunDiffView({ diff }: { diff: RunDiffBody }) {
   const metRows = Object.entries(diff.metric_changes)
   const none = reqRows.length === 0 && metRows.length === 0
   return (
-    <section aria-label="Run diff" className="glass grid min-w-0 gap-3 p-4" data-testid="run-diff">
+    <section aria-label="Run diff" className="glass view-enter grid min-w-0 gap-3 p-4" data-testid="run-diff">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-accent"><Icon icon={GitCompareArrows} /></span>
         <h3 className="font-display text-base font-semibold">Diff</h3>

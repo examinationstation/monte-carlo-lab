@@ -10,11 +10,12 @@ type TipProps = { 'aria-describedby'?: string; onFocus?: (e: unknown) => void; o
  * The bubble is a portal (never clipped by overflow or backdrop-filter) that is always mounted so the trigger's
  * `aria-describedby` always resolves. `children` must be ONE element that accepts focus.
  */
-export function Tooltip({ content, children, side = 'top', maxWidth = 280 }: { content: ReactNode; children: ReactElement; side?: 'top' | 'bottom'; maxWidth?: number }) {
+export function Tooltip({ content, children, side = 'top', maxWidth = 280, forceOpen = false }: { content: ReactNode; children: ReactElement; side?: 'top' | 'bottom'; maxWidth?: number; /** Keep the bubble open from outside (StatTile reveals it after a hover dwell). */ forceOpen?: boolean }) {
   const id = useId()
   const anchor = useRef<HTMLSpanElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(false)
+  const [hot, setOpen] = useState(false)
+  const open = hot || forceOpen
   const [pos, setPos] = useState<{ left: number; top: number; flip: boolean }>({ left: 0, top: 0, flip: false })
 
   /** True between a pointer press and blur: that focus came from the mouse, so it must not open the tooltip. */
@@ -94,9 +95,9 @@ export function Tooltip({ content, children, side = 'top', maxWidth = 280 }: { c
  * A small "i" button that explains a term in plain English. Keep `label` generic (default "More information"):
  * the explanation is the tooltip text, linked through aria-describedby.
  */
-export function InfoTip({ text, label = 'More information', side }: { text: ReactNode; label?: string; side?: 'top' | 'bottom' }) {
+export function InfoTip({ text, label = 'More information', side, forceOpen }: { text: ReactNode; label?: string; side?: 'top' | 'bottom'; forceOpen?: boolean }) {
   return (
-    <Tooltip content={text} side={side}>
+    <Tooltip content={text} side={side} forceOpen={forceOpen}>
       <button
         type="button"
         aria-label={label}

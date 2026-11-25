@@ -101,3 +101,79 @@ Text on tinted/gradient backgrounds: use the Badge tones or `text-white` on `.bt
 ## gl3d safety (usePlotly)
 
 `usePlotly` defers a WebGL figure while its box is hidden or 0x0 (an inactive view) and draws it when the resize observer sees a real size; it disarms Plotly's own context-loss recovery loop (the cause of the `reading 'gl'` page error) and purges through `safePurge`. Use `usePlotly` for every gl figure; do not call `Plotly.react/relayout/purge` yourself.
+
+## Wave 9 additions ("Hyperreal")
+
+Everything below is already wired into the shared kit, so **every view gets it for free**: `PageHeader` (hero artwork band, scrim, reveal), `ControlCard` and `ChartCard` (reveal, sheen), `StatTile` (tilt, sheen, tone glow, hover-dwell tooltip) inside `StatGrid` (staggered reveal), `EmptyState` (reveal, 2.5 degree tilt), every `Button`/`IconButton` (click ripple) and primary `Button` (magnetic, 6 px). The shell adds the animated backdrop, scroll-progress bar, compact glass top bar, sliding sidebar pill and the 240 ms view transition. Import from `src/components` (the barrel re-exports `motion/` and `backdrop/`).
+
+### What the 9b view builders should do
+
+1. **Wrap each major block in `<Section id title>`** (inputs, results, diagnostics...). With 3 or more sections in a view the "on this page" rail appears by itself (the view host already mounts the scope).
+2. **Move secondary fields into `<Advanced persistKey="<view>-<form>">`.** Defaults and the submitted request must not change: the children stay mounted while closed.
+3. **Apply `surfaceLighting(t)` to every 3D `surface` / `mesh3d` trace** (spread it into the trace).
+4. **Shorten copy**: the PageHeader question is one line (about 60 characters, from `meta.ts`, already shortened); long help text goes into `InfoTip`s; empty states are one line plus quick-start buttons. Never remove a disclaimer, SAMPLE badge, error or metric.
+5. Do not wrap `ChartCard`, `ControlCard`, `StatGrid`, `PageHeader` or `EmptyState` in `Reveal` (they already reveal). Use `Reveal`/`RevealGroup` only for your own bare blocks.
+6. Keep every existing testid and accessible name. Content is visible in jsdom: the motion components render plain content when `IntersectionObserver` is missing (jsdom) or reduced motion is on, so tests need no stubs. A control inside a closed `<Advanced>` is in the DOM but `hidden`: tests must open it first (`fireEvent.click(getByRole('button', { name: /Advanced/ }))`) or the view passes `defaultOpen`.
+
+### `<Section>` and `<SectionRail>`
+
+```tsx
+<Section id="results" title="Results" className="grid gap-4">   // title = rail dot label (aria-label + tooltip)
+  <StatGrid>...</StatGrid>
+  <ChartCard ... />
+</Section>
+```
+Props: `id: string` (unique in the view; becomes the element id), `title: string`, `className?`, `reveal?: boolean` (default true: the content fades and rises on scroll; pass `false` when the children reveal themselves). Renders a plain `<section tabIndex=-1>` with `scroll-mt-24` and no visible chrome. It registers with the nearest `SectionScope` (`ViewSlot` in `registry.tsx` mounts one per view, `active` only for the visible view); outside a scope it is just a section. `SectionRail` (`nav` "On this page", right edge, hidden below 1024 px) lists the sections in DOM order once there are 3 or more, highlights the one in view (IntersectionObserver, a band around 40-45% of the viewport) and on click (or Enter/Space on the dot button) calls `scrollIntoView({ behavior: 'smooth' })` (`'auto'` under reduced motion) and focuses the section. Each dot has `aria-label={title}` and `aria-current="location"` when active.
+
+### `<Advanced>`
+
+```tsx
+<Advanced persistKey="forecast-form" title="Advanced" hint="6 more settings">
+  <NumberField label="Samples" ... />
+</Advanced>
+```
+Props: `persistKey?: string` (open state saved in `sessionStorage['omega-adv:<key>']`, wrapped in try/catch; omit for no memory), `title?` (default "Advanced"), `hint?: ReactNode`, `defaultOpen?` (default false), `className?`, `children`. A native `<button aria-expanded aria-controls>` toggles a `hidden` panel; the children are **always rendered**, so field state persists and submits are identical. Put it inside a `ControlCard`, as a sibling of the `FormSection`s.
+
+### `<Reveal>` and `<RevealGroup>`
+
+```tsx
+<Reveal delay={0.1}><MyBlock /></Reveal>
+<RevealGroup role="list" itemRole="listitem" className="grid gap-3 md:grid-cols-3">
+  {items.map((i) => <Card key={i.id} ... />)}     // each child is wrapped in a staggered, min-w-0 item
+</RevealGroup>
+```
+`Reveal` props: `children, className?, style?, delay? (s), y? (px, default 18), id?, role?, data-testid?`. Fade, rise and de-blur once, 420 ms, when 12% of it enters the viewport (`whileInView`, `once`). `RevealGroup` props: `children, className?, style?, stagger? (s, default 0.07), id?, role?, itemRole?, data-testid?`; put the grid/flex classes on it. Children that are already `<Reveal>` join the stagger unwrapped. Both render a plain `div` (visible content, no opacity 0) without IntersectionObserver or under reduced motion. After the animation the element gets `filter: none`, so `position: fixed` descendants (chart fullscreen) are not trapped.
+
+### `<Tilt>` and `<Magnetic>` / `useMagnetic`
+
+```tsx
+<Tilt className="glass lift p-4" max={6}>...</Tilt>        // a div; tilts <= 6 degrees toward a mouse, with perspective
+<Magnetic><a className="btn btn-primary" href="#/x">Go</a></Magnetic>   // pulls <= 6 px toward the mouse
+useMagnetic(ref, enabled)                                  // hook form (Button uses it for variant="primary")
+```
+`Tilt` props: all `div` props plus `max?: number` (clamped to 6). `Magnetic` props: `children, max?, className?`. Both are pointer-only (`(hover: hover) and (pointer: fine)`), ignore touch, are inert under reduced motion (and in jsdom), never move focus targets, and write straight to `style.transform` / `style.translate` inside an animation frame. Use Tilt on small cards only, never around forms or charts.
+
+### Glass, sheen, backdrop, hero art
+
+- `.glass` is now hyperreal: blur 20 px plus saturate, inner highlight, layered shadows, film grain (inline SVG, opacity 0.05), a masked 1 px specular top edge (`::before`) and a pointer sheen (`::after`, a radial highlight at `--mx/--my`). The ONE shared pointer handler is `<PointerSheen />` (mounted in `App`); never add per-card listeners. Both pseudo-elements sit under the content, so text contrast is unchanged. New tokens: `--glass-edge-hi/-lo`, `--glass-inner`, `--sheen`, `--art-max`, `--scrim-min`; the light theme is milky glass. `.glass-bar` is the stronger top-bar glass, `.stat-glow` with `--tone` the tile glow, `.text-on-art` a soft shadow for text on artwork.
+- `<Backdrop group />` (mounted once in `App`, `group = VIEW_BY_ID[view].group`): one fixed 2D canvas (aurora, parallax starfield, noise isolines), a hue per nav group (`GROUP_PALETTE`) eased on change, 30 fps max, DPR 1.5 max, paused when the tab is hidden, one static frame under reduced motion, no throw without a 2D context. `.app-bg` stays underneath as the gradient fallback.
+- `<HeroArt seed />` (inside `PageHeader`): seeded SVG ridges, contours and dots (`heroArtSpec(seed)` is deterministic), `aria-hidden`, scroll parallax via `--art-y`, under `.hero-scrim` (the text region keeps WCAG AA, tested in `tests/shell/tokens.test.ts`).
+- `useScrolled(24)` and `subscribeScroll(fn)` share one scroll listener; `<ScrollProgress />` is the gradient bar.
+
+### `surfaceLighting(t)` (`src/charts/plotTheme.ts`)
+
+```ts
+import { surfaceLighting, readThemeTokens, sequentialScale } from '../plotTheme'
+const t = readThemeTokens()
+const trace = { type: 'surface', x, y, z, colorscale: sequentialScale(t), ...surfaceLighting(t),
+  contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } } }   // floor contour projection
+```
+Returns `{ lighting: { ambient: 0.55, diffuse: 0.7, specular: 0.35, roughness: 0.5, fresnel: 0.2 }, lightposition: { x: -2200, y: 1800, z: 3600 } }`. `t` is optional (the light is the same in both themes). Spread it into `mesh3d` traces too. The Home terrain already uses it.
+
+### Home auto-orbit
+
+`useAutoOrbit(plotRef, enabled)` (`src/charts/terrain/useOrbit.ts`) turns a gl3d camera at 8 deg/s and 10 fps through `setSceneCamera` (usePlotly's guarded relayout; no new WebGL context). It pauses on hover, pointer down/drag, a hidden tab or view, and reduced motion. It returns `{ playing, toggle, handlers, reduced }` for a Pause/Play `IconButton` and the wrapper's pointer handlers. Only the Home hero uses it by default.
+
+### Shell notes
+
+Top bar: `data-compact` flips after 24 px of scroll (h-16 to h-14, stronger glass). Sidebar: one `motion.span layoutId="nav-active-pill"` slides between items; each link's `title` shows the view's one-line question. `ViewSlot` runs `omega-view-in` (240 ms fade, rise, de-blur); `html { scroll-behavior: smooth }` is switched off by the global reduced-motion rule. The e2e specs emulate `reducedMotion: 'reduce'` in `openView` / `openAt` for deterministic layout.

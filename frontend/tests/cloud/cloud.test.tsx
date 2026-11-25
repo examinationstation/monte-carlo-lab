@@ -13,6 +13,7 @@ vi.mock('plotly.js-dist-min', () => {
 })
 
 import { cachedCloudDensity, computeDensity, sampleIndices, overlayPaths, CLOUD_PRICE_BINS, CLOUD_MAX_TIME_BINS } from '../../src/charts/cloud/density'
+import { surfaceLighting } from '../../src/charts/plotTheme'
 import { CLOUD_DENSITY_OPTS, cloudFigure, dateTicks } from '../../src/charts/cloud/cloudFigure'
 import PathCloud from '../../src/charts/cloud/PathCloud'
 
@@ -146,6 +147,8 @@ describe('cloud figure', () => {
     const paths = randomPaths(300, 253)
     const fig = cloudFigure({ futureDates: dates, paths })!
     expect(fig.data[0].type).toBe('surface')
+    expect(fig.data[0].lighting).toEqual(surfaceLighting().lighting) // Wave 9 lit surface
+    expect(fig.data[0].lightposition).toEqual(surfaceLighting().lightposition)
     const lines = fig.data.filter((d) => d.type === 'scatter3d')
     expect(lines.length).toBe(40)
     expect(fig.data[0].x.length).toBe(CLOUD_MAX_TIME_BINS)

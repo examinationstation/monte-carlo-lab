@@ -4,6 +4,9 @@ const GRID = '{"fast":[10,20],"slow":[100,200]}'
 
 test.beforeEach(async ({ page }) => {
   await openView(page, 'backtest')
+  // Dates live in the (closed by default) Advanced section.
+  const adv = view(page, 'backtest').getByRole('button', { name: /Advanced/ })
+  if ((await adv.getAttribute('aria-expanded')) !== 'true') await adv.click()
 })
 
 test('sma_cross cpcv shows PBO, DSR, the CPCV distribution and folds', async ({ page }) => {

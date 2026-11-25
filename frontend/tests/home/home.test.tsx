@@ -184,8 +184,48 @@ describe('Home view', () => {
     expect(cards.map((c) => c.getAttribute('href'))).toEqual([
       '#/simulate', '#/distribution', '#/compare', '#/convergence', '#/regime', '#/forecast', '#/backtest', '#/optimiser', '#/history', '#/console',
     ])
-    expect(screen.getByRole('region', { name: 'How it works' })).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(12)
+    // Home is condensed: the three "how it works" steps live in an info tooltip next to the heading
+    const how = screen.getByRole('button', { name: 'How it works' })
+    expect(document.getElementById(how.getAttribute('aria-describedby')!)).toHaveTextContent('Test it honestly')
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(12)
+  })
+
+  it('shows the three stat tiles at once (skeleton values) while the simulation is still running, then real numbers', async () => {
+    setup((url) => (url.startsWith('/api/runs') ? json([]) : new Promise<Response>(() => undefined)))
+    mount()
+    const pending = await screen.findAllByTestId('home-stat-pending')
+    expect(pending).toHaveLength(3)
+    expect(pending[0]).toHaveTextContent('Median after 126 days')
+    expect(within(pending[0]).getByRole('status', { name: 'Loading value' })).toBeInTheDocument()
+    expect(screen.queryAllByTestId('home-stat')).toHaveLength(0)
+  })
+
+  it('primary links are ripple/magnetic buttons (ButtonLink) and still plain links', async () => {
+    setup()
+    mount()
+    const link = await screen.findByRole('link', { name: /Open Path Fan/ })
+    expect(link).toHaveAttribute('href', '#/simulate')
+    expect(link).toHaveClass('btn', 'btn-primary')
+    fireEvent.pointerDown(link, { clientX: 5, clientY: 5 })
+    expect(link).toHaveAttribute('data-ripple')
+  })
+
+  it('has a visible Pause / Play auto-rotate button on the terrain card, and Home is condensed (3 numbers, quick cards, runs)', async () => {
+    setup()
+    mount()
+    const card = await screen.findByTestId('home-terrain')
+    const pause = await within(card).findByRole('button', { name: 'Pause auto-rotate' })
+    expect(pause).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(pause)
+    const play = within(card).getByRole('button', { name: 'Play auto-rotate' })
+    expect(play).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(play)
+    expect(within(card).getByRole('button', { name: 'Pause auto-rotate' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('home-stat')).toHaveLength(3)
+    // no prose paragraph about how it works any more (it is a tooltip)
+    expect(screen.queryByRole('region', { name: 'How it works' })).toBeNull()
+    // the disclaimer chip stays
+    expect(screen.getAllByText('Research only · not investment advice').length).toBeGreaterThan(0)
   })
 
   it('lists recent runs from /runs and says so when there are none', async () => {

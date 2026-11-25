@@ -7,3 +7,7 @@ import { beforeEach } from 'vitest'
 beforeEach(() => {
   if (!window.location.hash) window.location.hash = '#/simulate'
 })
+
+// jsdom has no canvas: getContext() would only log "Not implemented" and return null. Return null quietly
+// (the backdrop and detectWebGL both handle it). Tests that need a context spy on this method themselves.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext']

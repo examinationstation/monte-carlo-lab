@@ -1,7 +1,7 @@
 import { BadgeCheck, ChartColumn, Crosshair, Mountain, OctagonX, Scale, ShieldAlert, SlidersHorizontal, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import {
-  Badge, ChartCard, ControlCard, EmptyState, Field, FormSection, Icon, NumberField, PageHeader, SampleBadge, Segmented, StatGrid, StatTile, WarningList,
+  Advanced, Badge, ChartCard, ControlCard, EmptyState, Field, FormSection, Icon, NumberField, PageHeader, SampleBadge, Section, Segmented, StatGrid, StatTile, WarningList,
   type ChartMode,
 } from '../../components'
 import { DensitySurfaceChart } from '../../charts/distribution/DensitySurfaceChart'
@@ -41,7 +41,7 @@ export default function DistributionView() {
         <EmptyState
           icon={ChartColumn}
           title="No simulation yet"
-          hint="Run a simulation first, then come back to inspect the terminal price distribution: where the paths end up and how bad the bad cases are."
+          hint="Run a simulation first to see where the paths end up."
           actions={[
             { label: 'Go to Simulate', icon: Waypoints, onClick: () => { location.hash = '#/simulate' } },
           ]}
@@ -76,10 +76,11 @@ export default function DistributionView() {
         }
       />
 
+      <Section id="dist-settings" title="Risk settings" reveal={false}>
       <ControlCard
         title="Risk settings"
         icon={SlidersHorizontal}
-        description="Move the confidence level, or drag the VaR line on the chart. Add a target and a stop to see how likely each is at the end."
+        description="Set the confidence level or drag the VaR line."
         ariaLabel="Distribution settings"
       >
         <FormSection title="Confidence" icon={ShieldAlert} help="How sure you want to be. At 95%, the VaR line is the end price that only 5 in 100 paths fall below.">
@@ -109,6 +110,7 @@ export default function DistributionView() {
             </div>
           </div>
         </FormSection>
+        <Advanced persistKey="distribution-form" hint="Target and stop" defaultOpen={touchSet}>
         <FormSection title="Target and stop" icon={Crosshair} help="Enter prices to read off how likely the simulation ends at or beyond them.">
           <div className="grid min-w-0 gap-1.5">
             <NumberField label="Target price" value={target} onChange={setTarget} min={0} step="any" hint={`Today (S0) = ${fmtPrice(S0)}`} />
@@ -132,8 +134,11 @@ export default function DistributionView() {
             </div>
           )}
         </FormSection>
+        </Advanced>
       </ControlCard>
+      </Section>
 
+      <Section id="dist-key" title="Key numbers" reveal={false}>
       <StatGrid>
         <StatTile
           testId="metric-card" label={`VaR ${c}% price`} value={fmtPrice(vc.varPrice)} icon={ShieldAlert} tone="down"
@@ -160,10 +165,12 @@ export default function DistributionView() {
           help="Probability of finishing higher than today: the share of simulated paths that end above the starting price."
         />
       </StatGrid>
+      </Section>
 
+      <Section id="dist-histogram" title="Distribution" reveal={false} className="grid min-w-0 gap-5">
       <ChartCard
         title="Terminal price distribution"
-        subtitle={`${sim.data.symbol} · ${sim.horizon_days}-step horizon · bars: histogram of all ${sim.n_paths.toLocaleString()} paths`}
+        subtitle={`${sim.data.symbol} · ${sim.horizon_days} steps · histogram of ${sim.n_paths.toLocaleString()} paths`}
         icon={ChartColumn}
         info="Where the simulated paths end. Taller bars mean more paths finished at that price. The dashed line is VaR and the long-dashed line is CVaR: both mark the bad tail. Drag the VaR line to change the confidence level."
         summary={`VaR ${c}% price ${fmtPrice(vc.varPrice)}, CVaR ${c}% price ${fmtPrice(vc.cvarPrice)}, today ${fmtPrice(S0)}.`}
@@ -206,9 +213,12 @@ export default function DistributionView() {
         </div>
       </div>
 
+      </Section>
+
+      <Section id="dist-surface" title="Density surface" reveal={false} className="grid min-w-0 gap-5">
       <ChartCard
         title="Density across horizons"
-        subtitle={`Terminal-return density at several horizons, from ${sim.display_paths.length.toLocaleString()} display paths (of ${sim.n_paths.toLocaleString()} simulated)`}
+        subtitle={`Return density by horizon, from ${sim.display_paths.length.toLocaleString()} display paths`}
         icon={Mountain}
         info="Each slice is the spread of possible returns at one horizon. Early slices are tall and narrow (outcomes are still close to today); later slices flatten and widen as uncertainty grows. The line on the surface follows the median return; the dotted floor lines are the 5th and 95th percentiles."
         summary="Surface of return density by horizon, computed from the displayed simulation paths."
@@ -227,6 +237,7 @@ export default function DistributionView() {
       </ChartCard>
 
       <WarningList warnings={sim.warnings} />
+      </Section>
     </section>
   )
 }

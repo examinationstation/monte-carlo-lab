@@ -1,5 +1,5 @@
 import type { PlotSpec } from '../usePlotly'
-import { plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, withAlpha, type ThemeTokens } from '../plotTheme'
+import { plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import type { Series } from './helpers'
 
 /**
@@ -72,10 +72,10 @@ export function quantileFan3dFigure(model: string, grid: FanGrid | null, t: Them
     data: [
       {
         type: 'surface', name: model, x: grid.steps, y: grid.levels, z: grid.z,
-        colorscale: sequentialScale(t), showscale: false, opacity: 0.94,
+        colorscale: sequentialScale(t), showscale: false, opacity: 0.94, ...surfaceLighting(t),
         customdata: grid.levels.map(() => text),
         hovertemplate: 'Day %{x} (%{customdata})<br>Level %{y:.0%}<br>Price %{z:,.2f}<extra></extra>',
-        contours: { z: { show: true, usecolormap: true, project: { z: false } } },
+        contours: { z: { show: true, usecolormap: true, project: { z: true } } },
       },
       {
         type: 'scatter3d', mode: 'lines+markers', name: 'point forecast', x: grid.steps, y: grid.steps.map(() => 0.5), z: point,

@@ -62,6 +62,61 @@ test('Home terrain', async ({ page }) => {
   await flip(page, 'home')
 })
 
+test('Home terrain auto-orbits, and the Pause button stops it', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/#/home')
+  const home = view(page, 'home')
+  await expect(home.getByTestId('terrain-chart')).toBeVisible({ timeout: 30_000 })
+  const eye = () =>
+    page.evaluate(() => {
+      const g = document.querySelector('[data-view="home"] .js-plotly-plot') as (HTMLElement & { layout?: { scene?: { camera?: { eye?: unknown } } } }) | null
+      return JSON.stringify(g?.layout?.scene?.camera?.eye ?? null)
+    })
+  await expect.poll(eye, { timeout: 20_000 }).not.toBe('null')
+  const a = await eye()
+  await expect.poll(eye, { timeout: 8_000 }).not.toBe(a) // it turns by itself
+  await home.getByRole('button', { name: 'Pause auto-rotate' }).click()
+  await expect(home.getByRole('button', { name: 'Play auto-rotate' })).toBeVisible()
+  await page.waitForTimeout(400)
+  const frozen = await eye()
+  await page.waitForTimeout(1200)
+  expect(await eye()).toBe(frozen)
+})
+
+test('Home terrain: after a drag the orbit resumes from where the user left it (no snap back)', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/#/home')
+  const home = view(page, 'home')
+  const chart = home.getByTestId('terrain-chart')
+  await expect(chart).toBeVisible({ timeout: 30_000 })
+  const eye = () =>
+    page.evaluate(() => {
+      const g = document.querySelector('[data-view="home"] .js-plotly-plot') as (HTMLElement & { layout?: { scene?: { camera?: { eye?: { x: number; y: number; z: number } } } } }) | null
+      return g?.layout?.scene?.camera?.eye ?? null
+    })
+  const az = (e: { x: number; y: number }) => (Math.atan2(e.y, e.x) * 180) / Math.PI
+  const diff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
+  await expect.poll(eye, { timeout: 20_000 }).not.toBeNull()
+  const box = (await chart.boundingBox())!
+  const cx = box.x + box.width / 2
+  const cy = box.y + box.height / 2
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx + 220, cy + 20, { steps: 15 })
+  await page.mouse.up()
+  await page.waitForTimeout(500)
+  const dragged = (await eye())!
+  expect(Math.abs(dragged.z - 0.85), 'the drag really moved the camera').toBeGreaterThan(0.1)
+  // leave the chart so the orbit resumes, then wait
+  await page.mouse.move(box.x - 60, box.y + 10)
+  await page.waitForTimeout(2000)
+  const after = (await eye())!
+  // 8 deg/s for ~2 s is about 16 degrees; a snap back to the pre-drag angle would be far larger
+  expect(diff(az(after), az(dragged))).toBeLessThan(35)
+})
+
 test('Path Fan cloud + terrain, then Distribution surface', async ({ page }) => {
   test.setTimeout(180_000)
   await openView(page, 'simulate')

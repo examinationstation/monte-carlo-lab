@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isRunStatusBody, type RunDiff as RunDiffBody, type RunKind, type RunSummary } from '../../api/client'
 import { Activity, CircleAlert, CircleCheck, Filter, GitCompareArrows, History, Layers, SearchX } from 'lucide-react'
-import { Button, ControlCard, EmptyState, ErrorState, FormSection, PageHeader, SelectField, Skeleton, StatGrid, StatTile, TextField } from '../../components'
+import { Button, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, PageHeader, SelectField, Section, Skeleton, StatGrid, StatTile, TextField } from '../../components'
 import { RunDetail, type RunDetailState } from './RunDetail'
 import { RunDiffView } from './RunDiff'
 import { RunTable } from './RunTable'
@@ -126,7 +126,8 @@ export default function HistoryView() {
     <section aria-label="Run history" className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="history" />
 
-      <ControlCard title="Find runs" icon={Filter} description="Saved runs. Pick two with the checkboxes to compare them. Shortcut help: press ? anywhere.">
+      <Section id="filters" title="Filters">
+      <ControlCard title="Find runs" icon={Filter} description={<span className="inline-flex items-center gap-1">Saved runs. Tick two to compare. <InfoTip text="Pick two runs with the checkboxes, then press Compare selected. Press ? anywhere for shortcut help." /></span>}>
         <FormSection title="Filter" min={200}>
           <SelectField label="Kind" value={kind} onChange={(e) => { setKind(e.target.value as RunKind | 'all'); setShown(PAGE_SIZE) }}>
             <option value="all">All kinds</option>
@@ -145,6 +146,9 @@ export default function HistoryView() {
           />
         </FormSection>
       </ControlCard>
+      </Section>
+
+      <Section id="overview" title="Overview" reveal={false} className="grid gap-5">
 
       {rows === null && listError === null && <Skeleton lines={4} label="Loading runs" />}
 
@@ -154,7 +158,7 @@ export default function HistoryView() {
         <EmptyState
           icon={History}
           title="No saved runs yet"
-          hint="Run a simulation, forecast, backtest or optimisation. Each finished run is saved here."
+          hint="Each finished run is saved here."
         />
       )}
 
@@ -171,8 +175,10 @@ export default function HistoryView() {
         <EmptyState icon={SearchX} title="No runs match this filter" hint="Clear the symbol search or choose All kinds." />
       )}
 
+      </Section>
+
       {visible.length > 0 && (
-        <>
+        <Section id="runs" title="Runs" reveal={false} className="grid gap-5">
           <RunTable
             rows={visible.slice(0, shown)}
             selectedId={detail?.id ?? null}
@@ -191,7 +197,7 @@ export default function HistoryView() {
             </div>
           )}
           {actionError !== null && <ErrorState title="Cancel failed" detail={actionError} />}
-          <div className="glass flex flex-wrap items-center gap-3 p-3 text-sm">
+          <div className="glass lift flex flex-wrap items-center gap-3 p-3 text-sm">
             <span data-testid="diff-count" className="text-muted">
               {checked.length} of {MAX_DIFF} selected for diff
             </span>
@@ -205,18 +211,22 @@ export default function HistoryView() {
               {diffBusy ? 'Comparing…' : 'Compare selected'}
             </Button>
           </div>
-        </>
+        </Section>
       )}
 
-      {diffError !== null && <ErrorState title="Diff failed" detail={diffError} />}
-      {diff !== null && <RunDiffView diff={diff} />}
+      {(diffError !== null || diff !== null || detail !== null) && (
+        <Section id="detail" title="Diff and detail" reveal={false} className="grid gap-5">
+          {diffError !== null && <ErrorState title="Diff failed" detail={diffError} />}
+          {diff !== null && <RunDiffView diff={diff} />}
 
-      {detail !== null && (
-        <RunDetail
-          run={rows?.find((r) => r.run_id === detail.id)}
-          detail={detail}
-          onClose={() => setDetail(null)}
-        />
+          {detail !== null && (
+            <RunDetail
+              run={rows?.find((r) => r.run_id === detail.id)}
+              detail={detail}
+              onClose={() => setDetail(null)}
+            />
+          )}
+        </Section>
       )}
     </section>
   )

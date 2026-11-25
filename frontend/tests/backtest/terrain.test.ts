@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bandsTerrain, bandsTerrainFigure, bandsTerrainSummary, sampleColumns } from '../../src/charts/backtest/figures'
-import { readThemeTokens } from '../../src/charts/plotTheme'
+import { readThemeTokens, surfaceLighting } from '../../src/charts/plotTheme'
 import { mcResult } from './fixtures'
 
 describe('sampleColumns', () => {
@@ -62,6 +62,8 @@ describe('bandsTerrain', () => {
     const fig = bandsTerrainFigure(b, readThemeTokens())
     expect(fig.data[0].type).toBe('surface')
     expect(fig.data[0].z).toBe(b.z)
+    expect(fig.data[0].lighting).toEqual(surfaceLighting().lighting)
+    expect(fig.data[0].lightposition).toEqual(surfaceLighting().lightposition)
     expect(fig.data[1].type).toBe('scatter3d')
     expect(fig.data[1].z).toEqual([1, 1, 1.02, 1.05])
     expect(bandsTerrainSummary(b)).toBe('Equity-band terrain over 3 bars. At the last bar, p05 equity is 0.80, p50 is 1.05 and p95 is 1.30.')

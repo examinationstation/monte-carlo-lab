@@ -40,8 +40,21 @@ export async function backendReady(page: Page) {
 /** Open the app at a view by hash (full page load). */
 export async function openView(page: Page, id: ViewId) {
   await backendReady(page)
+  // Wave 9 adds scroll reveals, tilt and an animated backdrop: specs run with reduced motion so content is static.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`/#/${id}`)
   await expect(page.locator(`[data-view="${id}"]`)).toBeVisible()
+}
+
+/** Open every collapsed "Advanced" disclosure inside `scope` (secondary fields live there since Wave 9). Idempotent. */
+export async function openAdvanced(scope: Locator) {
+  const toggles = scope.getByRole('button', { name: /Advanced/ })
+  await toggles.first().waitFor({ state: 'visible', timeout: 30_000 }) // lazy views mount after the hash change
+  const n = await toggles.count()
+  for (let i = 0; i < n; i++) {
+    const t = toggles.nth(i)
+    if ((await t.getAttribute('aria-expanded')) === 'false') await t.click()
+  }
 }
 
 /** The active view's container. */
@@ -76,6 +89,7 @@ export async function expectPlots(scope: Locator, min = 1) {
 /** Simulate view: SPY, 2016 onward, 1000 paths (slider minimum), run and wait for the result. */
 export async function runSimulate(page: Page, opts: { engine?: string; seed?: number } = {}) {
   const sim = view(page, 'simulate')
+  await openAdvanced(sim)
   await sim.locator('#cb-start').fill('2016-01-01')
   await sim.locator('#cb-end').fill('2026-01-01')
   await sim.getByLabel('Number of paths').fill('0')
@@ -96,6 +110,7 @@ export async function runSimulate(page: Page, opts: { engine?: string; seed?: nu
 /** Forecast Lab: random_walk + drift, horizon 5, holdout 60, step 5, 200 samples. */
 export async function runForecast(page: Page) {
   const f = view(page, 'forecast')
+  await openAdvanced(f)
   await f.getByLabel('Start date (optional)').fill('2016-01-01')
   await f.getByLabel('End date (optional)').fill('2026-01-01')
   for (const m of ['arima', 'lightgbm']) {
@@ -114,6 +129,7 @@ export async function runForecast(page: Page) {
 /** Optimiser: sma_cross on a 2x2 grid. */
 export async function runOptimiser(page: Page) {
   const o = view(page, 'optimiser')
+  await openAdvanced(o)
   await o.getByLabel('Start date (optional)').fill('2016-01-01')
   await o.getByLabel('End date (optional)').fill('2026-01-01')
   await expect(o.getByLabel('fast values')).toBeVisible()
@@ -141,6 +157,7 @@ export async function backtestSetup(
 ) {
   const b = view(page, 'backtest')
   await expect(b.getByRole('button', { name: 'Run backtest' })).toBeVisible()
+  await openAdvanced(b)
   await b.getByLabel('Start', { exact: true }).fill(o.start ?? '2016-01-01')
   await b.getByLabel('End', { exact: true }).fill('2026-01-01')
   if (o.strategy) await b.getByLabel('Strategy', { exact: true }).selectOption(o.strategy)

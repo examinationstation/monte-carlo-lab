@@ -44,6 +44,7 @@ async function setTheme(page: Page, theme: Theme) {
 
 async function openAt(page: Page, id: ViewId, width: number) {
   await page.setViewportSize({ width, height: HEIGHT })
+  await page.emulateMedia({ reducedMotion: 'reduce' }) // Wave 9: no scroll reveals or animated backdrop in layout checks
   await page.goto(`/#/${id}`)
   await expect(page.locator(`[data-view="${id}"]`)).toBeVisible()
   await page.waitForTimeout(400) // let fonts, the view fade and lazy charts settle
@@ -70,12 +71,25 @@ async function checkView(page: Page, id: ViewId, theme: Theme, width: number) {
 }
 
 test.describe('every view: no horizontal scroll, no page errors (375 and 1440, both themes)', () => {
+  test.beforeAll(async ({ browser }) => {
+    // Warm up a cold Vite (dependency optimiser, lazy chunks) and the Home terrain simulation, so the first
+    // real test is not charged for it.
+    const page = await browser.newPage({ baseURL: 'http://localhost:5173' })
+    try {
+      await backendReady(page)
+      await page.goto('/#/home')
+      await page.getByTestId('terrain-chart').waitFor({ timeout: 90_000 }).catch(() => undefined)
+    } finally {
+      await page.close()
+    }
+  })
   test.beforeEach(async ({ page }) => {
     await backendReady(page)
   })
   for (const theme of ['dark', 'light'] as const) {
     for (const id of VIEWS) {
       test(`${id} / ${theme}`, async ({ page }) => {
+        test.setTimeout(120_000)
         await setTheme(page, theme)
         for (const width of [375, 1440]) await checkView(page, id, theme, width)
       })
@@ -201,4 +215,196 @@ test.describe('shell behaviour', () => {
     await expect(page.locator('[data-view="history"]')).toBeVisible()
     await expect(drawer).toHaveAttribute('data-drawer', 'closed')
   })
+})
+
+/** Run Path Fan once (defaults) and wait for the results. Animations are ON (no reduced-motion emulation): the
+ * view-in animation and reveals are exactly what used to trap `position: fixed` descendants. */
+async function simulateWithResults(page: Page, theme: Theme) {
+  await backendReady(page)
+  await setTheme(page, theme)
+  await page.setViewportSize({ width: 1440, height: HEIGHT })
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: theme })
+  await page.goto('/#/simulate')
+  const sim = page.locator('[data-view="simulate"]')
+  await expect(sim).toBeVisible()
+  await sim.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(sim.getByTestId('stat-card')).toHaveCount(8, { timeout: 90_000 })
+  await page.waitForTimeout(1200) // let the reveals finish
+  return sim
+}
+
+test.describe('section rail', () => {
+  for (const theme of ['dark', 'light'] as const) {
+    test(`${theme}: at 1440 the rail stays in the right gutter and overlaps no glass panel (top and mid-page, animations on); hidden below 1280`, async ({ page }) => {
+      test.setTimeout(150_000)
+      await simulateWithResults(page, theme)
+      const rail = page.getByRole('navigation', { name: 'On this page' })
+      await expect(rail).toBeVisible()
+      const overlaps = () =>
+        page.evaluate(() => {
+          const nav = document.querySelector('nav[aria-label="On this page"]') as HTMLElement
+          const r = nav.getBoundingClientRect()
+          const out: string[] = []
+          if (Math.abs(window.innerWidth - r.right) > 16) out.push(`rail right edge ${Math.round(r.right)} is not at the viewport edge ${window.innerWidth}`)
+          document.querySelectorAll('.glass').forEach((el) => {
+            if (nav.contains(el) || el.contains(nav)) return
+            const b = (el as HTMLElement).getBoundingClientRect()
+            if (!b.width || !b.height || (el as HTMLElement).closest('[hidden], [inert]')) return
+            const x = Math.min(r.right, b.right) - Math.max(r.left, b.left)
+            const y = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)
+            if (x > 0 && y > 0) out.push(`${(el as HTMLElement).dataset.testid ?? String(el.className).slice(0, 30)} overlaps by ${Math.round(x)}x${Math.round(y)}`)
+          })
+          return out
+        })
+      for (const y of [0, 700]) {
+        await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y)
+        await page.waitForTimeout(300)
+        expect(await overlaps(), `scrollY ${y}`).toEqual([])
+      }
+      await page.setViewportSize({ width: 1100, height: HEIGHT })
+      await expect(rail).toBeHidden()
+    })
+  }
+})
+
+test.describe('chart fullscreen', () => {
+  for (const mode of ['2D', '3D'] as const) {
+    test(`Path Fan ${mode}: Fullscreen covers the viewport, the plot is visible, Esc restores`, async ({ page }) => {
+      test.setTimeout(150_000)
+      const sim = await simulateWithResults(page, 'light')
+      const card = sim.locator('section[aria-label="Path fan"], section:has(h3:text-is("Path fan"))').first()
+      await card.scrollIntoViewIfNeeded()
+      if (mode === '3D') {
+        const r = card.getByRole('radio', { name: /3D/ })
+        await r.click()
+        await page.waitForTimeout(1500)
+      }
+      await card.getByRole('button', { name: 'Fullscreen' }).click()
+      const full = page.locator('section[data-fullscreen]')
+      await expect(full).toHaveCount(1)
+      await page.waitForTimeout(800)
+      const vp = page.viewportSize()!
+      const b = (await full.boundingBox())!
+      expect(b.width, 'width').toBeGreaterThanOrEqual(vp.width * 0.95)
+      expect(b.height, 'height').toBeGreaterThanOrEqual(vp.height * 0.95)
+      const plot = full.locator('.js-plotly-plot, [data-testid="path-cloud"]').first()
+      await expect(plot).toBeVisible()
+      const pb = (await plot.boundingBox())!
+      expect(pb.height, 'plot height').toBeGreaterThan(vp.height * 0.5)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('section[data-fullscreen]')).toHaveCount(0)
+      await expect(card.getByRole('button', { name: 'Fullscreen' })).toBeVisible()
+    })
+  }
+})
+
+// ---- Real-pixel contrast on glass (Wave 9 fix round 5) ----
+
+interface TextBox { text: string; x: number; y: number; w: number; h: number; color: [number, number, number, number]; size: number }
+
+/**
+ * Measures the WCAG contrast of every visible text box against the REAL pixels behind it: collect the boxes, make all
+ * text transparent, screenshot, then take the lightest and darkest background luminance under each box and compare it
+ * with the text colour. Returns the worst (lowest) ratio per box.
+ */
+async function measureTextContrast(page: Page) {
+  const boxes: TextBox[] = await page.evaluate(() => {
+    const out: TextBox[] = []
+    // Computed colours can come back as color(srgb ...) or color-mix(...) (Tailwind alpha utilities): let a canvas normalise them to rgba.
+    const cc = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+    const rgba = (css: string): number[] => {
+      cc.clearRect(0, 0, 1, 1)
+      cc.fillStyle = '#000'
+      cc.fillStyle = css
+      cc.fillRect(0, 0, 1, 1)
+      const d = cc.getImageData(0, 0, 1, 1).data
+      return [d[0], d[1], d[2], d[3] / 255]
+    }
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    let n: Node | null
+    while ((n = w.nextNode())) {
+      const t = (n.nodeValue ?? '').trim()
+      const el = n.parentElement
+      if (!t || !el || el.closest('script,style,noscript,canvas,[aria-hidden="true"],[hidden],[inert],[role="tooltip"],option,select')) continue
+      const cs = getComputedStyle(el)
+      if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue
+      if (el.closest('.js-plotly-plot')) continue
+      if (el.closest('.sr-only') || cs.backgroundClip === 'text' || el.closest('.grad-text')) continue // screen-reader-only and gradient text
+      const range = document.createRange()
+      range.selectNodeContents(n)
+      const m = rgba(cs.color)
+      for (const r of Array.from(range.getClientRects())) {
+        // one box per rendered line, so a wrapped paragraph is not measured over its empty margins
+        const x0 = Math.max(0, r.left), y0 = Math.max(0, r.top)
+        const x1 = Math.min(window.innerWidth, r.right), y1 = Math.min(window.innerHeight, r.bottom)
+        if (x1 - x0 < 6 || y1 - y0 < 6) continue
+        out.push({ text: t.slice(0, 40), x: x0, y: y0, w: x1 - x0, h: y1 - y0, color: [m[0], m[1], m[2], m[3] ?? 1], size: parseFloat(cs.fontSize) })
+      }
+    }
+    return out
+  })
+  await page.addStyleTag({ content: '*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}svg{opacity:0!important}.grad-text{background:none!important}' })
+  await page.waitForTimeout(150)
+  const shot = (await page.screenshot()).toString('base64')
+  const probe = await page.context().newPage()
+  try {
+    const res = await probe.evaluate(
+      async ({ shot, boxes, dpr }) => {
+        const img = new Image()
+        img.src = 'data:image/png;base64,' + shot
+        await img.decode()
+        const c = document.createElement('canvas')
+        c.width = img.width
+        c.height = img.height
+        const g = c.getContext('2d', { willReadFrequently: true })!
+        g.drawImage(img, 0, 0)
+        const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
+        const L = (r: number, g2: number, b: number) => 0.2126 * lin(r) + 0.7152 * lin(g2) + 0.0722 * lin(b)
+        return boxes.map((b) => {
+          const d = g.getImageData(Math.floor(b.x * dpr), Math.floor(b.y * dpr), Math.max(1, Math.floor(b.w * dpr)), Math.max(1, Math.floor(b.h * dpr))).data
+          let lo = 2, hi = -1, loRGB = [0, 0, 0], hiRGB = [0, 0, 0]
+          for (let i = 0; i < d.length; i += 4) {
+            const l = L(d[i], d[i + 1], d[i + 2])
+            if (l < lo) { lo = l; loRGB = [d[i], d[i + 1], d[i + 2]] }
+            if (l > hi) { hi = l; hiRGB = [d[i], d[i + 1], d[i + 2]] }
+          }
+          const ratio = (a: number, bb: number) => (Math.max(a, bb) + 0.05) / (Math.min(a, bb) + 0.05)
+          const worst = [loRGB, hiRGB].map((bg) => {
+            const a = b.color[3]
+            const mix = [0, 1, 2].map((k) => b.color[k] * a + bg[k] * (1 - a))
+            return ratio(L(mix[0], mix[1], mix[2]), L(bg[0], bg[1], bg[2]))
+          })
+          return { text: b.text, size: b.size, ratio: Math.min(...worst) }
+        })
+      },
+      { shot, boxes, dpr: 1 },
+    )
+    return res
+  } finally {
+    await probe.close()
+  }
+}
+
+test.describe('real-pixel text contrast on glass (1440x900, animations off for a stable backdrop)', () => {
+  const PAGES: ViewId[] = ['home', 'simulate', 'forecast', 'history']
+  for (const theme of ['dark', 'light'] as const) {
+    for (const id of PAGES) {
+      test(`${id} / ${theme}: every text box is at least 4.5:1 against its worst background pixel`, async ({ page }) => {
+        test.setTimeout(120_000)
+        await backendReady(page)
+        await setTheme(page, theme)
+        await page.setViewportSize({ width: 1440, height: HEIGHT })
+        await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
+        await page.goto(`/#/${id}`)
+        await expect(page.locator(`[data-view="${id}"] h1`).first()).toBeVisible()
+        if (id === 'home') await page.getByTestId('terrain-chart').waitFor({ timeout: 60_000 }).catch(() => undefined)
+        await page.waitForTimeout(1500)
+        const res = await measureTextContrast(page)
+        const bad = res.filter((r) => r.ratio < (r.size >= 24 ? 3 : 4.5)).sort((a, b) => a.ratio - b.ratio)
+        const min = res.reduce((m, r) => Math.min(m, r.ratio), 99)
+        console.log(`[contrast] ${id}/${theme}: ${res.length} boxes, min ${min.toFixed(2)}`)
+        expect(bad.slice(0, 8).map((r) => `${r.ratio.toFixed(2)} "${r.text}"`), 'low-contrast text').toEqual([])
+      })
+    }
+  }
 })

@@ -1,5 +1,5 @@
 import type { BacktestResult } from '../../api/client'
-import { lerpColor, plotBaseLayout, readableOn, sequentialScale, withAlpha, type ThemeTokens } from '../plotTheme'
+import { lerpColor, plotBaseLayout, readableOn, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import { bandTraces } from '../common'
 import type { PlotSpec } from '../usePlotly'
 
@@ -376,8 +376,8 @@ export function bandsTerrainFigure(b: BandsTerrain, t: ThemeTokens): PlotSpec {
       colorscale: sequentialScale(t),
       showscale: true,
       colorbar: { thickness: 10, len: 0.55, tickfont: { color: t.textDim, size: 10 }, title: { text: 'equity', font: { color: t.textDim, size: 11 } } },
-      lighting: { ambient: 0.62, diffuse: 0.85, specular: 0.28, roughness: 0.55, fresnel: 0.3 },
-      contours: { z: { show: false } },
+      ...surfaceLighting(t),
+      contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } },
       hovertemplate: 'bar %{x}<br>percentile %{y:.0f}<br>equity %{z:.3f}<extra></extra>',
     },
   ]

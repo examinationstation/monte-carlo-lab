@@ -99,6 +99,20 @@ test('Run posts the store request to /api/simulate and renders stat cards', asyn
   expect(screen.queryByTestId('sample-banner')).toBeNull()
 })
 
+test('Path Fan request body is identical with Advanced closed (defaults) and the secondary fields stay in the DOM', async () => {
+  render(<App />)
+  const adv = screen.getByRole('button', { name: /Advanced/ })
+  expect(adv).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByLabelText('Seed')).toBeInTheDocument() // mounted, just hidden
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  await waitFor(() => expect(simulateCalls()).toHaveLength(1))
+  const closed = JSON.parse(simulateCalls()[0][1].body)
+  expect(closed).toEqual(useSimStore.getState().toRequest())
+  expect(closed).toMatchObject({ data: { symbol: 'SPY' }, engine: 'gbm', horizon_days: 252, n_paths: 10000, seed: 42 })
+  expect('target' in closed).toBe(false)
+  expect('stop' in closed).toBe(false)
+})
+
 test('slider changes do not trigger a run', () => {
   render(<App />)
   fireEvent.change(screen.getByLabelText('Number of paths'), { target: { value: '500' } })

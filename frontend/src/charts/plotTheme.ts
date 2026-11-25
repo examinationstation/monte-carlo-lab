@@ -125,6 +125,19 @@ export function readThemeTokens(): FullTokens {
   }
 }
 
+/**
+ * Realistic lighting for any 3D surface / mesh trace: spread the result into the trace
+ * (`{ type: 'surface', ...surfaceLighting(t), ... }`). Values follow the Wave 9 brief: ambient 0.55, diffuse 0.7,
+ * specular 0.35, roughness 0.5, fresnel 0.2, lit from the upper left so ridges cast a readable gradient.
+ * The theme tokens are accepted for symmetry with the other helpers; the light is the same in both themes.
+ */
+export function surfaceLighting(_t?: ThemeTokens) {
+  return {
+    lighting: { ambient: 0.55, diffuse: 0.7, specular: 0.35, roughness: 0.5, fresnel: 0.2 },
+    lightposition: { x: -2200, y: 1800, z: 3600 },
+  }
+}
+
 /** Named camera positions for gl3d scenes (Plotly `scene.camera`). */
 export const CAMERA_PRESETS = {
   iso: { eye: { x: 1.35, y: 1.35, z: 0.85 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.1 } },

@@ -8,6 +8,11 @@ General lessons found during the build. Proposed skill/agent updates go to the u
 - **A fresh verifier on the contracts caught 15 issues** (path traversal via symbol in the cache key, inf/nan in JSON, undefined units) that would have cost a wave each later. Keep this step. *Proposed for omega-agent-orchestration:* "Verify contracts with a fresh agent before Wave 1."
 - PowerShell 5.1 `Out-File` writes a UTF-8 BOM.
 
+## Wave 9
+- **Test with motion ON.** The layout tests emulated reduced motion for stable screenshots, which also switched off the very animation causing two bugs. `animation-fill-mode: both` kept `filter`/`transform` on the view wrapper, which trapped `position: fixed` descendants (the rail and fullscreen charts). Rule: run at least one layout pass with animations enabled, and render overlays through a portal.
+- **Contrast tests must model the real backdrop.** A token test with a guessed "worst case" passed while real pixels under glass measured 3.4:1. Derive the worst case from the code that paints the background (its palette and strength caps), and keep one real-pixel screenshot measurement.
+- **The orchestrator's own probe beats the builder's report again.** Both regressions were found by a short headless script run on an idle machine, after builders reported green.
+
 ## Wave 8
 - **A shared UI kit first, then parallel views, works.** One builder made the tokens, components and `ui_kit.md`. Five view builders then worked in parallel with no merge conflicts. The kit doc was the whole interface between them.
 - **Keep-alive views have hidden costs in WebGL.** Every mounted 3D chart holds browser WebGL contexts (Chromium caps them at about 16). Once the cap was hit, a lost context turned 3D off permanently and the app showed a false "WebGL unavailable". Rule: release GPU resources when a view is hidden, and retry after a loss instead of falling back for good.

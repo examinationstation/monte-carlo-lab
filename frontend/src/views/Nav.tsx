@@ -1,7 +1,9 @@
 import { X } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { useCallback, useEffect, useState } from 'react'
 import { Brand } from '../components/Brand'
 import { IconButton } from '../components/Button'
+import { useReducedMotion } from '../components/hooks'
 import { Icon } from '../components/icons'
 import { VIEW_GROUPS, VIEWS, viewShortcut } from './meta'
 import { DEFAULT_VIEW, isViewId, type ViewId } from './registry'
@@ -32,6 +34,7 @@ export function useHashView(): [ViewId, (id: ViewId) => void] {
  */
 export function Nav({ current, onNavigate, forceLabels = false }: { current: ViewId; onNavigate?: () => void; forceLabels?: boolean }) {
   const hide = forceLabels ? '' : 'max-xl:sr-only'
+  const reduced = useReducedMotion()
   return (
     <nav aria-label="Views" className="grid gap-4 px-3 pb-4">
       {VIEW_GROUPS.map((g) => {
@@ -49,14 +52,23 @@ export function Nav({ current, onNavigate, forceLabels = false }: { current: Vie
                     <a
                       href={`#/${v.id}`}
                       aria-current={on ? 'page' : undefined}
-                      title={key ? `${v.label} (Alt+${key})` : v.label}
+                      title={`${v.label}${key ? ` (Alt+${key})` : ''}: ${v.question}`}
                       onClick={onNavigate}
-                      className={`group relative flex min-h-10 items-center gap-3 rounded-control px-3 text-sm no-underline transition-colors ${
+                      className={`group relative isolate flex min-h-10 items-center gap-3 rounded-control px-3 text-sm no-underline transition-colors ${
                         forceLabels ? '' : 'max-xl:justify-center max-xl:px-0'
-                      } ${on ? 'bg-cyan/12 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink'}`}
-                      style={on ? { background: 'color-mix(in srgb, var(--accent-1) 14%, transparent)' } : undefined}
+                      } ${on ? 'font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink'}`}
                     >
-                      {on && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full" style={{ background: 'var(--grad)' }} />}
+                      {on && (
+                        // One pill that slides between items (shared layoutId); it is the active background and the left accent.
+                        <motion.span
+                          layoutId="nav-active-pill"
+                          aria-hidden="true"
+                          data-testid="nav-pill"
+                          className="absolute inset-0 -z-10 rounded-control"
+                          style={{ background: 'color-mix(in srgb, var(--accent-1) 14%, transparent)', boxShadow: 'inset 0 1px 0 var(--glass-inner), inset 3px 0 0 var(--accent-1)' }}
+                          transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
+                        />
+                      )}
                       <Icon icon={v.icon} size={19} className={on ? 'text-accent' : 'transition-colors group-hover:text-accent'} />
                       <span className={hide}>{v.label}</span>
                     </a>
