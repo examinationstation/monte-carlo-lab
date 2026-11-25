@@ -96,11 +96,32 @@ def test_unknown_model_in_registry_422_no_run_row(client, monkeypatch):
     assert client.get("/runs").json() == []
 
 
-def test_lstm_501_torch_message(client):
+def test_lstm_501_torch_message(client, monkeypatch):
+    from models import registry
+
+    real = registry.get_model
+
+    def no_torch(name, **options):          # force the unavailable path, with or without torch
+        if name == "lstm":
+            raise NotImplementedError("model lstm not implemented yet")
+        return real(name, **options)
+
+    monkeypatch.setattr(registry, "get_model", no_torch)
     r = client.post("/forecast", json=body(models=["random_walk", "lstm"]))
     assert r.status_code == 501
     assert "model lstm unavailable (deep models need torch; see DECISIONS #12)" in r.json()["detail"]
     assert client.get("/runs").json() == []
+
+
+def test_lstm_forecast_scores_when_torch_available(client):
+    pytest.importorskip("torch")
+    res = run(client, models=["random_walk", "lstm"])
+    m = by_model(res)
+    assert "lstm" in m and m["lstm"].n_origins > 0 and m["lstm"].crps is not None
+    assert m["lstm"].dm_pvalue is not None
+    assert {s.model for s in res.series} == {"random_walk", "lstm"}
+    ms = {x["name"]: x for x in client.get("/models").json()}
+    assert ms["lstm"]["available"] is True and ms["gru"]["available"] is True and ms["tft_lite"]["available"] is True
 
 
 def test_too_short_data_422(client):
@@ -262,7 +283,7 @@ def test_pagination_and_model_required(client):
     assert client.get(f"/runs/{res.run_id}/origins", params={"model": "drift", "limit": 0}).status_code == 422
 
 
-def test_estimate_endpoint_does_no_work(client):
+def test_estimate_endpoint_does_no_work(client, monkeypatch):
     r = client.post("/forecast/estimate", json=body(models=["random_walk", "arima"]))
     assert r.status_code == 200
     e = r.json()
@@ -270,6 +291,16 @@ def test_estimate_endpoint_does_no_work(client):
     assert e["fits"] == (6 + 1) * 2
     assert abs(e["est_seconds"] - (6 * 0.01 + 0.01 + 6 * 1.0 + 1.0)) < 1e-6
     assert client.get("/runs").json() == []
+    from models import registry
+
+    real = registry.get_model
+
+    def no_torch(name, **options):          # force the unavailable path, with or without torch
+        if name == "lstm":
+            raise NotImplementedError("model lstm not implemented yet")
+        return real(name, **options)
+
+    monkeypatch.setattr(registry, "get_model", no_torch)
     assert client.post("/forecast/estimate", json=body(models=["random_walk", "lstm"])).status_code == 501
 
 

@@ -160,7 +160,8 @@ Sources: `docs/LESSONS.md`, the wave logs in `docs/PLAN.md`, `docs/DECISIONS.md`
 | A forecast run takes several minutes | 48-origin runs took 344 to 400 s in docs/verify/wave3.md; a 743.6 s estimate appears in docs/verify/wave5.md | The UI estimates the cost first and runs long jobs in the background. Reduce models, origins or the horizon |
 | No model beats the random walk | Normal for daily returns. The leaderboard says so (docs/verify/wave3.md: on SPY no model was significantly better) | Treat it as the result. The label "Significantly better than random walk" appears only if DM p < 0.05 and CRPS is lower. With many models, remember multiple testing (Bonferroni text in the UI) |
 | LightGBM intervals too narrow | Boosted quantile trees under-disperse out of sample | `self_calibrate` (on by default for the grid models) widens them (docs/verify/wave3.md D7, fixed). Conformal helps after 20 origins |
-| LSTM, GRU and TFT-lite are greyed out | torch is not installed (DECISIONS #12). It is a download of about 200 MB | Optional: `backend\requirements-deep.txt` lists `torch`. Install only if you want them |
+| LSTM, GRU and TFT-lite are greyed out | torch is not installed in this venv (DECISIONS #12). It is a download of about 200 MB | Optional. From `backend\`: `.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu`, then restart the backend |
+| A forecast with a deep model says "use background=true" or runs as a job | The deep models train in the first predict at every origin (TFT-lite ≈ 2 s per origin), so 60 origins exceed the 30 s sync limit | Expected. The UI runs it in the background with progress and Cancel |
 | Quantile models show `fit_seconds` near 0 | They train lazily in `predict` per horizon | Expected |
 
 ## Backtesting and optimiser

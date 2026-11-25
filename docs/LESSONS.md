@@ -8,6 +8,10 @@ General lessons found during the build. Proposed skill/agent updates go to the u
 - **A fresh verifier on the contracts caught 15 issues** (path traversal via symbol in the cache key, inf/nan in JSON, undefined units) that would have cost a wave each later. Keep this step. *Proposed for omega-agent-orchestration:* "Verify contracts with a fresh agent before Wave 1."
 - PowerShell 5.1 `Out-File` writes a UTF-8 BOM.
 
+## Wave 7
+- **Tests that encode the environment break when it changes.** Two tests assumed torch was missing (`"lstm" if unavailable else ...`). Installing torch made one take a branch that tested something else. Rule: force the condition under test with a monkeypatch; don't read it from the machine.
+- **A dependency is not the feature.** "Install torch" would have changed nothing visible, because the models were only declared. Check that the code behind a registry entry exists before promising what an install will unlock.
+
 ## Wave 6
 - **A fresh-clone test finds what a warm machine hides.** The first-run setup died on an `npm warn` line: PowerShell 5.1 with `$ErrorActionPreference='Stop'` turns redirected native stderr into a terminating error. No test on the dev machine ever ran that path. Rule: judge native tools by exit code (`Invoke-Native`), and run the real setup script in an empty copy before sign-off.
 - **Estimates must err high.** A 2× optimistic run-time estimate quietly sent a 30 s job down the sync path, with no progress and no server-side cancel. Calibrate on the whole pipeline at realistic sizes, then add a safety factor.

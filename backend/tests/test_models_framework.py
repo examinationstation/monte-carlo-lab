@@ -307,15 +307,17 @@ def test_registry_names_and_final_forecast_options():
     assert final_forecast(f, 252, 'random_walk', 5).samples.shape == (1000, 5)
 
 
-def test_final_forecast_and_unknown_model():
+def test_final_forecast_and_unknown_model(monkeypatch):
     f = make_frame(300)
     out = final_forecast(f, 252, "random_walk", 10, 500, 1)
     assert isinstance(out, ForecastOut) and out.samples.shape == (500, 10)
     assert np.array_equal(out.samples, final_forecast(f, 252, "random_walk", 10, 500, 1).samples)
     with pytest.raises(KeyError):
         rolling_origin(f, **_kw(model_name="nope"))
+    # a declared model whose module is missing -> NotImplementedError (works with or without torch)
+    monkeypatch.setitem(registry._SPECS, "lstm", "models._no_such_module:LSTM")
     with pytest.raises(NotImplementedError):
-        final_forecast(f, 252, "lstm" if "lstm" not in registry.available() else "nope_x", 5, 10, 0)
+        final_forecast(f, 252, "lstm", 5, 10, 0)
 
 
 def test_rolling_origin_speed_60_origins():

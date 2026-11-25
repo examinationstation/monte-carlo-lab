@@ -47,6 +47,8 @@ COST_PER_ORIGIN = {
     "random_walk": 0.01, "drift": 0.01, "hist_mean": 0.01, "ets": 0.1, "garch_vol": 0.1,
     "bayes_drift": 0.01, "hybrid_mc": 0.05, "arima": 1.0, "quantile_reg": 1.0,
     "lightgbm": 0.9, "random_forest": 0.9, "ensemble": 10.0,
+    # deep models (torch CPU, 1 thread, 2,500 rows, h = 20; measured by test_models_deep.py)
+    "lstm": 0.5, "gru": 0.7, "tft_lite": 2.2,
 }
 DEFAULT_COST = 1.0
 ORIGINS_SUFFIX = ".forecast_origins.json.gz"

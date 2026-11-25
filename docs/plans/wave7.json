@@ -1,0 +1,39 @@
+{
+  "goal": "lstm, gru and tft_lite are real, available forecast models (torch CPU) that obey the Model contract rev 4, pass the calibration, determinism and poison-after-origin tests, and run through /forecast; without torch they degrade to 'unavailable' exactly as before.",
+  "final_verify": [
+    "backend: .venv\\Scripts\\python.exe -m pytest -o addopts=\"\" -q tests/test_models_deep.py tests/test_api_forecast.py tests/test_models_framework.py",
+    "backend: .venv\\Scripts\\python.exe -m pytest -o addopts=\"\" -q -m \"not slow and not network\""
+  ],
+  "waves": [
+    {
+      "wave": 7,
+      "tasks": [
+        {
+          "id": "w7-t1",
+          "title": "Deep sequence forecast models (LSTM, GRU, TFT-lite)",
+          "instructions": "See docs/plans/deep_brief.md",
+          "owns": [
+            "backend/models/deep.py",
+            "backend/tests/test_models_deep.py",
+            "backend/api/services/forecast.py",
+            "backend/tests/test_api_forecast.py",
+            "backend/requirements-deep.txt"
+          ],
+          "reads": [
+            "backend/core/types.py",
+            "backend/models/ml.py",
+            "backend/models/_common.py",
+            "backend/models/features.py",
+            "backend/models/registry.py",
+            "backend/models/evaluate.py",
+            "backend/tests/test_models_ml.py",
+            "docs/plans/model_brief.md"
+          ],
+          "depends_on": [],
+          "verify": ".venv\\Scripts\\python.exe -m pytest -o addopts=\"\" -q tests/test_models_deep.py tests/test_api_forecast.py",
+          "hard": true
+        }
+      ]
+    }
+  ]
+}
