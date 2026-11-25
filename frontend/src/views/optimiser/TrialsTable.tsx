@@ -1,11 +1,11 @@
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, FileSpreadsheet, ListOrdered } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { downloadText } from '../../charts/common'
 import { ApiError } from '../../api/client'
+import { Button, ChartCard, Icon } from '../../components'
 import { fetchTrialMatrixCsv, normaliseTrials, paramKeys, trialsCsv } from './trials'
 
 const PAGE = 20
-const btn = 'glass cursor-pointer px-3 py-1 text-sm'
-
 const show = (v: unknown) => (typeof v === 'number' ? String(+v.toPrecision(6)) : String(v))
 
 export function TrialsTable({ trials, runId }: { trials: unknown; runId: string }) {
@@ -37,10 +37,10 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
     setPage(0)
   }
   const th = (col: string, text: string) => (
-    <th key={col} scope="col" className="px-2 py-1 text-left" aria-sort={sort.col === col ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className="cursor-pointer font-semibold" onClick={() => toggle(col)}>
+    <th key={col} scope="col" className="px-2 py-1.5 text-left" aria-sort={sort.col === col ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="inline-flex cursor-pointer items-center gap-1 font-semibold hover:text-accent" onClick={() => toggle(col)}>
         {text}
-        {sort.col === col ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
+        {sort.col === col && <Icon icon={sort.dir === 1 ? ArrowUp : ArrowDown} size={12} />}
       </button>
     </th>
   )
@@ -57,30 +57,37 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
   }
 
   return (
-    <section className="glass grid gap-2 p-3" aria-label="Trials" data-testid="trials-table">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Trials ({rows.length})</h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={btn} onClick={() => downloadText(trialsCsv(sorted), `trials-${runId}.csv`)}>
+    <ChartCard
+      title={`Trials (${rows.length})`}
+      ariaLabel="Trials"
+      icon={ListOrdered}
+      subtitle="Every configuration tried in this run, best first. Each one counts toward the deflated Sharpe."
+      info="Trying many settings makes a lucky winner more likely, so the app counts every trial. Download the full trial matrix to run your own overfitting checks."
+      testId="trials-table"
+      fullscreenable={false}
+      toolbar={
+        <>
+          <Button size="sm" icon={FileSpreadsheet} onClick={() => downloadText(trialsCsv(sorted), `trials-${runId}.csv`)}>
             Trials CSV
-          </button>
-          <button type="button" className={btn} disabled={dl.busy} onClick={() => void download()}>
+          </Button>
+          <Button size="sm" icon={Download} disabled={dl.busy} onClick={() => void download()}>
             {dl.busy ? `Downloading ${dl.done}/${dl.total || '?'}` : 'Download trial matrix'}
-          </button>
-        </div>
-      </div>
+          </Button>
+        </>
+      }
+    >
       {dl.error && (
-        <p role="alert" className="text-sm" style={{ color: 'var(--c6)' }}>
+        <p role="alert" className="mb-2 text-sm text-down">
           Trial matrix download failed: {dl.error}
         </p>
       )}
       {rows.length === 0 ? (
-        <p className="text-sm" style={{ color: 'var(--text-dim)' }}>No trials returned.</p>
+        <p className="text-sm text-muted">No trials returned.</p>
       ) : (
         <>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="w-full text-sm">
-              <thead>
+          <div className="min-w-0 overflow-x-auto">
+            <table className="num w-full text-sm">
+              <thead className="text-xs text-muted">
                 <tr>
                   {keys.map((k) => th(k, k))}
                   {th('value', 'value')}
@@ -88,13 +95,13 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
               </thead>
               <tbody>
                 {slice.map((r, i) => (
-                  <tr key={cur * PAGE + i} data-testid="trial-row">
+                  <tr key={cur * PAGE + i} data-testid="trial-row" className="border-t border-line">
                     {keys.map((k) => (
-                      <td key={k} className="px-2 py-1">
+                      <td key={k} className="px-2 py-1.5">
                         {r.params[k] === undefined ? '—' : show(r.params[k])}
                       </td>
                     ))}
-                    <td className="px-2 py-1" title={r.value == null ? 'undefined' : undefined}>
+                    <td className="px-2 py-1.5 font-semibold" title={r.value == null ? 'undefined' : undefined}>
                       {r.value == null ? '—' : show(r.value)}
                     </td>
                   </tr>
@@ -102,19 +109,20 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between text-sm">
-            <button type="button" className={btn} disabled={cur === 0} onClick={() => setPage(cur - 1)}>
+          <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+            <Button size="sm" icon={ChevronLeft} disabled={cur === 0} onClick={() => setPage(cur - 1)}>
               Previous
-            </button>
-            <span data-testid="trials-page">
+            </Button>
+            <span data-testid="trials-page" className="num text-muted">
               Page {cur + 1} of {pages}
             </span>
-            <button type="button" className={btn} disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>
+            <Button size="sm" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>
               Next
-            </button>
+              <Icon icon={ChevronRight} size={16} />
+            </Button>
           </div>
         </>
       )}
-    </section>
+    </ChartCard>
   )
 }

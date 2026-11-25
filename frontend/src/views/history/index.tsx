@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isRunStatusBody, type RunDiff as RunDiffBody, type RunKind, type RunSummary } from '../../api/client'
-import { EmptyState, ErrorState, Skeleton } from '../../components'
+import { Activity, CircleAlert, CircleCheck, Filter, GitCompareArrows, History, Layers, SearchX } from 'lucide-react'
+import { Button, ControlCard, EmptyState, ErrorState, FormSection, PageHeader, SelectField, Skeleton, StatGrid, StatTile, TextField } from '../../components'
 import { RunDetail, type RunDetailState } from './RunDetail'
 import { RunDiffView } from './RunDiff'
 import { RunTable } from './RunTable'
@@ -10,6 +11,7 @@ import { isActive, KIND_LABEL, matchesSymbol } from './summary'
 export const POLL_MS = 5000
 export const MAX_DIFF = 2
 const LIST_LIMIT = 100
+export const PAGE_SIZE = 25
 
 const KINDS: RunKind[] = ['simulate', 'forecast', 'backtest', 'optimise']
 
@@ -18,6 +20,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export default function HistoryView() {
   const [kind, setKind] = useState<RunKind | 'all'>('all')
   const [query, setQuery] = useState('')
+  const [shown, setShown] = useState(PAGE_SIZE)
   const [rows, setRows] = useState<RunSummary[] | null>(null)
   const [listError, setListError] = useState<string | null>(null)
   const [detail, setDetail] = useState<RunDetailState | null>(null)
@@ -116,44 +119,32 @@ export default function HistoryView() {
   }
 
   const visible = rows?.filter((r) => matchesSymbol(r.symbol, query)) ?? []
+  const hidden = Math.max(0, visible.length - shown)
+  const count = (pred: (r: RunSummary) => boolean) => rows?.filter(pred).length ?? 0
 
   return (
-    <section aria-label="Run history" className="grid gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Run History</h2>
-          <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-            Saved runs. Pick two with the checkboxes to compare them. Shortcut help: press ? anywhere.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-sm">
-            <span style={{ color: 'var(--text-dim)' }}>Kind</span>
-            <select
-              className="glass px-2 py-1"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as RunKind | 'all')}
-            >
-              <option value="all">All kinds</option>
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
-            <span style={{ color: 'var(--text-dim)' }}>Search symbol</span>
-            <input
-              className="glass px-2 py-1"
-              type="search"
-              placeholder="e.g. SPY"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-        </div>
-      </div>
+    <section aria-label="Run history" className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <PageHeader view="history" />
+
+      <ControlCard title="Find runs" icon={Filter} description="Saved runs. Pick two with the checkboxes to compare them. Shortcut help: press ? anywhere.">
+        <FormSection title="Filter" min={200}>
+          <SelectField label="Kind" value={kind} onChange={(e) => { setKind(e.target.value as RunKind | 'all'); setShown(PAGE_SIZE) }}>
+            <option value="all">All kinds</option>
+            {KINDS.map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABEL[k]}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="Search symbol"
+            type="search"
+            placeholder="e.g. SPY"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE) }}
+          />
+        </FormSection>
+      </ControlCard>
 
       {rows === null && listError === null && <Skeleton lines={4} label="Loading runs" />}
 
@@ -161,19 +152,29 @@ export default function HistoryView() {
 
       {rows !== null && listError === null && rows.length === 0 && (
         <EmptyState
+          icon={History}
           title="No saved runs yet"
           hint="Run a simulation, forecast, backtest or optimisation. Each finished run is saved here."
         />
       )}
 
+      {rows !== null && rows.length > 0 && (
+        <StatGrid min={150}>
+          <StatTile label="Saved runs" value={rows.length} icon={Layers} help="How many runs are loaded here (the most recent ones, up to 100)." />
+          <StatTile label="Finished" value={count((r) => r.status === 'done')} icon={CircleCheck} tone="up" help="Runs that completed and stored a result." />
+          <StatTile label="In flight" value={count((r) => isActive(r.status))} icon={Activity} tone="accent" help="Runs that are queued or still computing." />
+          <StatTile label="Failed or stopped" value={count((r) => r.status === 'error' || r.status === 'cancelled')} icon={CircleAlert} tone="warn" help="Runs that ended with an error or were cancelled." />
+        </StatGrid>
+      )}
+
       {rows !== null && rows.length > 0 && visible.length === 0 && (
-        <EmptyState title="No runs match this filter" hint="Clear the symbol search or choose All kinds." />
+        <EmptyState icon={SearchX} title="No runs match this filter" hint="Clear the symbol search or choose All kinds." />
       )}
 
       {visible.length > 0 && (
         <>
           <RunTable
-            rows={visible}
+            rows={visible.slice(0, shown)}
             selectedId={detail?.id ?? null}
             checked={checked}
             onOpen={(id) => void openRun(id)}
@@ -181,19 +182,28 @@ export default function HistoryView() {
             onCancel={(id) => void cancel(id)}
             cancellingId={cancellingId}
           />
+          {hidden > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-muted">
+              <span data-testid="paging-info">Showing {Math.min(shown, visible.length)} of {visible.length} runs</span>
+              <Button size="sm" variant="secondary" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                Show more
+              </Button>
+            </div>
+          )}
           {actionError !== null && <ErrorState title="Cancel failed" detail={actionError} />}
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <span data-testid="diff-count" style={{ color: 'var(--text-dim)' }}>
+          <div className="glass flex flex-wrap items-center gap-3 p-3 text-sm">
+            <span data-testid="diff-count" className="text-muted">
               {checked.length} of {MAX_DIFF} selected for diff
             </span>
-            <button
-              type="button"
-              className="glass cursor-pointer px-3 py-1"
+            <Button
+              variant="primary"
+              size="sm"
+              icon={GitCompareArrows}
               disabled={checked.length !== MAX_DIFF || diffBusy}
               onClick={() => void compare()}
             >
               {diffBusy ? 'Comparing…' : 'Compare selected'}
-            </button>
+            </Button>
           </div>
         </>
       )}

@@ -1,5 +1,7 @@
+import { Download } from 'lucide-react'
+import { IconButton } from '../components/Button'
 ﻿import type { CSSProperties } from 'react'
-import { downloadText, rowsToCsv, toolbarBtn } from './common'
+import { downloadText, rowsToCsv } from './common'
 
 export interface DiagnosticsTableProps {
   params?: Record<string, unknown> | null
@@ -114,9 +116,7 @@ export function DiagnosticsTable({ params, diagnostics, periodsPerYear }: Diagno
         <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
           Annualised: vol × √{periodsPerYear}, drift × {periodsPerYear}
         </span>
-        <button type="button" style={toolbarBtn} aria-label="Export CSV" onClick={() => downloadText(diagnosticsCsv(rows), 'diagnostics.csv')}>
-          CSV
-        </button>
+        <IconButton icon={Download} size="sm" label="Export CSV" tip="Download the diagnostics as CSV" onClick={() => downloadText(diagnosticsCsv(rows), 'diagnostics.csv')} />
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, color: 'var(--text)' }}>
         <thead>

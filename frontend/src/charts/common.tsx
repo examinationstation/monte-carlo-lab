@@ -1,14 +1,18 @@
 ﻿import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { Download, ImageDown } from 'lucide-react'
+import { SampleBadge } from '../components/Badge'
+import { IconButton } from '../components/Button'
 import { readableOn, withAlpha, type ThemeTokens } from './plotTheme'
 import { loadPlotly, usePlotlyReady } from './usePlotly'
 
 export const toolbarBtn: CSSProperties = {
-  background: 'var(--panel)',
+  background: 'var(--elevated)',
   color: 'var(--text-dim)',
-  border: '1px solid var(--panel-border)',
+  border: '1px solid var(--border-strong)',
   borderRadius: 8,
-  padding: '2px 10px',
+  padding: '3px 10px',
   fontSize: 12,
+  fontWeight: 600,
   cursor: 'pointer',
 }
 
@@ -111,29 +115,20 @@ export function PlotFrame(p: PlotFrameProps) {
         </div>
       )}
       {p.hasData && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 6, padding: '2px 8px' }}>
+        <div className="flex flex-wrap items-center justify-end gap-1 pb-1">
           {p.left}
-          {p.isSample && (
-            <span style={{ background: 'var(--c1)', color: '#000', fontWeight: 700, fontSize: 11, letterSpacing: 1, padding: '2px 8px', borderRadius: 6 }}>
-              SAMPLE
-            </span>
-          )}
-          <button
-            type="button"
-            style={toolbarBtn}
-            aria-label="Export PNG"
+          {p.isSample && <SampleBadge />}
+          <IconButton
+            icon={ImageDown}
+            size="sm"
+            label="Export PNG"
+            tip="Save the chart as a PNG image"
             onClick={() => {
               const el = p.plotRef.current
               if (el) void loadPlotly().then((P) => P.downloadImage(el, { format: 'png', filename: p.pngName ?? 'chart', width: 1400, height: 700 }))
             }}
-          >
-            PNG
-          </button>
-          {p.csv && (
-            <button type="button" style={toolbarBtn} aria-label="Export CSV" onClick={() => downloadText(p.csv!(), p.csvName ?? 'chart.csv')}>
-              CSV
-            </button>
-          )}
+          />
+          {p.csv && <IconButton icon={Download} size="sm" label="Export CSV" tip="Download the chart data as CSV" onClick={() => downloadText(p.csv!(), p.csvName ?? 'chart.csv')} />}
         </div>
       )}
       {p.hasData && !plotlyReady && (
@@ -141,7 +136,7 @@ export function PlotFrame(p: PlotFrameProps) {
           role="status"
           aria-label="Loading chart"
           data-testid="chart-skeleton"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: p.height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)', background: 'var(--panel, transparent)', pointerEvents: 'none' }}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: p.height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)', background: 'var(--surface, transparent)', pointerEvents: 'none' }}
         >
           Loading chart...
         </div>

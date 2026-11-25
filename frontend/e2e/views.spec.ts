@@ -7,14 +7,15 @@ import {
 } from './screens/_helpers'
 
 const LABELS: Record<ViewId, string> = {
-  simulate: 'Simulate', distribution: 'Distribution', compare: 'Compare', forecast: 'Forecast', backtest: 'Backtest',
-  optimiser: 'Optimiser', regime: 'Regime', convergence: 'Convergence', history: 'History', console: 'Console',
+  home: 'Home', simulate: 'Path Fan', distribution: 'Distribution', compare: 'Engine Compare', forecast: 'Forecast Lab', backtest: 'Backtest Studio',
+  optimiser: 'Optimiser', regime: 'Regime', convergence: 'Convergence', history: 'Run History', console: 'Console',
 }
 
 /** What each view shows before anything has been run. */
 async function expectEmptyState(page: Page, id: ViewId) {
   const v = view(page, id)
   switch (id) {
+    case 'home': return expect(v.getByTestId('home-terrain')).toBeVisible()
     case 'simulate': return expect(v.getByTestId('sim-empty')).toBeVisible()
     case 'distribution': return expect(v.getByText('No simulation yet')).toBeVisible()
     case 'compare': return expect(v.getByText('Nothing to compare yet')).toBeVisible()
@@ -43,6 +44,12 @@ for (const id of VIEW_IDS) {
   })
 }
 
+test('the bare URL lands on Home', async ({ page }) => {
+  await backendReady(page)
+  await page.goto('/')
+  await expect(view(page, 'home')).toBeVisible()
+})
+
 test('every view loads by nav click', async ({ page }) => {
   await openView(page, 'simulate')
   const nav = page.getByRole('navigation', { name: 'Views' })
@@ -61,7 +68,7 @@ test.describe('after a GBM simulation', () => {
 
     // 3D cloud: a WebGL canvas, or the honest "needs WebGL" message.
     const sim = view(page, 'simulate')
-    await sim.getByRole('radio', { name: '3D cloud' }).click()
+    await sim.getByRole('radio', { name: '3D', exact: true }).click()
     const cloud = sim.getByTestId('path-cloud')
     await expect(cloud).toBeVisible({ timeout: 20_000 })
     await expect
@@ -77,7 +84,7 @@ test.describe('after a GBM simulation', () => {
     const dist = view(page, 'distribution')
     await expectPlots(dist)
     for (const label of [/^VaR 95\.0% price/, /^VaR 95\.0% loss/, /^CVaR 95\.0% price/, /^CVaR 95\.0% loss/]) {
-      await expect(dist.getByText(label)).toBeVisible()
+      await expect(dist.getByText(label).first()).toBeVisible()
     }
     await expect(dist.getByTestId('api-reference')).toContainText('VaR95')
 
@@ -208,7 +215,7 @@ test('Console shows the waves table', async ({ page }) => {
   await expect(c.getByTestId('wave-progress')).toContainText(/\d+ of \d+ waves done/)
 })
 
-test('keyboard: Alt+5 goes to backtest, ? opens help, Esc closes it', async ({ page }) => {
+test('keyboard: Alt+5 goes to backtest, ? opens help, Esc closes it, Ctrl+K palette jumps', async ({ page }) => {
   await openView(page, 'simulate')
   await page.locator('body').click({ position: { x: 5, y: 5 } })
   await page.keyboard.press('Alt+5')
@@ -225,8 +232,17 @@ test('keyboard: Alt+5 goes to backtest, ? opens help, Esc closes it', async ({ p
   await expect(view(page, 'console')).toBeVisible()
   await page.keyboard.press('Alt+1')
   await expect(view(page, 'simulate')).toBeVisible()
+
+  await page.keyboard.press('Control+k')
+  const pal = page.getByRole('dialog', { name: 'Command palette' })
+  await expect(pal).toBeVisible()
+  await pal.getByRole('combobox').fill('regime')
+  await page.keyboard.press('Enter')
+  await expect(view(page, 'regime')).toBeVisible()
 })
 
+test.describe('theme', () => {
+test.use({ colorScheme: 'dark' }) // the first visit follows the OS preference
 test('theme toggle switches data-theme and charts stay visible', async ({ page }) => {
   await openView(page, 'simulate')
   await runSimulate(page)
@@ -246,6 +262,7 @@ test('theme toggle switches data-theme and charts stay visible', async ({ page }
   await goHash(page, 'distribution')
   await page.getByRole('button', { name: 'Toggle theme' }).click()
   await expectPlots(view(page, 'distribution'))
+})
 })
 
 test('375x812: no horizontal scroll on any view', async ({ page }) => {

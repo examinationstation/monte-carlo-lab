@@ -74,13 +74,24 @@ export function ExportTable({
           CSV
         </button>
       </div>
-      <div className="overflow-x-auto" style={{ overflowX: "auto", maxWidth: "100%" }}>
+      <div
+        className="overflow-x-auto pb-2" tabIndex={0} aria-label={`${name} table (scrolls sideways)`}
+        style={{
+          overflowX: 'auto', maxWidth: '100%', scrollbarWidth: 'thin',
+          // edge fades that appear only while there is more to scroll in that direction
+          background:
+            'linear-gradient(to right, var(--surface), var(--surface)) left center / 24px 100% no-repeat local, ' +
+            'linear-gradient(to left, var(--surface), var(--surface)) right center / 24px 100% no-repeat local, ' +
+            'linear-gradient(to right, rgb(34 211 238 / .28), transparent) left center / 18px 100% no-repeat scroll, ' +
+            'linear-gradient(to left, rgb(34 211 238 / .28), transparent) right center / 18px 100% no-repeat scroll',
+        }}
+      >
         <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
           {caption && <caption className="pb-1 text-left text-xs" style={{ color: 'var(--text-dim)' }}>{caption}</caption>}
           <thead>
             <tr>
               {headers.map((h) => (
-                <th key={h} scope="col" className="px-2 py-1 text-left text-xs" style={{ color: 'var(--text-dim)', borderBottom: '1px solid var(--panel-border)', whiteSpace: 'nowrap' }}>{h}</th>
+                <th key={h} scope="col" className="px-2 py-1 text-left text-xs" style={{ color: 'var(--text-dim)', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -88,7 +99,7 @@ export function ExportTable({
             {rows.map((r, i) => (
               <tr key={i}>
                 {r.map((c, j) => (
-                  <td key={j} className="px-2 py-1" style={{ borderBottom: '1px solid var(--panel-border)', whiteSpace: j === 0 ? 'nowrap' : undefined, fontVariantNumeric: 'tabular-nums' }}>{c}</td>
+                  <td key={j} className="num px-2 py-1.5" style={{ borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{c}</td>
                 ))}
               </tr>
             ))}

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { checkSpace, parseStrategies, rowsFromStrategy } from '../../src/views/optimiser/space'
 import { fetchTrialMatrixCsv, normaliseTrials } from '../../src/views/optimiser/trials'
 import { ApiError, api } from '../../src/api/client'
-import { bestCell, logitHistogramFigure, surface3dFigure, surfaceHeatmapFigure } from '../../src/charts/optimiser'
+import { bestCell, logitHistogramFigure, scaleColor, surface3dFigure, surfaceHeatmapFigure } from '../../src/charts/optimiser'
 import { makeResult, makeSpikeResult } from './fixtures'
 
 const smaRows = () => rowsFromStrategy({ fast: 50, slow: 200 }, { fast: [10, 20, 50], slow: [100, 150, 200] })
@@ -142,5 +142,34 @@ describe('figures', () => {
     expect(logitHistogramFigure([], theme)).toBeNull()
     expect(surfaceHeatmapFigure({ x_param: 'a', y_param: 'b', xs: [1], ys: [1], z: [[null]] }, theme)).toBeNull()
     expect(surfaceHeatmapFigure(null, theme)).toBeNull()
+  })
+})
+
+describe('3D surface restyle', () => {
+  const theme = { bg: '#000000', panel: '#101010', text: '#ffffff', textDim: '#aaaaaa', accent: '#22d3ee', c: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7', '#a8b3c4'], grid: 'rgba(255,255,255,0.1)' }
+  it('marks the best cell with the real coordinates and value, and keeps null holes', () => {
+    const surf = makeResult().surface!
+    const f = surface3dFigure(surf, theme)!
+    expect(f.data[0].z).toBe(surf.z)
+    const best = f.data[1]
+    expect(best.type).toBe('scatter3d')
+    // best (0.9) is at row 2 (slow = 200), column 2 (fast = 30) in the fixture
+    expect([best.x[0], best.y[0], best.z[0]]).toEqual([30, 200, 0.9])
+  })
+  it('scene axes carry the parameter names', () => {
+    const f = surface3dFigure(makeResult().surface!, theme)!
+    expect(f.layout.scene.xaxis.title.text).toBe('fast')
+    expect(f.layout.scene.yaxis.title.text).toBe('slow')
+    expect(f.layout.scene.zaxis.title.text).toBe('objective')
+  })
+  it('scaleColor is exact at the stops and halfway between them', () => {
+    const scale: [number, string][] = [[0, '#000000'], [1, '#ffffff']]
+    expect(scaleColor(scale, 0)).toBe('rgb(0,0,0)')
+    expect(scaleColor(scale, 1)).toBe('rgb(255,255,255)')
+    expect(scaleColor(scale, 0.5)).toBe('rgb(128,128,128)') // 127.5 rounds half up
+    expect(scaleColor(scale, -3)).toBe('rgb(0,0,0)')
+    expect(scaleColor(scale, Number.NaN)).toBe('rgb(0,0,0)')
+    const three: [number, string][] = [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']]
+    expect(scaleColor(three, 0.25)).toBe('rgb(128,0,0)')
   })
 })

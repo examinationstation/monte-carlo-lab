@@ -1,0 +1,124 @@
+{
+  "goal": "The frontend is fully redesigned per docs/plans/ui_redesign_brief.md (Nebula design system, icons, self-hosted fonts, light/dark, new Home view, grouped sidebar, command palette, 3D charts in 7 views) with no backend change, every existing feature and test intent kept, and all gates green.",
+  "final_verify": [
+    "frontend: npx tsc --noEmit -p tsconfig.app.json",
+    "frontend: npx vitest run",
+    "frontend: npm run build; npm run check:bundle",
+    "frontend: npx playwright test (backend + frontend running)",
+    "git diff --stat -- backend is empty"
+  ],
+  "waves": [
+    {
+      "wave": "8a",
+      "tasks": [
+        {
+          "id": "w8-shell",
+          "title": "Design system, shell, Home view, command palette",
+          "instructions": "See docs/plans/ui_redesign_brief.md. Install lucide-react, @fontsource-variable/inter, @fontsource-variable/jetbrains-mono, @fontsource/space-grotesk (only this task installs). Build tokens + light/dark theme, Plotly theme (theme-reactive), shared UI kit (PageHeader, ControlCard, FormSection, StatTile, ChartCard with 2D/3D toggle + fullscreen + reset camera slot, EmptyState, JobProgress, Tooltip/InfoTip, Badge/Chip, SymbolPicker, ThemeToggle, CommandPalette, Icon helpers), restyle all existing components (Inputs, Display, Feedback, ApiHealth) keeping their props, grouped sidebar + top bar, Home view with the real 3D probability terrain, terrain maths in a shared tested module src/charts/terrain/. Write docs/plans/ui_kit.md: a catalogue of every shared component with props and a usage example, for the 8b builders.",
+          "owns": [
+            "frontend/package.json", "frontend/package-lock.json", "frontend/index.html",
+            "frontend/src/main.tsx", "frontend/src/App.tsx", "frontend/src/theme.css",
+            "frontend/src/charts/plotTheme.ts", "frontend/src/charts/usePlotly.ts", "frontend/src/charts/common.tsx",
+            "frontend/src/charts/index.ts", "frontend/src/charts/terrain/**",
+            "frontend/src/components/**", "frontend/src/views/Nav.tsx", "frontend/src/views/CommandBar.tsx",
+            "frontend/src/views/registry.tsx", "frontend/src/views/home/**", "frontend/src/state/uiStore.ts",
+            "frontend/tests/App.test.tsx", "frontend/tests/shell/**", "frontend/tests/home/**", "frontend/tests/terrain/**",
+            "frontend/tests/setup.ts", "frontend/e2e/views.spec.ts", "frontend/e2e/screens/_helpers.ts",
+            "docs/plans/ui_kit.md"
+          ],
+          "depends_on": [],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run; npm run build; npm run check:bundle",
+          "hard": true
+        }
+      ]
+    },
+    {
+      "wave": "8b",
+      "tasks": [
+        {
+          "id": "w8-sim",
+          "title": "Path Fan (simulate) + Distribution redesign, terrain + density-over-horizon 3D",
+          "instructions": "Rebuild with the ui_kit. Keep all simulate/distribution behaviour (engine params, background sims, draggable VaR, 3D cloud).",
+          "owns": [
+            "frontend/src/views/simulate/**", "frontend/src/views/SimulateView.tsx", "frontend/src/views/EngineParams.tsx",
+            "frontend/src/views/useSimulate.ts", "frontend/src/views/useEngines.ts", "frontend/src/views/chartLookup.tsx",
+            "frontend/src/state/simStore.ts", "frontend/src/views/distribution/**",
+            "frontend/src/charts/PathFan.tsx", "frontend/src/charts/AssetFans.tsx", "frontend/src/charts/CorrelationHeatmap.tsx",
+            "frontend/src/charts/DiagnosticsTable.tsx", "frontend/src/charts/VolFan.tsx", "frontend/src/charts/cloud/**",
+            "frontend/src/charts/distribution/**",
+            "frontend/tests/PathFan.test.tsx", "frontend/tests/SimulateView.test.tsx", "frontend/tests/charts2.test.tsx",
+            "frontend/tests/cloud/**", "frontend/tests/distribution/**",
+            "frontend/e2e/simulate.spec.ts", "frontend/e2e/engines.spec.ts"
+          ],
+          "depends_on": ["w8-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/PathFan.test.tsx tests/SimulateView.test.tsx tests/charts2.test.tsx tests/cloud tests/distribution",
+          "hard": true
+        },
+        {
+          "id": "w8-analysis",
+          "title": "Engine Compare, Convergence, Regime redesign + compare/regime 3D scatters",
+          "instructions": "Rebuild with the ui_kit.",
+          "owns": [
+            "frontend/src/views/compare/**", "frontend/src/views/convergence/**", "frontend/src/views/regime/**",
+            "frontend/src/charts/compare/**", "frontend/src/charts/convergence/**", "frontend/src/charts/regime/**",
+            "frontend/src/charts/RegimeChart.tsx",
+            "frontend/tests/compare/**", "frontend/tests/convergence/**", "frontend/tests/regime/**"
+          ],
+          "depends_on": ["w8-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/compare tests/convergence tests/regime",
+          "hard": true
+        },
+        {
+          "id": "w8-forecast",
+          "title": "Forecast Lab redesign + quantile-fan 3D surface",
+          "instructions": "Rebuild with the ui_kit. Leaderboard with model icons, beats-RW badges, DM p-values in plain words; deep models get a 'slow, trains per origin' hint.",
+          "owns": [
+            "frontend/src/views/forecast/**", "frontend/src/charts/forecast/**", "frontend/tests/forecast/**"
+          ],
+          "depends_on": ["w8-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/forecast",
+          "hard": false
+        },
+        {
+          "id": "w8-strategy",
+          "title": "Backtest Studio + Optimiser redesign + equity-band terrain, surface camera presets",
+          "instructions": "Rebuild with the ui_kit. Keep PBO gauge, CPCV Sharpe distribution, trial log, plateau/spike warnings.",
+          "owns": [
+            "frontend/src/views/backtest/**", "frontend/src/views/optimiser/**",
+            "frontend/src/charts/backtest/**", "frontend/src/charts/optimiser/**",
+            "frontend/tests/backtest/**", "frontend/tests/optimiser/**", "frontend/e2e/backtest.spec.ts"
+          ],
+          "depends_on": ["w8-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/backtest tests/optimiser",
+          "hard": true
+        },
+        {
+          "id": "w8-workspace",
+          "title": "Run History + Omega Console redesign",
+          "instructions": "Rebuild with the ui_kit. Keep run diffs, SAMPLE badges, safe markdown.",
+          "owns": [
+            "frontend/src/views/history/**", "frontend/src/views/console/**",
+            "frontend/tests/history/**", "frontend/tests/console/**"
+          ],
+          "depends_on": ["w8-shell"],
+          "verify": "npx tsc --noEmit -p tsconfig.app.json; npx vitest run tests/history tests/console",
+          "hard": false
+        }
+      ]
+    },
+    {
+      "wave": "8c",
+      "tasks": [
+        {
+          "id": "w8-e2e",
+          "title": "End-to-end + layout tests, screenshots for review",
+          "instructions": "Update e2e/edge.spec.ts for the new shell; run full Playwright against real servers; add layout checks (no horizontal scroll at 375/768/1280/1440 in both themes, every view renders, theme toggle persists, Ctrl+K palette navigates); save screenshots of every view in both themes at 1440 and 375 to e2e/screens/ (gitignored).",
+          "owns": ["frontend/e2e/edge.spec.ts", "frontend/e2e/layout.spec.ts"],
+          "depends_on": ["w8-sim", "w8-analysis", "w8-forecast", "w8-strategy", "w8-workspace"],
+          "verify": "npx playwright test",
+          "hard": false
+        }
+      ]
+    }
+  ]
+}

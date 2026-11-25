@@ -1,4 +1,4 @@
-import { lerpColor, plotBaseLayout, readThemeTokens, withAlpha, type ThemeTokens } from '../plotTheme'
+import { lerpColor, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, withAlpha, type ThemeTokens } from '../plotTheme'
 import { cellAnnotations, rowsToCsv } from '../common'
 import type { PlotSpec } from '../usePlotly'
 
@@ -30,6 +30,19 @@ export function bestCell(z: (number | null)[][]): { iy: number; ix: number; valu
 
 const label = (v: number) => String(+v.toPrecision(4))
 
+/** Colour at fraction f (0..1) along a piecewise colour scale (used so cell text contrasts with the real fill). */
+export function scaleColor(scale: [number, string][], f: number): string {
+  const x = Math.max(0, Math.min(1, Number.isFinite(f) ? f : 0))
+  for (let i = 1; i < scale.length; i++) {
+    const [p1, c1] = scale[i]
+    if (x <= p1) {
+      const [p0, c0] = scale[i - 1]
+      return lerpColor(c0, c1, p1 === p0 ? 1 : (x - p0) / (p1 - p0))
+    }
+  }
+  return scale[scale.length - 1][1]
+}
+
 /**
  * 2D heatmap. Null cells stay null in `z` (Plotly draws gaps, hover disabled on gaps) and get no text.
  * Axes are categorical so cells are evenly sized; the best cell is outlined with a rectangle shape
@@ -45,7 +58,8 @@ export function surfaceHeatmapFigure(s: SurfaceData | null | undefined, theme?: 
   const zmin = Math.min(...finite)
   const zmax = Math.max(...finite)
   const span = zmax - zmin || 1
-  const fillAt = (v: number) => lerpColor(t.panel, t.accent, (v - zmin) / span)
+  const scale = sequentialScale(t)
+  const fillAt = (v: number) => scaleColor(scale, (v - zmin) / span)
   const best = bestCell(s.z)!
   const annotations = cellAnnotations(s.z as number[][], xs, ys, 'x', 'y', fillAt, t)
   return {
@@ -57,10 +71,7 @@ export function surfaceHeatmapFigure(s: SurfaceData | null | undefined, theme?: 
         y: ys,
         zmin,
         zmax,
-        colorscale: [
-          [0, t.panel],
-          [1, t.accent],
-        ],
+        colorscale: scale,
         hoverongaps: false,
         xgap: 2,
         ygap: 2,
@@ -97,38 +108,53 @@ export function surfaceHeatmapFigure(s: SurfaceData | null | undefined, theme?: 
   }
 }
 
-/** 3D surface; null cells are left as holes. */
+/** 3D surface of the objective over the two searched parameters; null cells stay holes. The best cell is marked. */
 export function surface3dFigure(s: SurfaceData | null | undefined, theme?: ThemeTokens): PlotSpec | null {
   if (!surfaceHasData(s)) return null
   const t = theme ?? readThemeTokens()
   const base = plotBaseLayout(t)
-  const ax = (title: string) => ({
-    title: { text: title, font: { color: t.textDim } },
-    gridcolor: t.grid,
-    tickfont: { color: t.textDim },
-    backgroundcolor: 'rgba(0,0,0,0)',
-  })
+  const scene = sceneLayout(t)
+  const best = bestCell(s.z)
+  const title = (text: string) => ({ ...scene.xaxis.title, text })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any[] = [
+    {
+      type: 'surface',
+      name: 'objective',
+      x: s.xs,
+      y: s.ys,
+      z: s.z,
+      colorscale: sequentialScale(t),
+      connectgaps: false,
+      lighting: { ambient: 0.62, diffuse: 0.85, specular: 0.28, roughness: 0.55, fresnel: 0.3 },
+      contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } },
+      colorbar: { thickness: 10, len: 0.6, tickfont: { color: t.textDim, size: 10 }, outlinewidth: 0, title: { text: 'objective', font: { color: t.textDim, size: 11 } } },
+      hovertemplate: `${s.x_param}=%{x}<br>${s.y_param}=%{y}<br>value=%{z:.3f}<extra></extra>`,
+    },
+  ]
+  if (best) {
+    data.push({
+      type: 'scatter3d', mode: 'markers+text', name: 'best', x: [s.xs[best.ix]], y: [s.ys[best.iy]], z: [best.value],
+      text: ['best'], textposition: 'top center', textfont: { color: t.text, size: 12 },
+      marker: { size: 6, color: t.text, symbol: 'diamond', line: { color: t.accent, width: 2 } },
+      hovertemplate: `best<br>${s.x_param}=%{x}<br>${s.y_param}=%{y}<br>value=%{z:.3f}<extra></extra>`,
+    })
+  }
   return {
-    data: [
-      {
-        type: 'surface',
-        x: s.xs,
-        y: s.ys,
-        z: s.z,
-        colorscale: [
-          [0, t.panel],
-          [1, t.accent],
-        ],
-        connectgaps: false,
-        colorbar: { thickness: 10, len: 0.8, tickfont: { color: t.textDim }, outlinewidth: 0 },
-        hovertemplate: `${s.x_param}=%{x}<br>${s.y_param}=%{y}<br>value=%{z:.3f}<extra></extra>`,
-      },
-    ],
+    data,
     layout: {
       ...base,
       autosize: true,
-      margin: { l: 0, r: 0, t: 10, b: 0 },
-      scene: { xaxis: ax(s.x_param), yaxis: ax(s.y_param), zaxis: ax('objective') },
+      showlegend: false,
+      margin: { l: 0, r: 0, t: 0, b: 0 },
+      scene: {
+        ...scene,
+        aspectmode: 'manual',
+        aspectratio: { x: 1.2, y: 1.2, z: 0.7 },
+        xaxis: { ...scene.xaxis, title: title(s.x_param) },
+        yaxis: { ...scene.yaxis, title: title(s.y_param) },
+        zaxis: { ...scene.zaxis, title: title('objective') },
+      },
       uirevision: 'surface3d',
     },
   }

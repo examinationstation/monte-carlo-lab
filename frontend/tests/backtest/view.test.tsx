@@ -60,7 +60,7 @@ describe('form generation', () => {
     await ready()
     const box = screen.getByLabelText('Allow short')
     expect(box).toBeDisabled()
-    expect(box.closest('span[title]')).toHaveAttribute('title', expect.stringMatching(/never goes short/))
+    expect(box.closest('[title]')).toHaveAttribute('title', expect.stringMatching(/never goes short/))
     fireEvent.change(screen.getByLabelText('Strategy'), { target: { value: 'rsi_mr' } })
     expect(screen.getByLabelText('Allow short')).toBeEnabled()
   })
@@ -71,6 +71,63 @@ describe('form generation', () => {
     fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'split' } })
     expect(screen.getByTestId('split-warning')).toHaveTextContent(/Least trustworthy/)
     expect(screen.getByLabelText('train_fraction')).toHaveValue(0.7)
+  })
+})
+
+describe('pickers and help', () => {
+  it('strategy cards select the strategy, with a one-line explanation each', async () => {
+    await ready()
+    const cards = screen.getByRole('radiogroup', { name: 'Strategy cards' })
+    expect(within(cards).getAllByRole('radio')).toHaveLength(4)
+    expect(within(cards).getByRole('radio', { name: /sma_cross/ })).toHaveAttribute('aria-checked', 'true')
+    expect(cards).toHaveTextContent(/Hold when the fast moving average/)
+    fireEvent.click(within(cards).getByRole('radio', { name: /bollinger/ }))
+    expect(screen.getByLabelText('Strategy')).toHaveValue('bollinger')
+    expect(screen.getByLabelText('period')).toHaveValue(20)
+  })
+  it('mode cards are grouped, explained and drive the Mode select', async () => {
+    await ready()
+    const cards = screen.getByRole('radiogroup', { name: 'Validation mode cards' })
+    expect(within(cards).getByText('Out-of-sample tests')).toBeInTheDocument()
+    expect(within(cards).getByText('Simulated paths')).toBeInTheDocument()
+    expect(within(cards).getByText('Significance and stress')).toBeInTheDocument()
+    fireEvent.click(within(cards).getByRole('radio', { name: /Monte Carlo paths/ }))
+    expect(screen.getByLabelText('Mode')).toHaveValue('mc_paths')
+    expect(screen.getByLabelText('n_paths')).toHaveValue(200)
+  })
+  it('costs and sizing are collapsible and closed by default', async () => {
+    await ready()
+    expect(screen.getByTestId('costs-section')).not.toHaveAttribute('open')
+    expect(screen.getByTestId('sizing-section')).not.toHaveAttribute('open')
+    expect(screen.getByTestId('costs-section')).toHaveTextContent('1 bps commission')
+  })
+  it('every metric has a plain-English tooltip', () => {
+    render(<MetricGrid r={makeResult()} />)
+    for (const [label, text] of [
+      ['Sharpe', /per unit of risk/], ['PSR', /chance that the true Sharpe/], ['DSR', /how many variations were tried/],
+      ['MinTRL (bars)', /how many bars of history/], ['PBO', /bottom half out of sample/], ['Max drawdown', /deepest peak-to-trough/], ['Turnover', /traded per year/],
+    ] as const) {
+      expect(screen.getAllByText(text).length, label).toBeGreaterThanOrEqual(1)
+    }
+    const tiles = screen.getAllByTestId('metric-card')
+    expect(tiles.length).toBe(28)
+    // each tile carries an info button
+    for (const t of tiles) expect(within(t).getByRole('button', { name: 'More information' })).toBeInTheDocument()
+  })
+})
+
+describe('equity-band terrain', () => {
+  it('mc_paths offers a 3D terrain toggle and it is disabled without WebGL', () => {
+    render(<Results r={mcResult()} />)
+    const card = screen.getByTestId('sec-bands')
+    const three = within(card).getByRole('radio', { name: /3D terrain/ })
+    expect(three).toBeDisabled() // jsdom has no WebGL
+    expect(card).toHaveTextContent('Needs WebGL')
+    expect(within(card).getByRole('radio', { name: /2D bands/ })).toHaveAttribute('aria-checked', 'true')
+  })
+  it('runs without bands show no terrain card at all', () => {
+    render(<Results r={makeResult()} />)
+    expect(screen.queryByTestId('sec-bands')).toBeNull()
   })
 })
 

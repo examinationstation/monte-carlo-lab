@@ -12,6 +12,11 @@ vi.mock('../src/charts', () => ({
   fanXRange: (h: string[], f: string[]) => (f.length ? [h[0] ?? f[0], f[f.length - 1]] : undefined),
 }))
 
+vi.mock('../src/charts/terrain', () => ({
+  buildTerrain: (paths: number[][]) => (paths.length ? { nPaths: paths.length } : null),
+  TerrainChart: (p: { terrain: { nPaths: number } | null }) => <div data-testid="terrain-stub">{p.terrain ? `${p.terrain.nPaths} paths` : 'no terrain'}</div>,
+}))
+
 vi.mock('../src/charts/cloud/PathCloud', () => ({
   default: (p: { paths: number[][] }) => <div data-testid="cloud-stub">{p.paths.length} paths</div>,
 }))
@@ -53,6 +58,8 @@ function json(body: unknown, status = 200) {
 
 let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
+  // Home is the default view; these tests drive the Path Fan form, so say so explicitly.
+  window.location.hash = '#/simulate'
   useSimStore.setState({ ...initialSimState })
   fetchMock = vi.fn((url: string) => (url.startsWith('/api/symbols') ? json([]) : json(fixture())))
   vi.stubGlobal('fetch', fetchMock)
@@ -340,11 +347,12 @@ test('2D fan is the default view and the toggle switches to the lazy 3D cloud an
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await screen.findByTestId('path-fan-stub')
   expect(screen.queryByTestId('cloud-stub')).toBeNull()
-  const group = screen.getByRole('radiogroup', { name: 'Path view' })
+  expect(screen.queryByTestId('terrain-stub')).toBeNull() // the terrain is only built once it is asked for
+  const group = screen.getByRole('radiogroup', { name: 'Path fan view' })
   expect(group).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: '2D fan' })).toHaveAttribute('aria-checked', 'true')
 
-  fireEvent.click(screen.getByRole('radio', { name: '3D cloud' }))
+  fireEvent.click(screen.getByRole('radio', { name: '3D' }))
   expect(await screen.findByTestId('cloud-stub')).toHaveTextContent('2 paths')
   expect(screen.queryByTestId('path-fan-stub')).toBeNull()
   // the rest of the result is unchanged
@@ -355,4 +363,44 @@ test('2D fan is the default view and the toggle switches to the lazy 3D cloud an
   // the 3D plot stays mounted but hidden, so the next toggle is instant
   expect(screen.getByTestId('cloud-wrap')).toHaveStyle({ display: 'none' })
   expect(simulateCalls()).toHaveLength(1) // toggling never re-runs the simulation
+})
+
+test('3D style: the probability terrain is built from the display paths on first use and stays mounted', async () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  await screen.findByTestId('path-fan-stub')
+  fireEvent.click(screen.getByRole('radio', { name: '3D' }))
+  expect(await screen.findByTestId('cloud-stub')).toBeInTheDocument()
+  expect(screen.queryByTestId('terrain-stub')).toBeNull()
+  fireEvent.click(screen.getByRole('radio', { name: 'Terrain' }))
+  expect(await screen.findByTestId('terrain-stub')).toHaveTextContent('2 paths')
+  expect(screen.getByTestId('terrain-wrap')).toHaveStyle({ display: 'block' })
+  expect(screen.getByTestId('cloud-wrap')).toHaveStyle({ display: 'none' })
+  fireEvent.click(screen.getByRole('radio', { name: 'Path cloud' }))
+  expect(screen.getByTestId('terrain-wrap')).toHaveStyle({ display: 'none' })
+  expect(screen.getByTestId('cloud-wrap')).toHaveStyle({ display: 'block' })
+  expect(simulateCalls()).toHaveLength(1)
+})
+
+test('every stat tile explains itself in plain English', async () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  await screen.findAllByTestId('stat-card')
+  const tips = screen.getAllByRole('tooltip', { hidden: true }).map((t) => t.textContent ?? '')
+  expect(tips.some((t) => /5 in 100 paths/.test(t))).toBe(true) // VaR 95
+  expect(tips.some((t) => /worst 5% of paths/.test(t))).toBe(true) // CVaR 95
+  expect(tips.some((t) => /finishing higher than today/.test(t))).toBe(true) // P(up)
+  expect(tips.some((t) => /peak to a later low/.test(t))).toBe(true) // drawdown
+  for (const tile of screen.getAllByTestId('stat-card')) {
+    expect(tile.querySelector('button[aria-label="More information"]')).not.toBeNull()
+  }
+})
+
+test('the empty state offers one-click quick starts that set the form and run', async () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Try BTC/USD · 90 days' }))
+  await waitFor(() => expect(simulateCalls()).toHaveLength(1))
+  const body = JSON.parse(simulateCalls()[0][1].body)
+  expect(body.data.symbol).toBe('BTC/USD')
+  expect(body.horizon_days).toBe(90)
 })

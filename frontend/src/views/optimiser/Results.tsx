@@ -1,6 +1,9 @@
+import {
+  BarChart3, Combine, Hourglass, Medal, ScanSearch, Sigma, TriangleAlert, Trophy, Mountain, FlaskConical,
+} from 'lucide-react'
 import type { OptimiseResult } from '../../api/client'
 import { LogitHistogram, PboGauge, SurfaceChart } from '../../charts/optimiser'
-import { MetricCard, WarningList } from '../../components'
+import { Badge, ChartCard, Icon, InfoTip, SampleBadge, StatTile, WarningList, type StatTileProps } from '../../components'
 import { TrialsTable } from './TrialsTable'
 
 const f = (v: number | null | undefined, d = 3) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : null)
@@ -24,6 +27,22 @@ export function overfitReasons(r: Pick<OptimiseResult, 'plateau_score' | 'oos_va
   return out
 }
 
+/** Plain-English tooltips for every optimiser metric. */
+export const OPT_HELP = {
+  best: 'The setting that scored highest on the data it was tuned on. Treat it as a candidate, not a result: the best of many tries is partly luck.',
+  inSample: 'The objective (for example Sharpe) of the best setting, measured on the same data it was picked from. Always flattering.',
+  oos: 'The same best setting scored on the final slice of history that was held out and never used for tuning. This is the honest number: it should stay close to the in-sample value.',
+  psr: 'Probabilistic Sharpe: the chance that the true Sharpe is above zero, given the length of the test and how fat-tailed returns are. Near 95% or more is convincing.',
+  dsr: 'Deflated Sharpe: the probability the edge is real after allowing for how many settings were tried. More trials means a bigger penalty.',
+  minTrl: 'Minimum track record length: how many bars of history you need before the Sharpe is statistically distinguishable from zero.',
+  pbo: 'Probability of backtest overfitting: how often the best in-sample setting lands in the bottom half out of sample. Below 0.2 is low; above 0.5 means likely overfit.',
+  plateau: 'How robust the best result is to small changes. The score is the median neighbour value divided by the best value. Near 1 is a broad plateau; below 0.5 is an isolated spike.',
+} as const
+
+function Tile(p: StatTileProps) {
+  return <StatTile testId="metric-card" {...p} />
+}
+
 export function OptimiseResults({ r }: { r: OptimiseResult }) {
   const v = verdict(r.plateau_score)
   const reasons = overfitReasons(r)
@@ -33,101 +52,154 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
   const nBars = r.data.n_bars
   const minTrl = r.min_track_record_length
   const enough = typeof minTrl === 'number' && Number.isFinite(minTrl) ? nBars >= minTrl : null
-  const bestText = Object.entries(r.best_params)
-    .map(([k, val]) => `${k}=${String(val)}`)
-    .join(', ')
+  const params = Object.entries(r.best_params)
+  const bestText = params.map(([k, val]) => `${k}=${String(val)}`).join(', ')
+  const sample = r.data.is_sample
+  const probTone = (x: number | null | undefined): StatTileProps['tone'] => (typeof x !== 'number' || !Number.isFinite(x) ? 'neutral' : x >= 0.95 ? 'up' : x < 0.5 ? 'warn' : 'neutral')
+  const verdictTone = v === 'plateau' ? 'up' : v === 'spike' ? 'down' : 'neutral'
   return (
-    <div className="grid gap-3" data-testid="optimise-results">
-      {r.data.is_sample && (
-        <div role="alert" data-testid="sample-banner" className="glass px-3 py-2 text-sm font-semibold" style={{ borderColor: 'var(--c1)' }}>
+    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimise-results">
+      {sample && (
+        <div role="alert" data-testid="sample-banner" className="glass flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warn" style={{ borderColor: 'color-mix(in srgb, var(--warn) 55%, transparent)' }}>
+          <SampleBadge />
           SAMPLE data: synthetic prices, not a real market.
         </div>
       )}
       {r.overfit_warning && (
-        <div role="alert" data-testid="overfit-banner" className="glass p-3" style={{ border: '2px solid var(--c6)' }}>
-          <p className="text-base font-bold">
-            <span aria-hidden="true">{'⚠ '}</span>Overfit warning: do not trust the best parameters.
+        <div role="alert" data-testid="overfit-banner" className="glass p-4" style={{ border: '2px solid color-mix(in srgb, var(--down) 70%, transparent)' }}>
+          <p className="flex items-center gap-2 text-base font-bold text-down">
+            <Icon icon={TriangleAlert} size={18} />
+            <span>
+              <span aria-hidden="true">{'⚠ '}</span>Overfit warning: do not trust the best parameters.
+            </span>
           </p>
-          <ul className="mt-1 list-disc pl-5 text-sm">
+          <ul className="mt-2 list-disc pl-5 text-sm">
             {reasons.length > 0 ? reasons.map((x) => <li key={x}>{x}</li>) : <li>The API flagged this run as likely overfit.</li>}
           </ul>
         </div>
       )}
 
-      <section className="glass grid gap-2 p-3" aria-label="Plateau or spike" data-testid="plateau-verdict">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <h3 className="text-sm font-semibold">Plateau vs spike</h3>
-          <span className="text-lg font-semibold" data-testid="verdict-label">
-            {v === 'plateau' ? 'Plateau (robust)' : v === 'spike' ? 'Isolated spike (fragile)' : 'Undefined'}
-          </span>
-          <span data-testid="plateau-score">score {f(r.plateau_score, 2) ?? '—'}</span>
+      <section className="glass grid min-w-0 gap-3 p-4 sm:p-5" aria-label="Plateau or spike" data-testid="plateau-verdict">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <Icon icon={Mountain} size={16} className="text-accent" />
+            Plateau vs spike
+            <InfoTip text={OPT_HELP.plateau} />
+          </h3>
+          <Badge tone={verdictTone}>
+            <span data-testid="verdict-label" className="text-sm">
+              {v === 'plateau' ? 'Plateau (robust)' : v === 'spike' ? 'Isolated spike (fragile)' : 'Undefined'}
+            </span>
+          </Badge>
+          <span data-testid="plateau-score" className="num text-sm font-semibold">score {f(r.plateau_score, 2) ?? '—'}</span>
         </div>
-        <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
+        <p className="text-xs text-muted">
           Plateau score = median neighbour / best (the best cell's neighbours within one step). Below 0.5 means the best cell is an isolated spike.
           {v === 'undefined' && ' It is undefined when the best value is not positive or the best cell has no scored neighbours.'}
         </p>
       </section>
 
       {nParams > 2 && (
-        <div role="note" data-testid="projection-note" className="glass px-3 py-2 text-sm" style={{ borderColor: 'var(--c1)' }}>
+        <div role="note" data-testid="projection-note" className="glass px-4 py-3 text-sm" style={{ borderColor: 'color-mix(in srgb, var(--warn) 55%, transparent)' }}>
           {projection[0] ?? 'The space has more than 2 parameters: the surface shows the best value over the hidden ones.'} (max-projection onto{' '}
           {r.surface ? `${r.surface.x_param} and ${r.surface.y_param}` : 'the two axes'})
         </div>
       )}
 
-      <section className="glass p-3" aria-label="Parameter surface">
-        <SurfaceChart surface={r.surface ?? null} />
+      <SurfaceChart surface={r.surface ?? null} isSample={sample} />
+
+      <section className="glass grid min-w-0 gap-3 p-4 sm:p-5" aria-label="Best configuration" data-testid="best-config">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Icon icon={Medal} size={16} className="text-accent" />
+          Best configuration found
+          <span className="text-xs font-normal text-muted">(in-sample; check the held-out value below)</span>
+        </h3>
+        {params.length === 0 ? (
+          <p className="text-sm text-muted">No parameters.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2" aria-label={`Best params: ${bestText}`}>
+            {params.map(([k, val]) => (
+              <li key={k}>
+                <Badge tone="accent" className="num text-sm">
+                  {k} = {typeof val === 'number' ? String(+val.toPrecision(6)) : String(val)}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }} data-testid="cards-row">
-        <MetricCard label="Best params" value={bestText || null} help="Best configuration found in-sample." />
-        <MetricCard label="Best in-sample value" value={f(r.best_value)} help={`In-sample ${r.request.objective} of the best configuration.`} />
-        <div>
-          <MetricCard label="OOS value" value={f(r.oos_value)} help="The best parameters scored on the held-out tail (oos_fraction)." />
-          {oosNote && (
-            <p role="note" data-testid="oos-note" className="mt-1 text-xs" style={{ color: 'var(--c6)' }}>
-              OOS is negative while in-sample is positive: the edge did not survive out of sample.
-            </p>
-          )}
-        </div>
-        <MetricCard label="PSR" value={f(r.probabilistic_sharpe)} help="Probabilistic Sharpe: probability the true Sharpe exceeds 0 (in-sample, best config)." />
-        <MetricCard
-          label="DSR"
-          value={f(r.deflated_sharpe)}
-          help={`Deflated Sharpe, deflated by ${r.n_trials} trials. Tried in this run: ${r.trials.length}. Distinct configurations logged for this symbol and strategy: ${r.n_trials_logged}. Requested n_trials: ${r.request.n_trials}.`}
-        />
-        <div>
-          <MetricCard
-            label="MinTRL (bars)"
-            value={f(minTrl, 0)}
-            help="Minimum track record length: bars needed for the Sharpe to be significant."
+      <div data-testid="cards-row" className="grid min-w-0 grid-cols-1 gap-3 min-[480px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-6">
+        <>
+          <Tile label="Best in-sample value" icon={Trophy} value={r.best_value} format={(n) => n.toFixed(3)} tone="accent" help={OPT_HELP.inSample} countUp />
+          <Tile
+            label="OOS value"
+            icon={FlaskConical}
+            value={r.oos_value}
+            format={(n) => n.toFixed(3)}
+            tone={oosNote ? 'down' : 'neutral'}
+            help={OPT_HELP.oos}
+            hint={
+              oosNote ? (
+                <span role="note" data-testid="oos-note" className="text-down">
+                  OOS is negative while in-sample is positive: the edge did not survive out of sample.
+                </span>
+              ) : undefined
+            }
+            countUp
           />
-          <p className="mt-1 text-xs" style={{ color: 'var(--text-dim)' }} data-testid="mintrl-vs-bars">
-            vs {nBars} bars available{enough === null ? '' : enough ? ': enough data' : ': not enough data'}
-          </p>
-        </div>
-        <div>
-          <MetricCard label="PBO" value={f(r.pbo, 2)} help="Probability of backtest overfitting (CSCV): share of splits where the in-sample winner ranks below the out-of-sample median." />
-          <div className="mt-2">
-            <PboGauge pbo={r.pbo} />
-          </div>
-        </div>
+          <Tile label="PSR" icon={Sigma} value={r.probabilistic_sharpe} format={(n) => n.toFixed(3)} tone={probTone(r.probabilistic_sharpe)} help={OPT_HELP.psr} countUp />
+          <Tile
+            label="DSR"
+            icon={Sigma}
+            value={r.deflated_sharpe}
+            format={(n) => n.toFixed(3)}
+            tone={probTone(r.deflated_sharpe)}
+            help={`${OPT_HELP.dsr} Deflated by ${r.n_trials} trials. Tried in this run: ${r.trials.length}. Distinct configurations logged for this symbol and strategy: ${r.n_trials_logged}. Requested n_trials: ${r.request.n_trials}.`}
+            countUp
+          />
+          <Tile
+            label="MinTRL (bars)"
+            icon={Hourglass}
+            value={minTrl}
+            format={(n) => n.toFixed(0)}
+            tone={enough === null ? 'neutral' : enough ? 'up' : 'warn'}
+            help={OPT_HELP.minTrl}
+            hint={
+              <span data-testid="mintrl-vs-bars">
+                vs {nBars} bars available{enough === null ? '' : enough ? ': enough data' : ': not enough data'}
+              </span>
+            }
+          />
+          <Tile label="PBO" icon={ScanSearch} value={r.pbo} format={(n) => n.toFixed(2)} tone={typeof r.pbo === 'number' ? (r.pbo < 0.2 ? 'up' : r.pbo <= 0.5 ? 'warn' : 'down') : 'neutral'} help={OPT_HELP.pbo} hint={<PboGauge pbo={r.pbo} />} />
+        </>
       </div>
-      <ul className="grid gap-1 text-xs" style={{ color: 'var(--text-dim)' }} data-testid="trial-counts">
+      <ul className="grid gap-1 text-xs text-muted" data-testid="trial-counts">
         <li data-testid="count-tried">Tried in this run: {r.trials.length}</li>
         <li data-testid="count-logged">Distinct configurations logged for this symbol and strategy: {r.n_trials_logged}</li>
         <li data-testid="count-dsr">DSR deflated by: {r.n_trials} trials</li>
       </ul>
 
       {r.pbo_logits.length > 0 && (
-        <section className="glass p-3" aria-label="PBO logits">
-          <h3 className="mb-1 text-sm font-semibold">PBO logit distribution</h3>
+        <ChartCard
+          title="PBO logit distribution"
+          ariaLabel="PBO logits"
+          icon={Combine}
+          subtitle="Each bar counts splits by how the in-sample winner ranked out of sample."
+          info="A logit at or below zero means the in-sample winner ranked in the bottom half out of sample. If much of the histogram sits left of the dashed line, the winner was probably luck."
+          isSample={sample}
+          fullscreenable={false}
+        >
           <LogitHistogram logits={r.pbo_logits} />
-        </section>
+        </ChartCard>
       )}
 
       <WarningList warnings={[...new Set([...r.data.warnings, ...r.warnings])]} />
       <TrialsTable trials={r.trials} runId={r.run_id} />
+      <p className="text-xs text-muted">
+        <Icon icon={BarChart3} size={12} className="mr-1 inline" />
+        Research and education tool, not investment advice. Searching many configurations inflates in-sample results.
+      </p>
     </div>
   )
 }

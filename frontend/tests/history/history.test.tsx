@@ -338,3 +338,22 @@ describe('polling', () => {
     expect(runsSpy).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('paging', () => {
+  test('shows 25 runs at a time, Show more reveals the rest, and filters reset the page', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ ...RUNS[0], run_id: `p-${i}`, label: `bulk ${i}`, symbol: i < 30 ? 'SPY' : 'QQQ' }))
+    runsSpy.mockResolvedValue(many)
+    render(<HistoryView />)
+    await screen.findByRole('table')
+    expect(screen.getAllByTestId('run-row')).toHaveLength(25)
+    expect(screen.getByTestId('paging-info')).toHaveTextContent('Showing 25 of 60 runs')
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(screen.getAllByTestId('run-row')).toHaveLength(50)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(screen.getAllByTestId('run-row')).toHaveLength(60)
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Search symbol'), { target: { value: 'qqq' } })
+    expect(screen.getAllByTestId('run-row')).toHaveLength(25)
+    expect(screen.getByTestId('paging-info')).toHaveTextContent('Showing 25 of 30 runs')
+  })
+})

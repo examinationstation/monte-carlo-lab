@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ArrowRight, CircleSlash, Dices, Gauge, Layers, Play, Repeat2, Ruler, Sigma, Sparkles, Target, TrendingDown } from 'lucide-react'
 import type { EngineInfo, SimRequest, SimResult } from '../../api/client'
-import { EmptyState, ErrorState, NumberField, ProgressBar } from '../../components'
+import {
+  Button, CheckField, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, JobProgress, Notice, NumberField, PageHeader, SampleBadge, StatGrid, StatTile,
+} from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { useEngines } from '../useEngines'
 import { CompareChart, MeanBandChart, SeChart, SeedChart } from '../../charts/convergence/Charts'
@@ -62,16 +65,34 @@ export function seedMetrics(results: SimResult[]): SeedMetric[] {
   ]
 }
 
-const box = 'glass p-3'
-const btn = 'glass cursor-pointer px-3 py-1 text-sm font-semibold'
+/** Plain-English explanations of every metric on this page. */
+const HELP = {
+  paths: 'How many random futures the simulation drew. More paths means a steadier answer.',
+  mean: 'The average terminal price over all simulated paths. It is an estimate, and the standard error says how precise it is.',
+  se: 'Standard error: how far this average could be from the model’s true average, purely because only a finite number of paths was drawn. It shrinks like 1/√n: four times the paths halves it.',
+  band: 'Two standard errors either side of the mean. The true model average is inside this band about 95 times in 100.',
+  rel: 'Standard error as a share of the mean. Under 1% means the average is pinned down tightly.',
+  vr: 'Variance-reduction factor: Var(pseudo-random) / Var(this method), from each run’s own standard error. 4× means the same precision needs a quarter of the paths. For QMC and antithetic runs that standard error treats paths as independent, so read it as indicative.',
+  cv: 'Coefficient of variation: standard deviation across seeds divided by the absolute mean. A large value means the number depends on the random seed, not the model.',
+  sd: 'Sample standard deviation of the metric across the different seeds.',
+}
+
+const Th = ({ children, help }: { children: ReactNode; help?: string }) => (
+  <th className="whitespace-nowrap py-2 pr-3 text-left text-xs font-semibold text-muted">
+    <span className="inline-flex items-center gap-1">
+      {children}
+      {help && <InfoTip text={help} />}
+    </span>
+  </th>
+)
 
 function RunStatus({ runs, label }: { runs: SequentialRuns; label: string }) {
   if (runs.status === 'running') {
     const { done, total } = runs.progress
-    return <ProgressBar pct={total ? (done / total) * 100 : null} stage={`${label}: run ${Math.min(done + 1, total)} of ${total}`} onCancel={runs.cancel} />
+    return <JobProgress label={label} pct={total ? (done / total) * 100 : null} stage={`run ${Math.min(done + 1, total)} of ${total}`} onCancel={runs.cancel} />
   }
   if (runs.status === 'cancelled') {
-    return <p role="status" className="text-sm" style={{ color: 'var(--text-dim)' }}>Cancelled ({runs.progress.done} of {runs.progress.total} runs finished).</p>
+    return <Notice icon={CircleSlash}>Cancelled ({runs.progress.done} of {runs.progress.total} runs finished).</Notice>
   }
   if (runs.status === 'error' && runs.error) {
     return <ErrorState title={`${label} failed`} detail={runs.error.message} />
@@ -99,55 +120,84 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
   const rows = compareRows(results)
   const series: NamedSeries[] = rows.map((r) => ({ name: r.label, points: results[r.key]!.convergence }))
   const running = runs.status === 'running'
+  const best = rows.reduce<CompareRow | null>((a, r) => (r.key !== 'pseudo' && r.vr !== null && (a === null || r.vr > (a.vr ?? 0)) ? r : a), null)
 
   return (
-    <section className={box} aria-label="QMC versus MC" data-testid="qmc-section">
-      <h3 className="text-sm font-semibold">QMC vs MC</h3>
-      <p className="mb-2 text-xs" style={{ color: 'var(--text-dim)' }}>
-        Re-runs {base.data.symbol} on the {base.engine ?? 'gbm'} engine ({base.horizon_days ?? 252} days) with fewer paths, three ways. The variance-reduction factor is
-        Var(pseudo) / Var(variant) of the mean terminal price, from each run's own reported std error. For QMC and antithetic runs that std error treats the paths as independent,
-        so it can misstate their true error: read the factor as indicative.
-      </p>
-      <div className="flex flex-wrap items-end gap-3">
-        <NumberField label="Paths per run" value={n} onChange={setN} min={256} max={100000} step={256} hint="Default 4096 (QMC rounds up to a power of 2)" />
-        <label className="flex items-center gap-1 text-sm" style={{ opacity: supportsAnti ? 1 : 0.5 }}>
-          <input type="checkbox" checked={supportsAnti && useAnti} disabled={!supportsAnti} onChange={(e) => setUseAnti(e.target.checked)} />
-          Antithetic{!supportsAnti && ' (not supported by this engine)'}
-        </label>
-        <label className="flex items-center gap-1 text-sm" style={{ opacity: supportsQmc ? 1 : 0.5 }}>
-          <input type="checkbox" checked={supportsQmc && useQmc} disabled={!supportsQmc} onChange={(e) => setUseQmc(e.target.checked)} />
-          QMC{!supportsQmc && ' (not supported by this engine)'}
-        </label>
-        <button type="button" className={btn} style={{ color: 'var(--accent)' }} disabled={running || !nOk} onClick={go}>
-          Run comparison
-        </button>
-      </div>
-      <div className="mt-2 grid gap-2">
-        <RunStatus runs={runs} label="Comparison" />
-        {rows.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="compare-table">
+    <section className="grid min-w-0 gap-4" aria-label="QMC versus MC" data-testid="qmc-section">
+      <ControlCard
+        title="QMC vs MC"
+        icon={Dices}
+        ariaLabel="QMC versus MC controls"
+        description={
+          <>
+            Re-runs {base.data.symbol} on the {base.engine ?? 'gbm'} engine ({base.horizon_days ?? 252} days) with fewer paths, three ways. The variance-reduction factor is
+            Var(pseudo) / Var(variant) of the mean terminal price, from each run&apos;s own reported std error. For QMC and antithetic runs that std error treats the paths as independent,
+            so it can misstate their true error: read the factor as indicative.
+          </>
+        }
+        onSubmit={go}
+        actions={
+          <Button type="submit" variant="primary" icon={Play} disabled={running || !nOk} loading={running}>
+            Run comparison
+          </Button>
+        }
+      >
+        <FormSection title="Method" icon={Sparkles} help="Pseudo-random is the plain baseline. Antithetic pairs every path with its mirror image. QMC (Sobol) spreads the random numbers evenly instead of at random.">
+          <NumberField label="Paths per run" value={n} onChange={setN} min={256} max={100000} step="any" hint="Default 4096 (QMC rounds up to a power of 2)" help={HELP.paths} />
+          <CheckField label={`Antithetic${supportsAnti ? '' : ' (not supported by this engine)'}`} checked={supportsAnti && useAnti} disabled={!supportsAnti} onChange={setUseAnti} help="Each random draw is paired with its opposite, which cancels some of the noise." />
+          <CheckField label={`QMC${supportsQmc ? '' : ' (not supported by this engine)'}`} checked={supportsQmc && useQmc} disabled={!supportsQmc} onChange={setUseQmc} help="Quasi-Monte Carlo uses a Sobol sequence that fills the space evenly, so it often converges faster than random draws." />
+        </FormSection>
+      </ControlCard>
+      <RunStatus runs={runs} label="Comparison" />
+      {rows.length > 0 && (
+        <StatGrid>
+          <StatTile label="Methods compared" value={rows.length} icon={Layers} tone="accent" help="How many of the three methods ran." />
+          <StatTile
+            label="Best variance reduction"
+            value={best?.vr ?? null}
+            format={(v) => `${v.toFixed(2)}×`}
+            icon={TrendingDown}
+            tone="up"
+            hint={best ? best.label : 'Run antithetic or QMC to see it'}
+            help={HELP.vr}
+          />
+        </StatGrid>
+      )}
+      {rows.length > 0 && (
+        <ChartCard title="Method table" subtitle="Same engine, same paths per run, three ways of drawing the random numbers." icon={Ruler} fullscreenable={false} info={HELP.vr}>
+          <div className="max-w-full overflow-x-auto">
+            <table className="num w-full text-sm" data-testid="compare-table">
               <thead>
-                <tr className="text-left text-xs" style={{ color: 'var(--text-dim)' }}>
-                  <th className="py-1 pr-2">Method</th><th className="py-1 pr-2">Paths</th><th className="py-1 pr-2">Mean terminal</th><th className="py-1 pr-2">Std error</th><th className="py-1">Variance reduction</th>
+                <tr className="border-b border-line">
+                  <Th>Method</Th><Th help={HELP.paths}>Paths</Th><Th help={HELP.mean}>Mean terminal</Th><Th help={HELP.se}>Std error</Th><Th help={HELP.vr}>Variance reduction</Th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.key} data-testid="compare-row">
-                    <th scope="row" className="py-1 pr-2 text-left font-medium">{r.label}</th>
-                    <td className="py-1 pr-2 tabular-nums">{r.nPaths.toLocaleString('en-US')}</td>
-                    <td className="py-1 pr-2 tabular-nums">{num(r.mean, 2)}</td>
-                    <td className="py-1 pr-2 tabular-nums">{num(r.se)}</td>
-                    <td className="py-1 tabular-nums" data-testid={`vr-${r.key}`}>{r.vr === null ? '—' : `${r.vr.toFixed(2)}×`}{r.key === 'pseudo' ? ' (baseline)' : ''}</td>
+                  <tr key={r.key} data-testid="compare-row" className="border-t border-line">
+                    <th scope="row" className="py-2 pr-3 text-left font-medium">{r.label}</th>
+                    <td className="py-2 pr-3">{r.nPaths.toLocaleString('en-US')}</td>
+                    <td className="py-2 pr-3">{num(r.mean, 2)}</td>
+                    <td className="py-2 pr-3">{num(r.se)}</td>
+                    <td className="py-2" data-testid={`vr-${r.key}`}>{r.vr === null ? '—' : `${r.vr.toFixed(2)}×`}{r.key === 'pseudo' ? ' (baseline)' : ''}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-        {series.length > 0 && <CompareChart series={series} />}
-      </div>
+        </ChartCard>
+      )}
+      {series.length > 0 && (
+        <ChartCard
+          title="Std error by method"
+          subtitle="Lower is better; a steeper fall means faster convergence."
+          info="Each line is the standard error of the mean terminal price against the number of paths used. The method whose line sits lowest is the most precise for the same work."
+          icon={TrendingDown}
+          height={340}
+        >
+          {({ height }) => <CompareChart series={series} height={height} />}
+        </ChartCard>
+      )}
     </section>
   )
 }
@@ -163,53 +213,73 @@ function SeedStability({ base }: { base: SimRequest }) {
   const seeds = Object.keys(runs.results).map((s) => Number(s.replace('seed-', '')))
   const metrics = useMemo(() => seedMetrics(done), [runs.results]) // eslint-disable-line react-hooks/exhaustive-deps
   const running = runs.status === 'running'
+  const spreads = metrics.map((m) => ({ m, s: spread(m.values) }))
+  const worst = spreads.reduce<(typeof spreads)[number] | null>((a, x) => (x.s.cv !== null && (a === null || x.s.cv > (a.s.cv ?? 0)) ? x : a), null)
 
   return (
-    <section className={box} aria-label="Seed stability" data-testid="seed-section">
-      <h3 className="text-sm font-semibold">Seed stability</h3>
-      <p className="mb-2 text-xs" style={{ color: 'var(--text-dim)' }}>
-        Re-runs the same request with {SEED_MIN}–{SEED_MAX} consecutive seeds starting at seed {base.seed ?? 42}. A large coefficient of variation means the number depends on the seed, not the model.
-      </p>
-      <div className="flex flex-wrap items-end gap-3">
-        <NumberField label="Seeds (K)" value={k} onChange={setK} min={SEED_MIN} max={SEED_MAX} step={1} />
-        <NumberField label="Paths per run" value={n} onChange={setN} min={256} max={100000} step={256} />
-        <button type="button" className={btn} style={{ color: 'var(--accent)' }} disabled={running || specs.length === 0} onClick={() => void runs.start(specs)}>
-          Run seed sweep
-        </button>
-      </div>
-      <div className="mt-2 grid gap-2">
-        <RunStatus runs={runs} label="Seed sweep" />
-        {done.length > 0 && (
-          <>
-            <SeedChart seeds={seeds} metrics={metrics} />
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm" data-testid="cv-table">
+    <section className="grid min-w-0 gap-4" aria-label="Seed stability" data-testid="seed-section">
+      <ControlCard
+        title="Seed stability"
+        icon={Repeat2}
+        ariaLabel="Seed stability controls"
+        description={<>Re-runs the same request with {SEED_MIN}–{SEED_MAX} consecutive seeds starting at seed {base.seed ?? 42}. A large coefficient of variation means the number depends on the seed, not the model.</>}
+        onSubmit={() => void runs.start(specs)}
+        actions={
+          <Button type="submit" variant="primary" icon={Play} disabled={running || specs.length === 0} loading={running}>
+            Run seed sweep
+          </Button>
+        }
+      >
+        <FormSection title="Sweep" icon={Dices} help="The same simulation is repeated with different random seeds. If the answer barely moves, it is stable.">
+          <NumberField label="Seeds (K)" value={k} onChange={setK} min={SEED_MIN} max={SEED_MAX} step={1} help="How many different seeds to try (3 to 10)." />
+          <NumberField label="Paths per run" value={n} onChange={setN} min={256} max={100000} step="any" help={HELP.paths} />
+        </FormSection>
+      </ControlCard>
+      <RunStatus runs={runs} label="Seed sweep" />
+      {done.length > 0 && (
+        <>
+          <StatGrid>
+            <StatTile label="Seeds run" value={done.length} icon={Repeat2} tone="accent" countUp help="How many seeds finished." />
+            <StatTile
+              label="Least stable metric"
+              value={worst?.m.label ?? null}
+              icon={Gauge}
+              tone="warn"
+              hint={worst?.s.cv != null ? `CV ${(worst.s.cv * 100).toFixed(2)}%` : undefined}
+              help={HELP.cv}
+            />
+          </StatGrid>
+          <ChartCard title="Spread across seeds" subtitle="Each dot is one seed; the box shows the middle half." icon={Sigma} info="Tight boxes mean the answer does not depend on the seed. Wide boxes mean you need more paths." height={340}>
+            {({ height }) => <SeedChart seeds={seeds} metrics={metrics} height={height} />}
+          </ChartCard>
+          <ChartCard title="Stability table" subtitle="Mean, spread and coefficient of variation per metric." icon={Ruler} fullscreenable={false} info={HELP.cv}>
+            <div className="max-w-full overflow-x-auto">
+              <table className="num w-full text-sm" data-testid="cv-table">
                 <thead>
-                  <tr className="text-left text-xs" style={{ color: 'var(--text-dim)' }}>
-                    <th className="py-1 pr-2">Metric</th><th className="py-1 pr-2">Seeds</th><th className="py-1 pr-2">Mean</th><th className="py-1 pr-2">Std dev</th><th className="py-1">CV (sd / |mean|)</th>
+                  <tr className="border-b border-line">
+                    <Th>Metric</Th><Th>Seeds</Th><Th>Mean</Th><Th help={HELP.sd}>Std dev</Th><Th help={HELP.cv}>CV (sd / |mean|)</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {metrics.map((m) => {
-                    const s = spread(m.values)
+                  {spreads.map(({ m, s }) => {
                     const pctFmt = m.key !== 'mean_terminal'
                     const f = (v: number) => (pctFmt ? `${(v * 100).toFixed(2)}%` : v.toFixed(2))
                     return (
-                      <tr key={m.key} data-testid="cv-row">
-                        <th scope="row" className="py-1 pr-2 text-left font-medium">{m.label}</th>
-                        <td className="py-1 pr-2 tabular-nums">{s.n}</td>
-                        <td className="py-1 pr-2 tabular-nums">{Number.isFinite(s.mean) ? f(s.mean) : '—'}</td>
-                        <td className="py-1 pr-2 tabular-nums">{Number.isFinite(s.sd) ? f(s.sd) : '—'}</td>
-                        <td className="py-1 tabular-nums" data-testid={`cv-${m.key}`}>{s.cv === null ? '—' : `${(s.cv * 100).toFixed(2)}%`}</td>
+                      <tr key={m.key} data-testid="cv-row" className="border-t border-line">
+                        <th scope="row" className="py-2 pr-3 text-left font-medium">{m.label}</th>
+                        <td className="py-2 pr-3">{s.n}</td>
+                        <td className="py-2 pr-3">{Number.isFinite(s.mean) ? f(s.mean) : '—'}</td>
+                        <td className="py-2 pr-3">{Number.isFinite(s.sd) ? f(s.sd) : '—'}</td>
+                        <td className="py-2" data-testid={`cv-${m.key}`}>{s.cv === null ? '—' : `${(s.cv * 100).toFixed(2)}%`}</td>
                       </tr>
                     )
                   })}
                 </tbody>
               </table>
             </div>
-          </>
-        )}
-      </div>
+          </ChartCard>
+        </>
+      )}
     </section>
   )
 }
@@ -219,38 +289,73 @@ export default function ConvergenceView() {
   const engines = useEngines()
   if (!lastSim) {
     return (
-      <EmptyState
-        title="No simulation yet"
-        hint="The Convergence view diagnoses the last run from the Simulate view. Run a simulation first."
-        action={
-          <button type="button" className="glass cursor-pointer px-3 py-1 text-sm" style={{ color: 'var(--accent)' }} onClick={() => { location.hash = '#/simulate' }}>
-            Go to Simulate
-          </button>
-        }
-      />
+      <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <PageHeader view="convergence" />
+        <EmptyState
+          icon={Layers}
+          title="No simulation yet"
+          hint="The Convergence view diagnoses the last run from the Simulate view. Run a simulation first."
+          actions={[{ label: 'Go to Simulate', icon: ArrowRight, onClick: () => { location.hash = '#/simulate' } }]}
+        />
+      </div>
     )
   }
   const base = lastSim.request as SimRequest
   const info = engines.find((e) => e.name === lastSim.engine)
   const conv = lastSim.convergence ?? []
+  const se = tailStdError(conv)
+  const mean = tailMean(conv)
+  const lastN = conv.length ? conv.reduce((a, b) => (b.n >= a.n ? b : a)).n : null
   return (
-    <div className="flex flex-col gap-3" data-testid="convergence-view">
+    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="convergence-view">
+      <PageHeader view="convergence" chips={lastSim.data.is_sample ? <SampleBadge /> : undefined} />
       {lastSim.data.is_sample && (
-        <div role="alert" className="rounded-lg px-3 py-2 text-sm font-bold tracking-wider" style={{ background: 'var(--c1)', color: '#000' }}>
+        <div role="alert" className="glass px-4 py-2 text-sm font-bold tracking-wider text-warn" style={{ borderColor: 'color-mix(in srgb, var(--warn) 45%, transparent)' }}>
           SAMPLE DATA — synthetic series, not real market prices
         </div>
       )}
-      <section className={box} aria-label="Standard error against n_paths">
-        <h3 className="text-sm font-semibold">Std error vs n_paths ({lastSim.data.symbol}, {lastSim.engine}, {lastSim.n_paths.toLocaleString('en-US')} paths)</h3>
-        <p className="mb-2 text-xs" style={{ color: 'var(--text-dim)' }}>
-          Standard error of the mean terminal price using the first n paths. Plain Monte Carlo falls on the dashed 1/√n line; a flatter curve means the paths are correlated.
-        </p>
+      {conv.length > 0 && (
+        <StatGrid>
+          <StatTile label="Paths simulated" value={lastN} icon={Layers} tone="accent" countUp format={(v) => Math.round(v).toLocaleString('en-US')} help={HELP.paths} />
+          <StatTile label="Mean terminal price" value={mean} icon={Target} format={(v) => v.toFixed(2)} help={HELP.mean} />
+          <StatTile label="Std error" value={se} icon={Ruler} tone="info" format={(v) => v.toPrecision(3)} help={HELP.se} />
+          <StatTile
+            label="Relative std error"
+            value={se !== null && mean ? (se / Math.abs(mean)) * 100 : null}
+            format={(v) => `${v.toFixed(3)}%`}
+            icon={Gauge}
+            tone={se !== null && mean && se / Math.abs(mean) < 0.01 ? 'up' : 'warn'}
+            help={HELP.rel}
+          />
+        </StatGrid>
+      )}
+      <section className="grid min-w-0 gap-4" aria-label="Standard error against n_paths">
         {conv.length === 0 ? (
-          <p className="text-sm" style={{ color: 'var(--text-dim)' }} data-testid="no-convergence">This run has no convergence data.</p>
+          <div className="glass p-5">
+            <p className="text-sm text-muted" data-testid="no-convergence">This run has no convergence data.</p>
+          </div>
         ) : (
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))' }}>
-            <SeChart points={conv} />
-            <MeanBandChart points={conv} />
+          <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}>
+            <ChartCard
+              title={`Std error vs n_paths (${lastSim.data.symbol}, ${lastSim.engine}, ${lastSim.n_paths.toLocaleString('en-US')} paths)`}
+              subtitle="Standard error of the mean terminal price using the first n paths. Plain Monte Carlo falls on the dashed 1/√n line; a flatter curve means the paths are correlated."
+              info={HELP.se}
+              icon={TrendingDown}
+              isSample={lastSim.data.is_sample}
+              height={340}
+            >
+              {({ height }) => <SeChart points={conv} height={height} />}
+            </ChartCard>
+            <ChartCard
+              title="Mean terminal price with a 2 SE band"
+              subtitle="The band should tighten and the mean should settle as paths are added."
+              info={HELP.band}
+              icon={Target}
+              isSample={lastSim.data.is_sample}
+              height={340}
+            >
+              {({ height }) => <MeanBandChart points={conv} height={height} />}
+            </ChartCard>
           </div>
         )}
       </section>

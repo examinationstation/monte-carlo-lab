@@ -1,8 +1,14 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { BarChart3, Coins, Database, Grid3x3, Play, Rocket, Search, Target } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { api, type OptimiseRequest, type OptimiseResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
-import { EmptyState, ErrorState, NumberField, ProgressBar, Segmented, Skeleton } from '../../components'
+import {
+  Button, Chip, ControlCard, EmptyState, ErrorState, FormSection, JobProgress, NumberField, Notice, PageHeader, POPULAR_SYMBOLS,
+  SelectField, Segmented, Skeleton, TextField,
+} from '../../components'
 import { useResultStore } from '../../state/resultStore'
+import { Disclosure } from '../backtest/Disclosure'
+import { StrategyPicker } from '../backtest/Pickers'
 import { OptimiseResults } from './Results'
 import { SpaceEditor } from './SpaceEditor'
 import { checkSpace, parseStrategies, rowsFromStrategy, type Method, type ParamRow, type StrategyInfo } from './space'
@@ -10,20 +16,18 @@ import { checkSpace, parseStrategies, rowsFromStrategy, type Method, type ParamR
 const OBJECTIVES = ['sharpe', 'sortino', 'calmar', 'cagr', 'deflated_sharpe'] as const
 const FALLBACK_STRATEGIES = ['sma_cross', 'ema_cross', 'rsi_mr', 'bollinger', 'momentum_12_1', 'vol_target', 'buy_hold']
 
-function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId()
-  return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className="text-xs" style={{ color: 'var(--text-dim)' }}>
-        {label}
-      </label>
-      {children(id)}
-    </div>
-  )
+const OBJECTIVE_HELP: Record<(typeof OBJECTIVES)[number], string> = {
+  sharpe: 'Return per unit of risk. The usual default.',
+  sortino: 'Like Sharpe but only downside swings count as risk.',
+  calmar: 'Yearly growth divided by the worst drawdown.',
+  cagr: 'Plain compound growth. Ignores risk, so it favours aggressive settings.',
+  deflated_sharpe: 'Sharpe corrected for how many settings were tried. The most cautious choice.',
 }
-
-const inputCls = 'glass px-2 py-1 text-sm'
-const inputStyle = { color: 'var(--text)' } as const
+const METHOD_HELP: Record<Method, string> = {
+  grid: 'Try every combination of the values you list. Thorough, and the heatmap is complete.',
+  random: 'Sample settings at random inside a [lo, hi] range. Good when there are many parameters.',
+  optuna: 'A smart search that learns where the good values are and spends more trials there.',
+}
 
 export default function OptimiserView() {
   const [strategies, setStrategies] = useState<StrategyInfo[]>([])
@@ -48,8 +52,13 @@ export default function OptimiserView() {
   const [notional, setNotional] = useState<number | null>(100000)
   const [nTrials, setNTrials] = useState<number | null>(1)
 
+  const [estSeconds, setEstSeconds] = useState<number | null>(null)
   const job = useJob<OptimiseRequest, OptimiseResult>({
-    estimate: api.optimiseEstimate,
+    estimate: async (req, signal) => {
+      const e = await api.optimiseEstimate(req, signal)
+      setEstSeconds(e.est_seconds)
+      return e
+    },
     run: api.optimise,
     runBackground: api.optimiseBackground,
     fetchResult: (id) => api.run<OptimiseResult>(id) as Promise<OptimiseResult>,
@@ -111,125 +120,170 @@ export default function OptimiserView() {
   }
 
   const names = strategies.length > 0 ? strategies.map((s) => s.name) : FALLBACK_STRATEGIES
-  const axisSelect = (label: string, value: string, onChange: (v: string) => void) => (
-    <Field label={label}>
-      {(id) => (
-        <select id={id} className={inputCls} style={inputStyle} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">auto</option>
-          {searched.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
+  const stratInfo = strategies.find((s) => s.name === strategy)
+  const axisSelect = (label: string, value: string, onChange: (v: string) => void, help: string) => (
+    <SelectField label={label} help={help} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">auto</option>
+      {searched.map((n) => (
+        <option key={n} value={n}>
+          {n}
+        </option>
+      ))}
+    </SelectField>
   )
+  const quick = () => {
+    setSymbol('SPY')
+    setStart('')
+    setEnd('')
+    setStrategy('sma_cross')
+    setMethod('grid')
+    setObjective('sharpe')
+  }
 
   return (
-    <div className="grid gap-4" data-testid="optimiser-view">
-      <form
-        className="glass grid gap-3 p-4"
-        aria-label="Optimiser settings"
-        onSubmit={(e) => {
-          e.preventDefault()
-          run()
-        }}
+    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimiser-view">
+      <PageHeader view="optimiser" />
+      <ControlCard
+        title="Optimiser settings"
+        icon={Search}
+        description="Search a grid of settings for the best one, then check whether it holds up out of sample."
+        onSubmit={run}
+        actions={
+          <>
+            <Button type="submit" variant="primary" icon={Play} disabled={!canRun} loading={busy}>
+              Run optimiser
+            </Button>
+            <span className="max-w-prose text-xs text-muted">
+              Research and education only, not investment advice. Searching many configurations inflates in-sample results; read the plateau, OOS, DSR and PBO.
+            </span>
+          </>
+        }
       >
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-          <Field label="Symbol">
-            {(id) => <input id={id} className={inputCls} style={inputStyle} value={symbol} onChange={(e) => setSymbol(e.target.value)} />}
-          </Field>
-          <Field label="Start date (optional)">
-            {(id) => <input id={id} type="date" className={inputCls} style={inputStyle} value={start} onChange={(e) => setStart(e.target.value)} />}
-          </Field>
-          <Field label="End date (optional)">
-            {(id) => <input id={id} type="date" className={inputCls} style={inputStyle} value={end} onChange={(e) => setEnd(e.target.value)} />}
-          </Field>
-          <Field label="Strategy">
-            {(id) => (
-              <select id={id} className={inputCls} style={inputStyle} value={strategy} onChange={(e) => setStrategy(e.target.value)}>
-                {names.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label="Objective">
-            {(id) => (
-              <select id={id} className={inputCls} style={inputStyle} value={objective} onChange={(e) => setObjective(e.target.value as typeof objective)}>
-                {OBJECTIVES.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        </div>
+        <FormSection title="Data" icon={Database} help="Which prices to optimise on.">
+          <TextField label="Symbol" help="The ticker to optimise, for example SPY, BRK-B or BTC/USD." value={symbol} onChange={(e) => setSymbol(e.target.value)} />
+          <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} help="First day of history. Blank means ten years back." />
+          <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} help="Last day of history. Blank means today." />
+          <div className="flex flex-wrap gap-1.5" style={{ gridColumn: '1 / -1' }} role="group" aria-label="Quick tickers">
+            {POPULAR_SYMBOLS.map((s) => (
+              <Chip key={s} mono selected={symbol.trim().toUpperCase() === s} onClick={() => setSymbol(s)}>
+                {s}
+              </Chip>
+            ))}
+          </div>
+        </FormSection>
+
+        <FormSection title="Pick a strategy" icon={Rocket} help="The trading rule whose settings will be searched.">
+          <div className="grid min-w-0 gap-3" style={{ gridColumn: '1 / -1' }}>
+            <StrategyPicker strategies={names.map((n) => ({ name: n }))} value={strategy} onChange={setStrategy} />
+          </div>
+          <SelectField label="Strategy" help="The trading rule whose settings will be searched." value={strategy} onChange={(e) => setStrategy(e.target.value)} hint={stratInfo?.description}>
+            {names.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </SelectField>
+        </FormSection>
         {catalogueError && (
-          <p role="alert" className="text-sm" style={{ color: 'var(--c6)' }}>
+          <p role="alert" className="text-sm text-down">
             Could not load strategy defaults: {catalogueError}
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented
-            label="Method"
-            value={method}
-            onChange={(v) => setMethod(v as Method)}
-            options={[
-              { value: 'grid', label: 'Grid' },
-              { value: 'random', label: 'Random' },
-              { value: 'optuna', label: 'Optuna' },
-            ]}
+        <FormSection title="How to search" icon={Target} help="The search method, what counts as best, and which settings to vary.">
+          <div className="grid min-w-0 content-start gap-1.5" style={{ gridColumn: '1 / -1' }}>
+            <Segmented
+              label="Method"
+              value={method}
+              onChange={(v) => setMethod(v as Method)}
+              options={[
+                { value: 'grid', label: 'Grid' },
+                { value: 'random', label: 'Random' },
+                { value: 'optuna', label: 'Optuna' },
+              ]}
+            />
+            <p className="text-xs text-muted">{METHOD_HELP[method]}</p>
+          </div>
+          {method !== 'grid' && (
+            <NumberField label="Iterations (n_iter)" help="How many settings to try. More is slower and counts as more trials." value={nIter} onChange={setNIter} min={1} max={2000} step={1} />
+          )}
+          <div className="grid min-w-0 content-start gap-1.5" style={{ gridColumn: '1 / -1' }}>
+            <Segmented label="Objective" value={objective} onChange={(v) => setObjective(v as typeof objective)} options={OBJECTIVES.map((o) => ({ value: o, label: o }))} />
+            <p className="text-xs text-muted">{OBJECTIVE_HELP[objective]}</p>
+          </div>
+          <div className="grid min-w-0" style={{ gridColumn: '1 / -1' }}>
+            <SpaceEditor rows={rows} method={method} onChange={setRows} />
+          </div>
+        </FormSection>
+
+        <FormSection title="Validation" icon={Grid3x3} help="How the result is checked, and which two parameters form the heatmap.">
+          {axisSelect('Heatmap x axis', xParam, setXParam, 'Which searched parameter runs along the horizontal axis. auto picks the first.')}
+          {axisSelect('Heatmap y axis', yParam, setYParam, 'Which searched parameter runs along the vertical axis. auto picks the second.')}
+          <NumberField
+            label="Held-out fraction (OOS)"
+            help="The share of the most recent history kept aside and never used for tuning. The best settings are re-scored on it as an honest check."
+            value={oos}
+            onChange={setOos}
+            min={0}
+            max={0.7}
+            step={0.05}
+            hint="0 disables the out-of-sample score"
           />
-          {method !== 'grid' && <NumberField label="Iterations (n_iter)" value={nIter} onChange={setNIter} min={1} max={2000} step={1} />}
-        </div>
+          <NumberField
+            label="Trials tried elsewhere (n_trials, for DSR)"
+            help="How many other ideas or settings you tried before this search. The deflated Sharpe uses it to penalise cherry-picking."
+            value={nTrials}
+            onChange={setNTrials}
+            min={1}
+            step={1}
+          />
+        </FormSection>
 
-        <SpaceEditor rows={rows} method={method} onChange={setRows} />
-
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-          {axisSelect('Heatmap x axis', xParam, setXParam)}
-          {axisSelect('Heatmap y axis', yParam, setYParam)}
-          <NumberField label="Held-out fraction (OOS)" value={oos} onChange={setOos} min={0} max={0.7} step={0.05} hint="0 disables the out-of-sample score" />
-          <NumberField label="Trials tried elsewhere (n_trials, for DSR)" value={nTrials} onChange={setNTrials} min={1} step={1} />
-          <NumberField label="Commission (bps)" value={commission} onChange={setCommission} min={0} step={0.5} hint="Fee per trade, in basis points." />
-          <NumberField label="Slippage (bps)" value={slippage} onChange={setSlippage} min={0} step={0.5} hint="Assumed price slip per trade." />
-          <NumberField label="Spread (bps)" value={spread} onChange={setSpread} min={0} step={0.5} hint="Half-spread paid on each trade." />
-          <NumberField label="Impact coefficient" value={impact} onChange={setImpact} min={0} max={1000} step={0.5} hint="Impact bps = coef x |dpos| x sqrt(|dpos| x notional / ADV)." />
-          <NumberField label="Borrow (bps / year)" value={borrow} onChange={setBorrow} min={0} max={10000} step={10} hint="Annual cost charged on short positions." />
-          <NumberField label="Funding (bps / day)" value={funding} onChange={setFunding} min={0} max={1000} step={0.5} hint="Daily funding cost (crypto perpetuals)." />
-          <NumberField label="Notional (account size)" value={notional} onChange={setNotional} min={1} step="any" hint="Account size, used by market impact only." />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="submit"
-            disabled={!canRun}
-            className="cursor-pointer rounded-md px-4 py-2 text-sm font-semibold"
-            style={{ background: 'var(--accent)', color: 'var(--bg)', opacity: canRun ? 1 : 0.5 }}
-          >
-            Run optimiser
-          </button>
-          <span className="text-xs" style={{ color: 'var(--text-dim)' }}>
-            Research and education only, not investment advice. Searching many configurations inflates in-sample results; read the plateau, OOS, DSR and PBO.
-          </span>
-        </div>
-      </form>
+        <Disclosure
+          title="Trading costs"
+          icon={Coins}
+          summary={`${commission ?? '—'} bps commission · ${slippage ?? '—'} slippage · ${spread ?? '—'} spread`}
+          help="Every cost below is subtracted from returns while searching, so settings that only work without costs do not win."
+          testId="opt-costs"
+        >
+          <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+            <NumberField label="Commission (bps)" value={commission} onChange={setCommission} min={0} step={0.5} help="Fee per trade, in basis points." />
+            <NumberField label="Slippage (bps)" value={slippage} onChange={setSlippage} min={0} step={0.5} help="Assumed price slip per trade." />
+            <NumberField label="Spread (bps)" value={spread} onChange={setSpread} min={0} step={0.5} help="Half-spread paid on each trade." />
+            <NumberField label="Impact coefficient" value={impact} onChange={setImpact} min={0} max={1000} step={0.5} help="Impact bps = coef x |dpos| x sqrt(|dpos| x notional / ADV)." />
+            <NumberField label="Borrow (bps / year)" value={borrow} onChange={setBorrow} min={0} max={10000} step={10} help="Annual cost charged on short positions." />
+            <NumberField label="Funding (bps / day)" value={funding} onChange={setFunding} min={0} max={1000} step={0.5} help="Daily funding cost (crypto perpetuals)." />
+            <NumberField label="Notional (account size)" value={notional} onChange={setNotional} min={1} step="any" help="Account size, used by market impact only." />
+          </div>
+        </Disclosure>
+      </ControlCard>
 
       {busy && (
-        <div className="grid gap-3">
-          <ProgressBar pct={job.status === 'running' && job.runId ? job.progress.pct : null} stage={job.status === 'estimating' ? 'Estimating' : job.progress.stage || 'Optimising'} cancelling={job.status === 'cancelling'} onCancel={job.cancel} />
+        <div className="grid min-w-0 gap-3">
+          <JobProgress
+            label="Optimise"
+            pct={job.status === 'running' && job.runId ? job.progress.pct : null}
+            stage={job.status === 'estimating' ? 'Estimating' : job.progress.stage || 'Optimising'}
+            estSeconds={estSeconds}
+            cancelling={job.status === 'cancelling'}
+            onCancel={job.cancel}
+          />
           <Skeleton height={320} label="Running optimiser" />
         </div>
       )}
-      {job.status === 'cancelled' && <EmptyState title="Cancelled" hint="The run was cancelled. Adjust the settings and run again." />}
+      {job.status === 'cancelled' && (
+        <Notice testId="cancelled">
+          <strong>Cancelled.</strong> The run was cancelled. Adjust the settings and run again.
+        </Notice>
+      )}
       {job.status === 'error' && job.error && <ErrorState title="Optimiser failed" detail={job.error.message} onRetry={run} />}
       {job.status === 'idle' && (
-        <EmptyState title="No optimisation yet" hint="Pick a strategy, check the search space and press Run optimiser. The surface, plateau verdict, OOS, DSR and PBO appear here." />
+        <EmptyState
+          icon={BarChart3}
+          title="No optimisation yet"
+          hint="Pick a strategy, check the search space and press Run optimiser. The surface, plateau verdict, OOS, DSR and PBO appear here."
+          actions={[{ label: 'Reset to SPY · SMA cross · grid', icon: Play, variant: 'secondary', onClick: quick }]}
+        />
       )}
       {job.status === 'done' && job.result && <OptimiseResults r={job.result} />}
     </div>

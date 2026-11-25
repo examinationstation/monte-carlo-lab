@@ -8,6 +8,12 @@ General lessons found during the build. Proposed skill/agent updates go to the u
 - **A fresh verifier on the contracts caught 15 issues** (path traversal via symbol in the cache key, inf/nan in JSON, undefined units) that would have cost a wave each later. Keep this step. *Proposed for omega-agent-orchestration:* "Verify contracts with a fresh agent before Wave 1."
 - PowerShell 5.1 `Out-File` writes a UTF-8 BOM.
 
+## Wave 8
+- **A shared UI kit first, then parallel views, works.** One builder made the tokens, components and `ui_kit.md`. Five view builders then worked in parallel with no merge conflicts. The kit doc was the whole interface between them.
+- **Keep-alive views have hidden costs in WebGL.** Every mounted 3D chart holds browser WebGL contexts (Chromium caps them at about 16). Once the cap was hit, a lost context turned 3D off permanently and the app showed a false "WebGL unavailable". Rule: release GPU resources when a view is hidden, and retry after a loss instead of falling back for good.
+- **Screenshot review by the orchestrator found what every test missed:** the false WebGL banner, developer-jargon model descriptions, stuck tooltips and clipped chips. Tests check behaviour; a human-eye pass checks the product.
+- **"Keep everything the same" includes muscle memory.** Regrouping the nav silently remapped the Alt+digit shortcuts. Keep user-facing bindings stable unless asked.
+
 ## Wave 7
 - **Tests that encode the environment break when it changes.** Two tests assumed torch was missing (`"lstm" if unavailable else ...`). Installing torch made one take a branch that tested something else. Rule: force the condition under test with a monkeypatch; don't read it from the machine.
 - **A dependency is not the feature.** "Install torch" would have changed nothing visible, because the models were only declared. Check that the code behind a registry entry exists before promising what an install will unlock.

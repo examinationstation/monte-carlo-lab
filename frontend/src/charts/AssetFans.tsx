@@ -1,6 +1,8 @@
+import { Download } from 'lucide-react'
+import { IconButton } from '../components/Button'
 ﻿import { usePlotly, type PlotSpec } from './usePlotly'
 import { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from './plotTheme'
-import { PlotFrame, bandTraces, downloadText, toolbarBtn, rowsToCsv, sortQuantileKeys } from './common'
+import { PlotFrame, bandTraces, downloadText, rowsToCsv, sortQuantileKeys } from './common'
 import type { components } from '../api/types'
 
 export type AssetFan = components['schemas']['AssetFan']
@@ -72,14 +74,7 @@ export function AssetFans({ assets, portfolio, futureDates, height = 220 }: Asse
   return (
     <div data-testid="asset-fans">
       <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '2px 8px' }}>
-        <button
-          type="button"
-          aria-label="Export all CSV"
-          style={toolbarBtn}
-          onClick={() => downloadText(assetFansCsv(all, futureDates), 'asset-fans.csv')}
-        >
-          CSV (all)
-        </button>
+        <IconButton icon={Download} size="sm" label="Export all CSV" tip="Download every asset fan as CSV" onClick={() => downloadText(assetFansCsv(all, futureDates), 'asset-fans.csv')} />
       </div>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(max(300px, calc((100% - 12px) / 2)), 1fr))' }}>
         {all.map((f, i) => (

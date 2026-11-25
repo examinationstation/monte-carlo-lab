@@ -1,6 +1,9 @@
+import { ChevronDown, ChevronRight, RotateCcw, Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import type { SimResult } from '../api/client'
+import { Badge, Field, Icon, IconButton } from '../components'
 import { useSimStore } from '../state/simStore'
+import { groupParams, paramInfo } from './simulate/engineMeta'
 import { useEngines } from './useEngines'
 
 const fmtNum = (v: number) => String(Number(v.toPrecision(6)))
@@ -13,18 +16,22 @@ export function compact(v: unknown): string {
   return s.length > 90 ? `${s.slice(0, 87)}…` : s
 }
 
-function ParamRow({ name, fitted, ppy }: { name: string; fitted: unknown; ppy: number }) {
+function ParamRow({ name, fitted, ppy, engine }: { name: string; fitted: unknown; ppy: number; engine: string }) {
   const override = useSimStore((s) => s.overrides[name])
   const setOverride = useSimStore((s) => s.setOverride)
   const resetOverride = useSimStore((s) => s.resetOverride)
   const [draft, setDraft] = useState<string | null>(null)
   const isOverride = override !== undefined
+  const note = paramInfo(name, engine)
 
   if (typeof fitted !== 'number') {
     return (
-      <div className="flex flex-col gap-1 text-sm" data-testid={`param-${name}`}>
-        <span className="text-xs" style={{ color: 'var(--text-dim)' }}>{name} (read-only)</span>
-        <code className="break-all text-xs">{compact(fitted)}</code>
+      <div className="grid min-w-0 content-start gap-1.5" data-testid={`param-${name}`}>
+        <span className="flex items-center gap-1 text-xs font-medium text-muted">
+          {name} (read-only)
+        </span>
+        <code className="num break-all rounded-control border border-line bg-hover px-2 py-1.5 text-xs">{compact(fitted)}</code>
+        {note && <span className="text-xs text-muted">{note.title}</span>}
       </div>
     )
   }
@@ -32,50 +39,41 @@ function ParamRow({ name, fitted, ppy }: { name: string; fitted: unknown; ppy: n
   const helper =
     name === 'mu' ? `daily; ≈ ${(current * ppy * 100).toFixed(1)}% annualised`
     : name === 'sigma' ? `daily; ≈ ${(current * Math.sqrt(ppy) * 100).toFixed(1)}% annualised`
-    : 'daily units'
+    : note?.title ?? 'daily units'
   return (
-    <div className="flex flex-col gap-1 text-sm" data-testid={`param-${name}`}>
-      <label htmlFor={`param-${name}`} className="text-xs" style={{ color: isOverride ? 'var(--c1)' : 'var(--text-dim)' }}>
-        {name}
-        {isOverride ? ' (override)' : ''}
-      </label>
-      <div className="flex gap-1">
-        <input
-          id={`param-${name}`}
-          type="number"
-          step="any"
-          value={draft ?? fmtNum(current)}
-          className="w-full min-w-0 rounded-lg px-2 py-1"
-          style={{
-            background: 'transparent',
-            color: 'var(--text)',
-            border: `1px solid ${isOverride ? 'var(--c1)' : 'var(--panel-border)'}`,
-          }}
-          onChange={(e) => {
-            setDraft(e.target.value)
-            const n = Number(e.target.value)
-            if (e.target.value.trim() === '' || !Number.isFinite(n)) return
-            if (n === fitted) resetOverride(name)
-            else setOverride(name, n)
-          }}
-          onBlur={() => setDraft(null)}
-        />
-        {isOverride && (
-          <button
-            type="button"
-            aria-label={`Reset ${name}`}
-            className="cursor-pointer rounded-lg px-2"
-            style={{ border: '1px solid var(--c1)', color: 'var(--c1)' }}
-            onClick={() => {
-              setDraft(null)
-              resetOverride(name)
+    <div data-testid={`param-${name}`} className="min-w-0">
+      <Field label={`${name}${isOverride ? ' (override)' : ''}`} htmlFor={`param-${name}`} help={note?.help} hint={helper}>
+        <div className="flex gap-1.5">
+          <input
+            id={`param-${name}`}
+            type="number"
+            step="any"
+            value={draft ?? fmtNum(current)}
+            className="field num"
+            style={isOverride ? { borderColor: 'var(--warn)' } : undefined}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              const n = Number(e.target.value)
+              if (e.target.value.trim() === '' || !Number.isFinite(n)) return
+              if (n === fitted) resetOverride(name)
+              else setOverride(name, n)
             }}
-          >
-            ↺
-          </button>
-        )}
-      </div>
-      <span className="text-xs" style={{ color: 'var(--text-dim)' }}>{helper}</span>
+            onBlur={() => setDraft(null)}
+          />
+          {isOverride && (
+            <IconButton
+              icon={RotateCcw}
+              variant="secondary"
+              label={`Reset ${name}`}
+              tip={`Back to the fitted value ${fmtNum(fitted)}`}
+              onClick={() => {
+                setDraft(null)
+                resetOverride(name)
+              }}
+            />
+          )}
+        </div>
+      </Field>
     </div>
   )
 }
@@ -91,28 +89,45 @@ export function EngineParams({ result }: { result: SimResult | undefined }) {
   // Only show params that belong to the current selection.
   const fresh = result && result.engine === engine && result.data.symbol.toUpperCase() === symbol.trim().toUpperCase()
   const keys = (info?.param_keys ?? []).filter((k) => fresh && k in result.params)
+  const groups = groupParams(keys, engine)
 
   return (
-    <section className="glass px-4 py-2" data-testid="engine-params">
+    <section className="glass px-4 py-3" data-testid="engine-params">
       <button
         type="button"
-        className="cursor-pointer text-sm font-semibold"
+        className="flex w-full cursor-pointer items-center gap-2 text-left text-sm font-semibold"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {open ? '▾' : '▸'} Engine parameters{nOverrides > 0 ? ` (${nOverrides} override${nOverrides > 1 ? 's' : ''})` : ''}
+        <Icon icon={open ? ChevronDown : ChevronRight} size={16} className="text-muted" />
+        <Icon icon={Settings2} size={16} className="text-accent" />
+        <span>Engine parameters{nOverrides > 0 ? ` (${nOverrides} override${nOverrides > 1 ? 's' : ''})` : ''}</span>
+        <span className="ml-auto hidden text-xs font-normal text-muted sm:inline">Fitted from history · edit to run what-ifs</span>
       </button>
       {open &&
         (keys.length > 0 && result ? (
-          <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
-            {keys.map((k) => (
-              <ParamRow key={`${result.run_id}-${k}`} name={k} fitted={result.params[k]} ppy={result.data.periods_per_year} />
+          <div className="mt-4 grid gap-5">
+            <p className="text-xs text-muted">
+              These values were fitted to the price history. Change one and press Run to see a what-if; edited fields are marked
+              <Badge tone="warn" className="mx-1">override</Badge>
+              and can be reset.
+            </p>
+            {groups.map((g) => (
+              <div key={g.group} role="group" aria-label={g.group} className="grid min-w-0 gap-3">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+                  <span>{g.group}</span>
+                  <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                </div>
+                <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+                  {g.keys.map((k) => (
+                    <ParamRow key={`${result.run_id}-${k}`} name={k} fitted={result.params[k]} ppy={result.data.periods_per_year} engine={engine} />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         ) : (
-          <p className="mt-2 text-sm" style={{ color: 'var(--text-dim)' }}>
-            Run this engine on this symbol to see its fitted parameters.
-          </p>
+          <p className="mt-3 text-sm text-muted">Run this engine on this symbol to see its fitted parameters.</p>
         ))}
     </section>
   )

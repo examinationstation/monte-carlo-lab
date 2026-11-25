@@ -2,10 +2,15 @@
 export type { PathFanProps } from './PathFan'
 export { makeSampleFan } from './fixtures'
 export type { FanProps } from './fixtures'
-export { usePlotly, detectWebGL, plotConfig, PLOT_CONFIG } from './usePlotly'
+export { usePlotly, detectWebGL, plotConfig, PLOT_CONFIG, setSceneCamera, loadPlotly } from './usePlotly'
 export type { PlotSpec, UsePlotly } from './usePlotly'
-export { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, lerpColor, contrastRatio, readableOn } from './plotTheme'
-export type { ThemeTokens } from './plotTheme'
+export {
+  plotBaseLayout, readThemeTokens, useThemeVersion, useThemeTokens, withAlpha, lerpColor, contrastRatio, readableOn,
+  sceneLayout, sequentialScale, divergingScale, CAMERA_PRESETS,
+} from './plotTheme'
+export type { ThemeTokens, CameraPreset } from './plotTheme'
+export { buildTerrain, terrainFigure, terrainSummary, TerrainChart } from './terrain'
+export type { Terrain, TerrainOptions } from './terrain'
 
 export { VolFan, volFanFigure, volFanCsv } from './VolFan'
 export type { VolFanProps } from './VolFan'

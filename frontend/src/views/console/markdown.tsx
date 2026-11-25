@@ -18,7 +18,7 @@ export function renderInline(text: string): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (part === '') return null
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2)
-      return <code key={i} className="rounded px-1 font-mono text-[0.9em]" style={{ background: 'var(--panel-border)' }}>{part.slice(1, -1)}</code>
+      return <code key={i} className="rounded bg-hover px-1 font-mono text-[0.9em]">{part.slice(1, -1)}</code>
     if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__')))
       return <strong key={i}>{part.slice(2, -2)}</strong>
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2)
@@ -74,7 +74,7 @@ export function renderMarkdown(source: string): ReactNode {
       }
       i++ // closing fence (or end of input)
       out.push(
-        <pre key={k} className="overflow-x-auto rounded p-2 text-xs" style={{ background: 'var(--panel-border)' }}>
+        <pre key={k} className="overflow-x-auto rounded-control border border-line bg-hover p-3 font-mono text-xs">
           <code>{body.join('\n')}</code>
         </pre>,
       )
@@ -84,7 +84,7 @@ export function renderMarkdown(source: string): ReactNode {
     const h = HEADING.exec(line)
     if (h) {
       const tag = HEADINGS[Math.min(h[1].length, 6) - 1]
-      out.push(createElement(tag, { key: k, className: 'mt-3 font-semibold' }, renderInline(h[2])))
+      out.push(createElement(tag, { key: k, className: 'mt-3 font-display font-semibold' }, renderInline(h[2])))
       i++
       continue
     }
@@ -99,11 +99,11 @@ export function renderMarkdown(source: string): ReactNode {
       }
       out.push(
         <div key={k} className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[640px] text-left text-xs" style={{ wordBreak: "normal", overflowWrap: "break-word" }}>
             <thead>
               <tr>
                 {header.map((c, j) => (
-                  <th key={j} scope="col" className="border-b p-1 font-semibold" style={{ borderColor: 'var(--panel-border)' }}>
+                  <th key={j} scope="col" className="min-w-[5rem] border-b border-line p-1.5 font-semibold text-muted">
                     {renderInline(c)}
                   </th>
                 ))}
@@ -113,7 +113,7 @@ export function renderMarkdown(source: string): ReactNode {
               {body.map((r, ri) => (
                 <tr key={ri}>
                   {header.map((_, j) => (
-                    <td key={j} className="border-b p-1 align-top" style={{ borderColor: 'var(--panel-border)' }}>
+                    <td key={j} className="min-w-[5rem] border-b border-line p-1.5 align-top">
                       {renderInline(r[j] ?? '')}
                     </td>
                   ))}

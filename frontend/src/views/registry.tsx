@@ -1,27 +1,18 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Skeleton } from '../components/Feedback'
 import SimulateRoute from './simulate/index'
+import { VIEWS, type ViewId } from './meta'
 
-export const VIEWS = [
-  { id: 'simulate', label: 'Simulate' },
-  { id: 'distribution', label: 'Distribution' },
-  { id: 'compare', label: 'Compare' },
-  { id: 'forecast', label: 'Forecast' },
-  { id: 'backtest', label: 'Backtest' },
-  { id: 'optimiser', label: 'Optimiser' },
-  { id: 'regime', label: 'Regime' },
-  { id: 'convergence', label: 'Convergence' },
-  { id: 'history', label: 'History' },
-  { id: 'console', label: 'Console' },
-] as const
-
-export type ViewId = (typeof VIEWS)[number]['id']
-export const DEFAULT_VIEW: ViewId = 'simulate'
+export { VIEWS, VIEW_BY_ID, VIEW_GROUPS, viewForShortcut, viewShortcut } from './meta'
+export type { ViewId, ViewMeta, ViewGroup } from './meta'
+/** Home is the landing view. `#/simulate` etc. keep working. */
+export const DEFAULT_VIEW: ViewId = 'home'
 
 export const isViewId = (s: string): s is ViewId => VIEWS.some((v) => v.id === s)
 
-/** One lazy chunk per view. Simulate is the default landing view, so it is bundled eagerly (no flash on first paint). */
+/** One lazy chunk per view. Simulate stays bundled eagerly (the app's main working view). */
 const loaders: Record<Exclude<ViewId, 'simulate'>, () => Promise<{ default: ComponentType }>> = {
+  home: () => import('./home/index'),
   distribution: () => import('./distribution/index'),
   compare: () => import('./compare/index'),
   forecast: () => import('./forecast/index'),
@@ -54,7 +45,7 @@ function ViewSlot({ id, active }: { id: ViewId; active: boolean }) {
       aria-hidden={active ? undefined : true}
       inert={!active}
       style={active ? undefined : { display: 'none' }}
-      className="flex flex-col gap-3"
+      className={`view-enter flex min-w-0 flex-col gap-4`}
     >
       <Suspense fallback={<Skeleton lines={4} height={48} label="Loading view" />}>
         <View />

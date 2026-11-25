@@ -1,12 +1,13 @@
+import { FlaskConical, Play, Dices } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, type BacktestRequest, type BacktestResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
-import { EmptyState, ErrorState, ProgressBar, Skeleton } from '../../components'
+import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Skeleton } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { BacktestForm } from './BacktestForm'
 import Results from './Results'
 import {
-  buildRequest, initialForm, parseModes, parseScenarios, parseStrategies,
+  buildRequest, initParams, initialForm, parseModes, parseScenarios, parseStrategies,
   type FormState, type ModeInfo, type ScenarioInfo, type StrategyInfo,
 } from './formModel'
 
@@ -22,10 +23,15 @@ export default function BacktestView() {
   const [catError, setCatError] = useState<string | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
   const [formErrors, setFormErrors] = useState<string[]>([])
+  const [estSeconds, setEstSeconds] = useState<number | null>(null)
   const setLastRunId = useResultStore((s) => s.setLastRunId)
 
   const job = useJob<BacktestRequest, BacktestResult>({
-    estimate: api.backtestEstimate,
+    estimate: async (req, signal) => {
+      const e = await api.backtestEstimate(req, signal)
+      setEstSeconds(e.est_seconds)
+      return e
+    },
     run: api.backtest,
     runBackground: api.backtestBackground,
     fetchResult: (id) => api.run<BacktestResult>(id) as Promise<BacktestResult>,
@@ -49,11 +55,26 @@ export default function BacktestView() {
     if (job.status === 'done' && job.result) setLastRunId('backtest', job.result.run_id)
   }, [job.status, job.result, setLastRunId])
 
-  const run = () => {
-    if (!cat || !form) return
-    const b = buildRequest(form, cat.strategies, cat.modes)
+  const run = (f: FormState | null = form) => {
+    if (!cat || !f) return
+    const b = buildRequest(f, cat.strategies, cat.modes)
     setFormErrors(b.errors)
     if (b.req) void job.start(b.req)
+  }
+
+  /** Quick-start: reset to the defaults for SPY with the given strategy and mode, then run it. */
+  const quick = (strategy: string, mode: string) => {
+    if (!cat) return
+    const base = initialForm(cat.strategies, cat.modes)
+    const s = cat.strategies.find((x) => x.name === strategy)
+    const m = cat.modes.find((x) => x.name === mode)
+    const next: FormState = {
+      ...base,
+      ...(s ? { strategy: s.name, strategyParams: initParams(s.defaults) } : {}),
+      ...(m ? { mode: m.name, modeParams: initParams(m.params) } : {}),
+    }
+    setForm(next)
+    run(next)
   }
 
   if (catError) return <ErrorState title="Could not load strategies and modes" detail={catError} onRetry={load} />
@@ -63,32 +84,49 @@ export default function BacktestView() {
   }
 
   const busy = job.status === 'estimating' || job.status === 'running' || job.status === 'cancelling'
+  const has = (kind: 'strategies' | 'modes', name: string) => cat[kind].some((x) => x.name === name)
+  const quickActions = [
+    ...(has('strategies', 'sma_cross') && has('modes', 'walk_forward')
+      ? [{ label: 'Try SPY · SMA cross · walk-forward', icon: Play, onClick: () => quick('sma_cross', 'walk_forward') }]
+      : []),
+    ...(has('strategies', 'sma_cross') && has('modes', 'mc_paths')
+      ? [{ label: 'Try Monte Carlo paths', icon: Dices, variant: 'secondary' as const, onClick: () => quick('sma_cross', 'mc_paths') }]
+      : []),
+  ]
   return (
-    <div className="flex flex-col gap-3" data-testid="backtest-view" onKeyDown={(e) => { if (e.ctrlKey && e.key === 'Enter' && !busy) run() }}>
-      <header>
-        <h1 className="text-lg font-semibold">Backtest Studio</h1>
-        <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-          Research and education tool, not investment advice. Shortcut: Ctrl+Enter runs the backtest.
-        </p>
-      </header>
-      <BacktestForm form={form} setForm={setForm} strategies={cat.strategies} modes={cat.modes} scenarios={cat.scenarios} onRun={run} running={busy} />
-      {formErrors.length > 0 && (
-        <ErrorState title="Check the form" detail={formErrors.join(' ')} />
-      )}
+    <div
+      className="grid min-w-0 gap-5"
+      style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}
+      data-testid="backtest-view"
+      onKeyDown={(e) => {
+        if (e.ctrlKey && e.key === 'Enter' && !busy) run()
+      }}
+    >
+      <PageHeader view="backtest" />
+      <BacktestForm form={form} setForm={setForm} strategies={cat.strategies} modes={cat.modes} scenarios={cat.scenarios} onRun={() => run()} running={busy} estSeconds={estSeconds} />
+      {formErrors.length > 0 && <ErrorState title="Check the form" detail={formErrors.join(' ')} />}
       {busy && (
         <>
-          <ProgressBar pct={job.status === 'running' ? job.progress.pct : null} stage={job.status === 'estimating' ? 'Estimating' : job.progress.stage || 'Running'} cancelling={job.status === 'cancelling'} onCancel={job.cancel} />
+          <JobProgress
+            label="Backtest"
+            pct={job.status === 'running' ? job.progress.pct : null}
+            stage={job.status === 'estimating' ? 'Estimating' : job.progress.stage || 'Running'}
+            estSeconds={estSeconds}
+            cancelling={job.status === 'cancelling'}
+            onCancel={job.cancel}
+          />
           <Skeleton lines={4} height={40} label="Running backtest" />
         </>
       )}
-      {job.status === 'cancelled' && (
-        <div role="status" className="glass p-4 text-sm font-semibold" data-testid="cancelled">
-          Cancelled
-        </div>
-      )}
-      {job.status === 'error' && job.error && <ErrorState title="Backtest failed" detail={job.error.message} onRetry={run} />}
+      {job.status === 'cancelled' && <Notice testId="cancelled">Cancelled</Notice>}
+      {job.status === 'error' && job.error && <ErrorState title="Backtest failed" detail={job.error.message} onRetry={() => run()} />}
       {job.status === 'idle' && formErrors.length === 0 && (
-        <EmptyState title="No backtest yet" hint="Pick a strategy and a validation mode, then press Run backtest. Walk-forward, purged k-fold and CPCV report out-of-sample results." />
+        <EmptyState
+          icon={FlaskConical}
+          title="No backtest yet"
+          hint="Pick a strategy and a validation mode, then press Run backtest. Walk-forward, purged k-fold and CPCV report out-of-sample results."
+          actions={quickActions}
+        />
       )}
       {job.status === 'done' && job.result && <Results r={job.result} />}
     </div>

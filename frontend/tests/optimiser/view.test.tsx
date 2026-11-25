@@ -120,6 +120,35 @@ describe('Optimiser view', () => {
     expect(screen.getByTestId('surface-chart')).toHaveAttribute('data-mode', '3d')
   })
 
+  it('3D mode offers camera presets (reset, iso, top, side) and the cards explain every metric', async () => {
+    vi.spyOn(api, 'optimise').mockResolvedValue(makeResult())
+    await ready()
+    await run()
+    await screen.findByTestId('surface-chart')
+    expect(screen.queryByRole('button', { name: 'Top view' })).toBeNull() // 2D: no camera buttons
+    click(screen.getByRole('radio', { name: '3D surface' }))
+    for (const name of ['Reset camera', 'Isometric view', 'Top view', 'Side view']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    for (const t of [/never used for tuning/, /bottom half out of sample/, /after allowing for how many settings/]) {
+      expect(screen.getAllByText(t).length).toBeGreaterThanOrEqual(1)
+    }
+    for (const c of screen.getAllByTestId('metric-card')) expect(within(c).getByRole('button', { name: 'More information' })).toBeInTheDocument()
+  })
+
+  it('strategy cards and explained method/objective pickers', async () => {
+    await ready()
+    const cards = screen.getByRole('radiogroup', { name: 'Strategy cards' })
+    expect(within(cards).getAllByRole('radio').length).toBe(2)
+    click(within(cards).getByRole('radio', { name: /bollinger/ }))
+    await waitFor(() => expect(screen.getByLabelText('period values')).toBeInTheDocument())
+    expect(screen.getByText(/Try every combination/)).toBeInTheDocument()
+    click(screen.getByRole('radio', { name: 'Optuna' }))
+    expect(screen.getByText(/smart search that learns/)).toBeInTheDocument()
+    click(screen.getByRole('radio', { name: 'deflated_sharpe' }))
+    expect(screen.getByText(/most cautious choice/)).toBeInTheDocument()
+  })
+
   it('shows the spike banner with reasons, the OOS note and the max-projection warning', async () => {
     vi.spyOn(api, 'optimise').mockResolvedValue(makeSpikeResult())
     await ready()

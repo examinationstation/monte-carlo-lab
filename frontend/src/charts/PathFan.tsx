@@ -1,6 +1,9 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { loadPlotly, plotConfig, plotlyIfLoaded, usePlotly, type PlotSpec } from './usePlotly'
-import { downloadText, toolbarBtn } from './common'
+import { downloadText } from './common'
+import { Download, ImageDown } from 'lucide-react'
+import { SampleBadge } from '../components/Badge'
+import { IconButton } from '../components/Button'
 import { ALIGNED_MARGIN, fanXRange } from './common'
 import { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from './plotTheme'
 
@@ -281,7 +284,7 @@ export function PathFan(props: PathFanProps) {
                   key={g.id}
                   type="button"
                   aria-pressed={on}
-                  style={{ ...toolbarBtn, color: on ? 'var(--text)' : 'var(--text-dim)', opacity: on ? 1 : 0.55, borderColor: on ? 'var(--accent)' : 'var(--panel-border)' }}
+                  className={`inline-flex min-h-7 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold transition-colors ${on ? 'border-cyan/60 bg-cyan/15 text-accent' : 'border-line-strong text-muted line-through decoration-1 hover:text-ink'}`}
                   onClick={() =>
                     setHidden((h) => {
                       const n = new Set(h)
@@ -298,32 +301,25 @@ export function PathFan(props: PathFanProps) {
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginLeft: 'auto' }}>
             {isSample && (
-              <span
-                data-testid="sample-badge"
-                style={{ background: 'var(--c1)', color: '#000', fontWeight: 700, fontSize: 11, letterSpacing: 1, padding: '2px 8px', borderRadius: 6 }}
-              >
-                SAMPLE
-              </span>
+              <SampleBadge />
             )}
-            <button
-              type="button"
-              style={toolbarBtn}
-              aria-label="Export PNG"
+            <IconButton
+              icon={ImageDown}
+              size="sm"
+              label="Export PNG"
+              tip="Save the chart as a PNG image"
               onClick={() => {
                 const el = ref.current
                 if (el) void loadPlotly().then((P) => P.downloadImage(el, { format: 'png', filename: 'path-fan', width: 1400, height: 700 }))
               }}
-            >
-              PNG
-            </button>
-            <button
-              type="button"
-              style={toolbarBtn}
-              aria-label="Export CSV"
+            />
+            <IconButton
+              icon={Download}
+              size="sm"
+              label="Export CSV"
+              tip="Download the quantile table as CSV"
               onClick={() => downloadText(quantilesToCsv(futureDates, quantiles), 'path-fan-quantiles.csv', 'text/csv')}
-            >
-              CSV
-            </button>
+            />
           </div>
         </div>
       )}

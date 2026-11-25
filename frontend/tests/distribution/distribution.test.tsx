@@ -151,3 +151,18 @@ describe('slider performance path', () => {
     expect(arg.shapes).toHaveLength(3)
   })
 })
+
+describe('density-over-horizon surface in the view', () => {
+  it('renders a surface card computed from the display paths, with tooltips on every metric tile', () => {
+    window.location.hash = '#/distribution'
+    useResultStore.setState({ lastSim: makeSim() })
+    render(<DistributionView />)
+    const card = screen.getByRole('region', { name: 'Density across horizons' })
+    expect(card).toBeInTheDocument()
+    expect(screen.getByTestId('density-surface')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Return density by horizon: 2 simulated paths/ })).toBeInTheDocument()
+    for (const tile of screen.getAllByTestId('metric-card')) {
+      expect(tile.querySelector('button[aria-label="More information"]')).not.toBeNull()
+    }
+  })
+})

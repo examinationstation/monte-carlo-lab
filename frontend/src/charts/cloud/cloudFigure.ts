@@ -1,4 +1,5 @@
-import { plotBaseLayout, readThemeTokens, withAlpha, type ThemeTokens } from '../plotTheme'
+import type { MutableRefObject } from 'react'
+import { CAMERA_PRESETS, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, withAlpha, type ThemeTokens } from '../plotTheme'
 import { rowsToCsv } from '../common'
 import type { PlotSpec } from '../usePlotly'
 import { CLOUD_MAX_PATHS, computeDensity, overlayPaths, type DensityGrid } from './density'
@@ -23,6 +24,8 @@ export interface PathCloudProps {
   isSample?: boolean
   /** Paths the simulation actually ran (shown in the subtitle next to the display-path count). */
   nSimulated?: number
+  /** Receives the plot element so the chart card's camera buttons can drive the gl3d scene. */
+  cameraRef?: MutableRefObject<HTMLDivElement | null>
 }
 
 /** ~`n` evenly spaced tick positions (step indices) with their date labels. */
@@ -43,9 +46,10 @@ export function cloudFigure(p: PathCloudProps, grid: DensityGrid | null = comput
   const data: any[] = [
     {
       type: 'surface', name: 'density', x: grid.steps, y: grid.prices, z: grid.z,
-      colorscale: [[0, withAlpha(t.bg, 0.9)], [0.5, withAlpha(t.accent, 0.55)], [1, t.accent]],
+      colorscale: sequentialScale(t),
+      lighting: { ambient: 0.62, diffuse: 0.85, specular: 0.28, roughness: 0.55, fresnel: 0.3 },
       showscale: true,
-      colorbar: { title: { text: 'relative density', font: { color: t.textDim } }, tickfont: { color: t.textDim }, thickness: 12, len: 0.6 },
+      colorbar: { title: { text: 'relative density', font: { color: t.textDim, size: 11 } }, tickfont: { color: t.textDim, size: 10 }, thickness: 10, len: 0.55 },
       hovertemplate: 'step %{x}<br>price %{y:,.2f}<br>density %{z:.3f}<extra></extra>',
       contours: { z: { show: false } },
     },
@@ -62,20 +66,21 @@ export function cloudFigure(p: PathCloudProps, grid: DensityGrid | null = comput
       })
     })
   }
-  const axis = { gridcolor: t.grid, zerolinecolor: withAlpha(t.text, 0.2), tickfont: { color: t.textDim }, backgroundcolor: 'rgba(0,0,0,0)', showbackground: false }
+  const sc = sceneLayout(t)
   const layout = {
     paper_bgcolor: base.paper_bgcolor,
     font: base.font,
     hoverlabel: base.hoverlabel,
-    legend: base.legend,
+    legend: { ...base.legend, orientation: 'h', y: 0, x: 0.02 },
     autosize: true,
-    margin: { l: 0, r: 0, t: 36, b: 0 },
+    margin: { l: 0, r: 0, t: p.title ? 36 : 0, b: 0 },
     title: p.title ? { text: `${p.title}<br><sup>${CLOUD_SUBTITLE}; ${sourceNote(p)}</sup>`, font: { color: t.text, size: 14 } } : undefined,
     scene: {
-      xaxis: { ...axis, title: { text: 'Time', font: { color: t.textDim } }, tickmode: 'array', tickvals: ticks.vals, ticktext: ticks.text },
-      yaxis: { ...axis, title: { text: 'Price', font: { color: t.textDim } }, tickformat: ',.0f' },
-      zaxis: { ...axis, title: { text: 'Relative density', font: { color: t.textDim } }, tickformat: '.2f' },
-      camera: { eye: { x: 1.6, y: -1.6, z: 0.9 } },
+      ...sc,
+      xaxis: { ...sc.xaxis, title: { ...sc.xaxis.title, text: 'Time' }, tickmode: 'array', tickvals: ticks.vals, ticktext: ticks.text },
+      yaxis: { ...sc.yaxis, title: { ...sc.yaxis.title, text: 'Price' }, tickformat: ',.0f' },
+      zaxis: { ...sc.zaxis, title: { ...sc.zaxis.title, text: 'Relative density' }, tickformat: '.2f' },
+      camera: CAMERA_PRESETS.iso,
       aspectmode: 'manual',
       aspectratio: { x: 1.8, y: 1, z: 0.6 },
     },

@@ -1,2 +1,3 @@
 export * from './figures'
-export { RegimePriceChart, TransitionChart } from './Charts'
+export * from './cloud'
+export { RegimePriceChart, TransitionChart, RegimeCloudChart } from './Charts'

@@ -336,3 +336,53 @@ export function originsCsv(rows: readonly OriginRow[]): string {
 export function originLossCsv(losses: OriginsPage['losses']): string {
   return rowsToCsv([['origin', 'crps', 'pit'], ...losses.origin.map((o, i) => [o, losses.crps[i], losses.pit[i]])])
 }
+
+// ------------------------------------------------------------------ plain-English wording (Wave 8)
+/** DM p-value in everyday words. `kind` (from analyseSignificance) says which way a significant result points. */
+export function dmPhrase(p: number | null | undefined, kind?: SigKind): string {
+  if (!finite(p)) return kind === 'baseline' ? 'the baseline itself' : 'no test available'
+  if (p < 0.01) return kind === 'worse' ? 'significant at 1% (worse)' : 'significant at 1%'
+  if (p < ALPHA) return kind === 'worse' ? 'significant at 5% (worse)' : 'significant at 5%'
+  if (p < 0.1) return 'weak evidence only (p under 0.10)'
+  return 'not significant'
+}
+
+export interface BeatCounts {
+  /** Models other than the baseline that have a score */
+  compared: number
+  /** Of those, how many have a lower CRPS than random walk (the API's beats_random_walk flag) */
+  beating: number
+  /** Of those, how many are significantly better by DM p < 0.05 and lower CRPS */
+  significant: number
+}
+
+export function countBeating(scores: readonly Score[], sig: SignificanceReport, baseline = BASELINE): BeatCounts {
+  const others = scores.filter((s) => s.model !== baseline)
+  return {
+    compared: others.length,
+    beating: others.filter((s) => s.beats_random_walk === true).length,
+    significant: others.filter((s) => sig.byModel[s.model]?.kind === 'better').length,
+  }
+}
+
+/** Relative CRPS improvement of the best non-baseline model over the baseline: (rw - best) / rw. null when not computable. */
+export function crpsImprovement(scores: readonly Score[], baseline = BASELINE): { model: string; value: number } | null {
+  const rw = scores.find((s) => s.model === baseline)
+  if (!rw || !finite(rw.crps) || rw.crps <= 0) return null
+  let best: Score | null = null
+  for (const s of scores) {
+    if (s.model === baseline || !finite(s.crps)) continue
+    if (!best || s.crps < best.crps!) best = s
+  }
+  if (!best) return null
+  return { model: best.model, value: (rw.crps - best.crps!) / rw.crps }
+}
+
+/** Largest gap between a PIT bin's share of origins and the uniform share 1/n (0 = perfectly flat). null for an empty histogram. */
+export function pitMaxGap(hist: readonly number[] | null | undefined): number | null {
+  if (!hist || hist.length === 0) return null
+  const total = hist.reduce((a, b) => a + b, 0)
+  if (!(total > 0)) return null
+  const u = 1 / hist.length
+  return Math.max(...hist.map((h) => Math.abs(h / total - u)))
+}

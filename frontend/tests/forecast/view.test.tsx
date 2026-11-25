@@ -188,6 +188,70 @@ describe('Forecast view', () => {
   })
 })
 
+describe('Forecast view (Wave 8 redesign)', () => {
+  it('groups models, hints that deep models are slow, and keeps unavailable ones disabled with the reason', async () => {
+    mocks.models.mockResolvedValue([
+      ...MODELS,
+      { name: 'gru', available: true, description: 'GRU net' },
+    ])
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /random_walk/ })
+    for (const g of ['Baselines', 'Statistical', 'Machine learning', 'Deep learning', 'Ensemble']) {
+      expect(screen.getByRole('group', { name: `${g} models` })).toBeInTheDocument()
+    }
+    const deep = screen.getByRole('group', { name: 'Deep learning models' })
+    expect(within(deep).getAllByText('slower: trains at every origin').length).toBeGreaterThanOrEqual(1) // gru is available
+    expect(within(deep).getByRole('checkbox', { name: 'lstm' })).toBeDisabled()
+    expect(within(deep).getByText(/unavailable: needs torch/)).toBeInTheDocument()
+    expect(screen.queryByTestId('deep-note')).toBeNull()
+    fireEvent.click(within(deep).getByRole('checkbox', { name: 'gru' }))
+    expect(screen.getByTestId('deep-note')).toHaveTextContent('gru: slower: trains at every origin')
+  })
+
+  it('shows stat tiles, a ranked leaderboard with badges and plain-English DM phrases, and the honesty note', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, ARIMA, RW, LGBM]))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    await screen.findByTestId('forecast-results')
+    expect(screen.getByTestId('stat-best')).toHaveTextContent('drift')
+    expect(screen.getByTestId('stat-beating')).toHaveTextContent('2 of 3')
+    expect(screen.getByTestId('stat-significant')).toHaveTextContent('2 of 3')
+    expect(screen.getByTestId('honesty-note')).toHaveTextContent('most models do not beat it')
+    const vis = screen.getByTestId('leaderboard-visual')
+    const rows = within(vis).getAllByRole('row')
+    expect(rows).toHaveLength(5)
+    expect(rows[1]).toHaveTextContent('drift')
+    expect(rows[1]).toHaveTextContent('Beats random walk')
+    expect(rows[1]).toHaveTextContent('significant at 5%')
+    expect(within(vis).getByText('lightgbm').closest('tr')).toHaveTextContent('not significant')
+    expect(within(vis).getByText('lightgbm').closest('tr')).toHaveTextContent('Does not beat it')
+    expect(within(vis).getByText('random_walk').closest('tr')).toHaveTextContent('Baseline')
+  })
+
+  it('renders the quantile fan card; 3D is disabled with a reason when WebGL is missing (jsdom)', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    const fan = await screen.findByRole('region', { name: 'Quantile fan' })
+    expect(within(fan).getByText('needs WebGL')).toBeInTheDocument()
+    expect(within(fan).getByRole('radio', { name: /3D surface/ })).toBeDisabled()
+    expect(within(fan).getByLabelText('Fan model')).toHaveValue('drift')
+    expect(within(fan).getByTestId('fan-2d')).toHaveAttribute('aria-label', expect.stringContaining('Quantile fan for drift'))
+  })
+
+  it('the empty state offers a quick-start that runs a small real request', async () => {
+    mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
+    render(<ForecastView />)
+    fireEvent.click(await screen.findByRole('button', { name: /Try SPY/ }))
+    await screen.findByTestId('forecast-results')
+    const req = mocks.forecast.mock.calls[0][0]
+    expect(req.models).toEqual(['random_walk', 'drift'])
+    expect(req.max_origins).toBe(6)
+  })
+})
+
 describe('Forecast view 375 px layout (class/style checks; jsdom cannot measure)', () => {
   it('every grid level can shrink and only the table scrolls', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, ARIMA, RW, LGBM]))
@@ -201,8 +265,18 @@ describe('Forecast view 375 px layout (class/style checks; jsdom cannot measure)
     }
     single(screen.getByTestId('forecast-root'))
     single(res)
-    single(screen.getByRole('form', { name: 'Forecast settings' }))
-    res.querySelectorAll('section:not([data-testid="warning-list"])').forEach((s) => single(s as HTMLElement))
+    // The settings card is a Tailwind `grid min-w-0` form (no inline grid template).
+    expect(screen.getByRole('form', { name: 'Forecast settings' }).className).toContain('min-w-0')
+    // Panels keep the inline single-column template; ChartCards and the leaderboard are `min-w-0` flex/scroll boxes.
+    res.querySelectorAll('section').forEach((sec) => {
+      const el = sec as HTMLElement
+      if (el.getAttribute('data-testid') === 'warning-list') return
+      if (el.style.gridTemplateColumns) single(el)
+      else expect(el.className).toContain('min-w-0')
+    })
+    const board = screen.getByTestId('leaderboard-visual')
+    expect(board.className).toContain('overflow-x-auto')
+    expect(board.style.maxWidth).toBe('100%')
     const scroller = within(screen.getByTestId('leaderboard')).getByRole('table').parentElement!
     expect(scroller.className).toContain('overflow-x-auto')
     expect(scroller.style.maxWidth).toBe('100%')

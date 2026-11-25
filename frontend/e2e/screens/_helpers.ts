@@ -100,7 +100,7 @@ export async function runForecast(page: Page) {
   await f.getByLabel('End date (optional)').fill('2026-01-01')
   for (const m of ['arima', 'lightgbm']) {
     const cb = f.getByRole('checkbox', { name: m, exact: true })
-    if (await cb.count()) await cb.setChecked(false)
+    if (await cb.count()) await cb.setChecked(false, { force: true })
   }
   await f.getByLabel('Horizon (days)').fill('5')
   await f.getByLabel('Holdout (days)').fill('60')

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Boxes, Check, Clock, Database, Hourglass, Layers, Lock, Play, Ruler, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { api, type EngineInfo, type Estimate, type ForecastRequest } from '../../api/client'
-import { NumberField } from '../../components'
+import { Badge, Button, CheckField, Chip, ControlCard, FormSection, Icon, InfoTip, NumberField, TextField } from '../../components'
 import { expectedOrigins, formWarnings, validateForm } from '../../charts/forecast/helpers'
+import { DEEP_HINT, groupModels, isDeepModel, modelBlurb, modelIcon } from '../../charts/forecast/models'
 
 export interface ModelInfo {
   name: string
@@ -17,17 +19,73 @@ export function parseModels(raw: unknown): ModelInfo[] {
 }
 
 const DEFAULT_MODELS = ['random_walk', 'drift', 'arima', 'lightgbm']
+const TICKERS = ['SPY', 'QQQ', 'AAPL', 'NVDA', 'BTC/USD', 'ETH/USD']
 
 type EstState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ok'; est: Estimate } | { kind: 'error'; message: string }
 
 export interface ForecastFormProps {
   busy: boolean
   onRun: (req: ForecastRequest) => void
+  /** Reports the latest cost estimate (seconds), or null, so the progress panel can show it. */
+  onEstimate?: (seconds: number | null) => void
 }
 
-const input = 'glass px-2 py-1 text-sm'
+/** One selectable card that is a real checkbox (accessible name = `name`, description via aria-describedby). */
+function PickCard({
+  name, ariaName, checked, disabled, onChange, icon, title, tags, note, tone, info,
+}: {
+  name: string
+  ariaName?: string
+  checked: boolean
+  disabled?: boolean
+  onChange: () => void
+  icon: Parameters<typeof Icon>[0]['icon']
+  title?: string
+  tags?: ReactNode
+  note?: ReactNode
+  tone?: 'locked' | 'off'
+  /** Technical description for an info tooltip. */
+  info?: string
+}) {
+  const id = useId()
+  const nameId = `${id}-n`
+  const noteId = `${id}-d`
+  return (
+    <div className="relative min-w-0">
+    <label className={`relative block h-full min-w-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`} title={title}>
+      <input
+        id={id} type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={onChange}
+        {...(ariaName ? { 'aria-label': ariaName } : { 'aria-labelledby': nameId })} aria-describedby={note ? noteId : undefined}
+      />
+      <span
+        className={`flex h-full min-w-0 items-start gap-2.5 rounded-control border p-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
+          checked ? 'border-cyan/60 bg-cyan/10' : 'border-line-strong bg-transparent hover:border-cyan/40 hover:bg-hover'
+        } ${tone === 'off' ? 'opacity-60' : ''}`}
+      >
+        <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-hover ${checked ? 'text-accent' : 'text-muted'}`} aria-hidden="true">
+          <Icon icon={tone === 'locked' ? Lock : icon} size={16} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span id={nameId} className="num whitespace-nowrap text-sm font-semibold" title={name}>{name}</span>
+            {tags}
+          </span>
+          {note && <span id={noteId} className="mt-0.5 block text-xs text-muted [overflow-wrap:anywhere]">{note}</span>}
+        </span>
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${checked ? 'border-cyan bg-cyan text-[#04121a]' : 'border-line-strong text-transparent'}`}
+        >
+          <Icon icon={Check} size={12} />
+        </span>
+      </span>
+    </label>
+    {info && <span className={`absolute ${note ? 'bottom-2 right-2' : 'right-9 top-3.5'}`}><InfoTip text={info} label={`About ${name}`} /></span>}
+    </div>
+  )
+}
 
-export function ForecastForm({ busy, onRun }: ForecastFormProps) {
+export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
   const [symbol, setSymbol] = useState('SPY')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
@@ -101,130 +159,153 @@ export function ForecastForm({ busy, onRun }: ForecastFormProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reqKey])
+  useEffect(() => {
+    onEstimate?.(est.kind === 'ok' ? est.est.est_seconds : null)
+  }, [est, onEstimate])
 
   const warns =
     horizon != null && holdout != null && step != null && maxOrigins != null
       ? formWarnings({ models, horizon, holdout, step, conformal, maxOrigins })
       : []
   const nOrig = horizon != null && holdout != null && step != null && maxOrigins != null ? expectedOrigins(horizon, holdout, step, maxOrigins) : null
+  const deepPicked = models.filter(isDeepModel)
 
   const toggle = (list: string[], v: string, set: (l: string[]) => void) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
   const singleAsset = (engineList ?? []).filter((e) => !e.multi_asset)
+  const groups = groupModels(modelList ?? [])
+  const cols = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))' }
 
   return (
-    <form
-      className="glass grid gap-4 p-4"
-      style={{ gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}
-      aria-label="Forecast settings"
-      onSubmit={(e) => {
-        e.preventDefault()
+    <ControlCard
+      title="Forecast settings"
+      ariaLabel="Forecast settings"
+      icon={SlidersHorizontal}
+      description="Pick a ticker and the models to race. Random walk always runs as the baseline."
+      onSubmit={() => {
         if (request && !busy) onRun(request)
       }}
-    >
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-        <label className="grid gap-1 text-xs" style={{ color: 'var(--text-dim)' }}>
-          Symbol
-          <input className={input} style={{ color: 'var(--text)' }} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="SPY or BTC/USD" />
-        </label>
-        <label className="grid gap-1 text-xs" style={{ color: 'var(--text-dim)' }}>
-          Start date (optional)
-          <input className={input} style={{ color: 'var(--text)' }} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label className="grid gap-1 text-xs" style={{ color: 'var(--text-dim)' }}>
-          End date (optional)
-          <input className={input} style={{ color: 'var(--text)' }} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </label>
-      </div>
-
-      <fieldset className="grid gap-1">
-        <legend className="mb-1 text-xs" style={{ color: 'var(--text-dim)' }}>Models (random walk is always the baseline)</legend>
-        {modelErr && <p role="alert" className="text-sm" style={{ color: 'var(--c6)' }}>Could not load models: {modelErr}</p>}
-        {!modelList && !modelErr && <span className="text-sm" style={{ color: 'var(--text-dim)' }}>Loading models...</span>}
-        <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-          {(modelList ?? []).map((m) => {
-            const base = m.name === 'random_walk'
-            const disabled = !m.available || base
-            return (
-              <label key={m.name} className="flex items-start gap-2 text-sm" title={m.description} style={{ opacity: m.available ? 1 : 0.55 }}>
-                <input
-                  type="checkbox"
-                  checked={base || models.includes(m.name)}
-                  disabled={disabled}
-                  onChange={() => toggle(models, m.name, setModels)}
-                />
-                <span>
-                  {m.name}
-                  {base && <em className="ml-1 text-xs" style={{ color: 'var(--text-dim)' }}>(baseline, always on)</em>}
-                  {!m.available && <span className="block text-xs" style={{ color: 'var(--text-dim)' }}>unavailable: {m.description || 'not installed'}</span>}
-                </span>
-              </label>
-            )
-          })}
-        </div>
-      </fieldset>
-
-      <fieldset className="grid gap-1">
-        <legend className="mb-1 text-xs" style={{ color: 'var(--text-dim)' }}>Monte Carlo engines to score as models (optional)</legend>
-        {engineErr && <p className="text-sm" style={{ color: 'var(--text-dim)' }}>Engines unavailable: {engineErr}</p>}
-        <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
-          {singleAsset.map((e) => (
-            <label key={e.name} className="flex items-start gap-2 text-sm" title={e.description} style={{ opacity: e.available ? 1 : 0.55 }}>
-              <input type="checkbox" checked={engines.includes(e.name)} disabled={!e.available} onChange={() => toggle(engines, e.name, setEngines)} />
-              <span>
-                {`MC engine: ${e.name}`}
-                {!e.available && <span className="block text-xs" style={{ color: 'var(--text-dim)' }}>unavailable</span>}
+      actions={
+        <>
+          <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!request || busy}>Run forecast</Button>
+          <div className="min-w-0 flex-1 basis-60 text-sm text-muted" data-testid="estimate-box" aria-live="polite">
+            <Icon icon={Clock} size={14} className="mr-1.5 inline align-[-2px] text-accent" />
+            {est.kind === 'loading' && 'Estimating cost...'}
+            {est.kind === 'idle' && errors.length === 0 && 'Cost estimate pending.'}
+            {est.kind === 'idle' && errors.length > 0 && 'Fix the settings above to see a cost estimate.'}
+            {est.kind === 'error' && <span role="alert" className="text-down">Estimate failed: {est.message}</span>}
+            {est.kind === 'ok' && (
+              <span data-testid="estimate-text" className="num">
+                {`Estimated ${est.est.est_seconds.toFixed(1)} s`}
+                {typeof est.est.origins === 'number' && ` · ${est.est.origins} origins per model`}
+                {typeof est.est.fits === 'number' && ` · ${est.est.fits} fits`}
+                {est.est.est_seconds > 20 && ' · runs in the background'}
               </span>
-            </label>
+            )}
+            {nOrig != null && est.kind !== 'ok' && errors.length === 0 && ` (about ${nOrig} origins)`}
+          </div>
+        </>
+      }
+    >
+      <FormSection title="Data" icon={Database} help="Which price history to forecast. Leave the dates empty to use everything available.">
+        <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="SPY or BTC/USD" />
+        <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+        <div className="col-span-full flex flex-wrap gap-1.5" role="group" aria-label="Quick tickers">
+          {TICKERS.map((t) => <Chip key={t} mono selected={symbol.trim().toUpperCase() === t} onClick={() => setSymbol(t)}>{t}</Chip>)}
+        </div>
+      </FormSection>
+
+      <FormSection title="Models" icon={Layers} min={230} help="Each model forecasts the same holdout. Random walk (no skill, just today's price) is the yardstick; most models do not beat it.">
+        {modelErr && <p role="alert" className="col-span-full text-sm text-down">Could not load models: {modelErr}</p>}
+        {!modelList && !modelErr && <span className="col-span-full text-sm text-muted">Loading models...</span>}
+        <div className="col-span-full grid min-w-0 gap-5">
+          {groups.map((g) => (
+            <div key={g.id} role="group" aria-label={`${g.label} models`} className="grid min-w-0 gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                <span className="font-semibold text-ink">{g.label}</span>
+                {g.blurb && <span className="text-muted">{g.blurb}</span>}
+              </div>
+              <div className="grid min-w-0 gap-2" style={cols}>
+                {g.items.map((m) => {
+                  const base = m.name === 'random_walk'
+                  const deep = isDeepModel(m.name)
+                  return (
+                    <PickCard
+                      key={m.name}
+                      name={m.name}
+                      icon={modelIcon(m.name)}
+                      checked={base || models.includes(m.name)}
+                      disabled={!m.available || base}
+                      tone={base ? 'locked' : m.available ? undefined : 'off'}
+                      info={m.description}
+                      onChange={() => toggle(models, m.name, setModels)}
+                      tags={
+                        <>
+                          {base && <Badge tone="info" title="Always on: the yardstick every other model is judged against.">baseline, always on</Badge>}
+                          {deep && m.available && <Badge tone="warn" icon={Hourglass}>slow</Badge>}
+                        </>
+                      }
+                      note={
+                        !m.available ? (
+                          <>unavailable: {m.description || 'not installed'}</>
+                        ) : (
+                          <>
+                            {modelBlurb(m.name, m.description)}
+                            {deep && <span className="mt-0.5 block text-warn">{DEEP_HINT}</span>}
+                            {m.name === 'ensemble' && <span className="mt-0.5 block text-warn">slower: refits every member at each origin</span>}
+                          </>
+                        )
+                      }
+                    />
+                  )
+                })}
+              </div>
+            </div>
           ))}
         </div>
-      </fieldset>
+      </FormSection>
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
-        <NumberField label="Horizon (days)" value={horizon} onChange={setHorizon} min={1} max={252} step={1} />
-        <NumberField label="Holdout (days)" value={holdout} onChange={setHoldout} min={20} max={2000} step={1} />
-        <NumberField label="Step (days)" value={step} onChange={setStep} min={1} max={252} step={1} hint="Rolling-origin step" />
-        <NumberField label="Samples" value={nSamples} onChange={setNSamples} min={100} max={5000} step={100} hint="Per forecast" />
-        <NumberField label="Max origins" value={maxOrigins} onChange={setMaxOrigins} min={1} max={500} step={1} />
-        <label className="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" checked={conformal} onChange={(e) => setConformal(e.target.checked)} />
-          Conformal calibration
-        </label>
-      </div>
+      {(singleAsset.length > 0 || engineErr) && (
+        <FormSection title="Monte Carlo engines (optional)" icon={Boxes} min={240} help="Also score single-asset Monte Carlo engines as if they were forecasting models, on the same holdout.">
+          {engineErr && <p className="col-span-full text-sm text-muted">Engines unavailable: {engineErr}</p>}
+          {singleAsset.map((e) => (
+            <PickCard
+              key={e.name} name={e.name} ariaName={`MC engine: ${e.name}`} icon={Boxes} checked={engines.includes(e.name)} disabled={!e.available}
+              tone={e.available ? undefined : 'off'} info={e.description} onChange={() => toggle(engines, e.name, setEngines)}
+              note={e.available ? undefined : 'unavailable'}
+            />
+          ))}
+        </FormSection>
+      )}
+
+      <FormSection title="Backtest design" icon={Ruler} min={140} help="Rolling origins: the models forecast from many past dates and are scored on what happened next.">
+        <NumberField label="Horizon (days)" value={horizon} onChange={setHorizon} min={1} max={252} step={1} help="How many trading days ahead each forecast looks." />
+        <NumberField label="Holdout (days)" value={holdout} onChange={setHoldout} min={20} max={2000} step={1} help="The most recent days kept out for scoring." />
+        <NumberField label="Step (days)" value={step} onChange={setStep} min={1} max={252} step={1} hint="Rolling-origin step" help="Days between forecast origins inside the holdout." />
+        <NumberField label="Samples" value={nSamples} onChange={setNSamples} min={100} max={5000} step={100} hint="Per forecast" help="Simulated outcomes per forecast, used to build the quantiles." />
+        <NumberField label="Max origins" value={maxOrigins} onChange={setMaxOrigins} min={1} max={500} step={1} help="Upper cap on forecast origins, to keep the run short." />
+        <div className="self-end pb-1.5">
+          <CheckField label="Conformal calibration" checked={conformal} onChange={setConformal} help="Widens or narrows the bands using past errors so they cover what they claim. Needs at least 20 prior origins." />
+        </div>
+      </FormSection>
 
       {errors.length > 0 && (
-        <ul role="alert" className="list-disc pl-5 text-sm" style={{ color: 'var(--c6)' }}>
+        <ul role="alert" className="list-disc pl-5 text-sm text-down">
           {errors.map((e) => <li key={e}>{e}</li>)}
         </ul>
       )}
-
-      <div className="grid gap-2" data-testid="estimate-box" aria-live="polite">
-        <div className="text-sm" style={{ color: 'var(--text-dim)' }}>
-          {est.kind === 'loading' && 'Estimating cost...'}
-          {est.kind === 'idle' && errors.length === 0 && 'Cost estimate pending.'}
-          {est.kind === 'idle' && errors.length > 0 && 'Fix the settings above to see a cost estimate.'}
-          {est.kind === 'error' && <span role="alert" style={{ color: 'var(--c6)' }}>Estimate failed: {est.message}</span>}
-          {est.kind === 'ok' && (
-            <span data-testid="estimate-text">
-              {`Estimated ${est.est.est_seconds.toFixed(1)} s`}
-              {typeof est.est.origins === 'number' && ` · ${est.est.origins} origins per model`}
-              {typeof est.est.fits === 'number' && ` · ${est.est.fits} fits`}
-              {est.est.est_seconds > 20 && ' · runs in the background'}
-            </span>
-          )}
-          {nOrig != null && est.kind !== 'ok' && errors.length === 0 && ` (about ${nOrig} origins)`}
-        </div>
-        {warns.map((w) => (
-          <p key={w} role="status" className="rounded-lg px-3 py-2 text-sm" style={{ border: '1px solid var(--c1)', color: 'var(--c1)' }}>
-            <span aria-hidden="true">{'⚠ '}</span>{w}
-          </p>
-        ))}
-      </div>
-
-      <div>
-        <button type="submit" disabled={!request || busy} className="cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold" style={{ background: 'var(--accent)', color: 'var(--bg)', opacity: !request || busy ? 0.5 : 1 }}>
-          {busy ? 'Running...' : 'Run forecast'}
-        </button>
-      </div>
-    </form>
+      {deepPicked.length > 0 && (
+        <p role="status" data-testid="deep-note" className="flex items-start gap-2 rounded-control border border-warn/35 bg-warn/10 px-3 py-2 text-sm text-warn">
+          <Icon icon={Hourglass} size={16} className="mt-0.5 shrink-0" />
+          <span>{`${deepPicked.join(', ')}: ${DEEP_HINT}. Expect a long run; it goes to the background.`}</span>
+        </p>
+      )}
+      {warns.map((w) => (
+        <p key={w} role="status" className="flex items-start gap-2 rounded-control border border-warn/35 bg-warn/10 px-3 py-2 text-sm text-warn">
+          <Icon icon={AlertTriangle} size={16} className="mt-0.5 shrink-0" />
+          <span>{w}</span>
+        </p>
+      ))}
+    </ControlCard>
   )
 }

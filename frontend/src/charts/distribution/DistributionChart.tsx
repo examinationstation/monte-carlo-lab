@@ -68,7 +68,7 @@ export function distributionFigure(p: DistributionChartProps, t: ThemeTokens = r
       legend: { ...base.legend, orientation: 'h', y: -0.2 },
       margin: { l: 56, r: 24, t: 52, b: 56 },
       xaxis: { ...base.xaxis, title: { text: 'Terminal price', font: { color: t.textDim } } },
-      yaxis: { ...base.yaxis, title: { text: 'Density', font: { color: t.textDim } }, range: [0, ymax], rangemode: 'tozero' },
+      yaxis: { ...base.yaxis, title: { text: 'Density', font: { color: t.textDim } }, tickformat: '.1e', range: [0, ymax], rangemode: 'tozero' },
       shapes: [vline(p.S0, t.text, 'dot'), vline(p.varPrice, t.c[5], 'dash', true), vline(p.cvarPrice, t.c[6], 'longdash')],
       annotations: [ann(p.S0, 'S0', 0), ann(p.varPrice, `VaR${pct}`, 14), ann(p.cvarPrice, `CVaR${pct}`, 0)],
       uirevision: 'dist',

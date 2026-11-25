@@ -1,24 +1,58 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 
 export interface ThemeTokens {
   bg: string
   panel: string
   text: string
   textDim: string
+  /** text-safe accent (cyan) */
   accent: string
-  /** c1..c8 categorical palette */
+  /** c1..c8 categorical palette (Okabe-Ito, colour-blind safe) */
   c: string[]
   grid: string
+  // Optional extras (readThemeTokens always fills them; hand-built tokens may omit them).
+  /** 'dark' | 'light' from the data-theme attribute */
+  mode?: 'dark' | 'light'
+  surface?: string
+  elevated?: string
+  /** violet end of the accent gradient */
+  accent2?: string
+  up?: string
+  down?: string
+  warn?: string
+  info?: string
+  fontSans?: string
+  fontMono?: string
 }
 
+/** ThemeTokens with every optional field present. */
+export type FullTokens = Required<ThemeTokens>
+
 // Fallbacks only used when a CSS variable is missing (e.g. tests / SSR).
-const FALLBACK = {
-  bg: '#0b1220',
-  panel: '#162034',
-  text: '#e8eef8',
-  textDim: '#9fb0c8',
+const FALLBACK: Omit<FullTokens, "mode" | "grid"> = {
+  bg: '#070b14',
+  panel: '#131b2f',
+  surface: '#0d1322',
+  elevated: '#131b2f',
+  text: '#e6eaf2',
+  textDim: '#8b95a9',
   accent: '#22d3ee',
+  accent2: '#8b5cf6',
+  up: '#34d399',
+  down: '#f87171',
+  warn: '#fbbf24',
+  info: '#60a5fa',
   c: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7', '#a8b3c4'],
+  fontSans: '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  fontMono: '"JetBrains Mono Variable", ui-monospace, Consolas, monospace',
+}
+
+/** Fill any missing optional token from the defaults (dark theme). */
+export function fullTokens(t: ThemeTokens): FullTokens {
+  const base: FullTokens = { ...FALLBACK, mode: 'dark', grid: t.grid }
+  const out = { ...base } as Record<string, unknown>
+  for (const [k, v] of Object.entries(t)) if (v !== undefined) out[k] = v
+  return out as unknown as FullTokens
 }
 
 function cssVar(name: string, fallback: string): string {
@@ -56,22 +90,95 @@ export function withAlpha(color: string, alpha: number): string {
   return `rgba(${Math.round(p[0])},${Math.round(p[1])},${Math.round(p[2])},${+(p[3] * alpha).toFixed(3)})`
 }
 
+/** Linear RGB mix of two CSS colours (f=0 -> a, f=1 -> b). Falls back to `a` if unparseable. */
+export function lerpColor(a: string, b: string, f: number): string {
+  const pa = parseColor(a)
+  const pb = parseColor(b)
+  if (!pa || !pb) return a
+  const k = Math.min(1, Math.max(0, f))
+  const m = (i: number) => Math.round(pa[i] + (pb[i] - pa[i]) * k)
+  return `rgb(${m(0)},${m(1)},${m(2)})`
+}
+
 /** Resolve theme tokens from the live CSS custom properties. */
-export function readThemeTokens(): ThemeTokens {
+export function readThemeTokens(): FullTokens {
   const text = cssVar('--text', FALLBACK.text)
+  const mode = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
   return {
+    mode,
     bg: cssVar('--bg', FALLBACK.bg),
     panel: cssVar('--panel', FALLBACK.panel),
+    surface: cssVar('--surface', FALLBACK.surface),
+    elevated: cssVar('--elevated', FALLBACK.elevated),
     text,
     textDim: cssVar('--text-dim', FALLBACK.textDim),
     accent: cssVar('--accent', FALLBACK.accent),
+    accent2: cssVar('--accent-2', FALLBACK.accent2),
+    up: cssVar('--up', FALLBACK.up),
+    down: cssVar('--down', FALLBACK.down),
+    warn: cssVar('--warn', FALLBACK.warn),
+    info: cssVar('--info', FALLBACK.info),
     c: FALLBACK.c.map((f, i) => cssVar(`--c${i + 1}`, f)),
     grid: withAlpha(text, 0.1),
+    fontSans: cssVar('--font-sans', FALLBACK.fontSans),
+    fontMono: cssVar('--font-mono', FALLBACK.fontMono),
   }
 }
 
-/** Plotly layout base: transparent backgrounds, themed fonts, gridlines and hover labels. */
-export function plotBaseLayout(t: ThemeTokens = readThemeTokens()) {
+/** Named camera positions for gl3d scenes (Plotly `scene.camera`). */
+export const CAMERA_PRESETS = {
+  iso: { eye: { x: 1.35, y: 1.35, z: 0.85 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.1 } },
+  top: { eye: { x: 0.001, y: 0.001, z: 2.6 }, up: { x: 0, y: 1, z: 0 }, center: { x: 0, y: 0, z: 0 } },
+  side: { eye: { x: 2.4, y: 0.001, z: 0.35 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.05 } },
+} as const
+export type CameraPreset = keyof typeof CAMERA_PRESETS
+
+/** Themed gl3d scene: transparent background, hairline grids, muted ticks. Merge your axis titles/ranges over it. */
+export function sceneLayout(tokens: ThemeTokens = readThemeTokens()) {
+  const t = fullTokens(tokens)
+  const axis = {
+    gridcolor: withAlpha(t.text, 0.12),
+    zerolinecolor: withAlpha(t.text, 0.25),
+    linecolor: withAlpha(t.text, 0.3),
+    showbackground: false,
+    backgroundcolor: 'rgba(0,0,0,0)',
+    color: t.textDim,
+    tickfont: { color: t.textDim, size: 10, family: t.fontMono },
+    title: { font: { color: t.textDim, size: 12, family: t.fontSans } },
+  }
+  return {
+    bgcolor: 'rgba(0,0,0,0)',
+    xaxis: { ...axis },
+    yaxis: { ...axis },
+    zaxis: { ...axis },
+    camera: CAMERA_PRESETS.iso,
+  }
+}
+
+/** Sequential scale for densities and surfaces: dark ink -> violet -> cyan (dark) or pale -> cyan -> violet (light). */
+export function sequentialScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
+  const t = fullTokens(tokens)
+  if (t.mode === 'light') {
+    return [[0, lerpColor('#ffffff', t.accent, 0.3)], [0.5, t.accent], [1, t.accent2]]
+  }
+  return [
+    [0, lerpColor(t.bg, t.accent2, 0.18)],
+    [0.4, lerpColor(t.bg, t.accent2, 0.85)],
+    [0.75, t.accent],
+    [1, lerpColor(t.accent, '#ffffff', 0.6)],
+  ]
+}
+
+/** Diverging scale (colour-blind safe orange <-> blue through a neutral): low -> vermillion, high -> blue. */
+export function divergingScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
+  const t = fullTokens(tokens)
+  const neutral = t.mode === 'light' ? '#f1f5f9' : lerpColor(t.surface, t.text, 0.18)
+  return [[0, t.c[5]], [0.5, neutral], [1, t.mode === 'light' ? t.c[4] : t.c[1]]]
+}
+
+/** Plotly layout base: transparent backgrounds, themed fonts, gridlines, hover labels and a gl3d scene. */
+export function plotBaseLayout(tokens: ThemeTokens = readThemeTokens()) {
+  const t = fullTokens(tokens)
   const axis = {
     gridcolor: t.grid,
     zerolinecolor: withAlpha(t.text, 0.2),
@@ -83,16 +190,18 @@ export function plotBaseLayout(t: ThemeTokens = readThemeTokens()) {
   return {
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { color: t.text, family: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', size: 12 },
+    font: { color: t.text, family: t.fontSans, size: 12 },
     colorway: t.c,
     xaxis: { ...axis },
     yaxis: { ...axis },
+    scene: sceneLayout(t),
     hoverlabel: {
-      bgcolor: t.bg,
+      bgcolor: t.elevated,
       bordercolor: t.accent,
-      font: { color: t.text, size: 12 },
+      font: { color: t.text, size: 12, family: t.fontSans },
     },
     legend: { font: { color: t.textDim }, bgcolor: 'rgba(0,0,0,0)' },
+    modebar: { bgcolor: 'rgba(0,0,0,0)', color: t.textDim, activecolor: t.accent },
     margin: { l: 56, r: 24, t: 40, b: 40 },
   }
 }
@@ -112,14 +221,11 @@ export function useThemeVersion(): number {
   return version
 }
 
-/** Linear RGB mix of two CSS colours (f=0 -> a, f=1 -> b). Falls back to `a` if unparseable. */
-export function lerpColor(a: string, b: string, f: number): string {
-  const pa = parseColor(a)
-  const pb = parseColor(b)
-  if (!pa || !pb) return a
-  const k = Math.min(1, Math.max(0, f))
-  const m = (i: number) => Math.round(pa[i] + (pb[i] - pa[i]) * k)
-  return `rgb(${m(0)},${m(1)},${m(2)})`
+/** Theme tokens that refresh when the theme toggles (use in render; plain `readThemeTokens()` is fine inside builders). */
+export function useThemeTokens(): FullTokens {
+  const v = useThemeVersion()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => readThemeTokens(), [v])
 }
 
 function luminance(c: string): number {
@@ -132,6 +238,7 @@ function luminance(c: string): number {
   return 0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])
 }
 
+/** WCAG contrast ratio of two opaque colours. */
 export function contrastRatio(a: string, b: string): number {
   const la = luminance(a)
   const lb = luminance(b)

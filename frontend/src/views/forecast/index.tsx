@@ -1,10 +1,24 @@
-import { useEffect } from 'react'
+import { CircleSlash, Rocket, TrendingUp } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, type Forecast, type ForecastRequest } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import { useResultStore } from '../../state/resultStore'
-import { EmptyState, ErrorState, ProgressBar, Skeleton } from '../../components'
+import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Skeleton } from '../../components'
 import { ForecastForm } from './ForecastForm'
 import { Results } from './Results'
+
+/** A small real run for the empty-state quick start: random walk + drift on SPY, 6 origins. */
+export const QUICK_REQUEST: ForecastRequest = {
+  data: { symbol: 'SPY' },
+  models: ['random_walk', 'drift'],
+  engines: [],
+  horizon_days: 5,
+  holdout_days: 60,
+  step: 10,
+  conformal: false,
+  n_samples: 300,
+  max_origins: 6,
+}
 
 /** Forecast Lab (#/forecast): rolling-origin model comparison with honest significance wording. */
 export default function ForecastView() {
@@ -19,23 +33,21 @@ export default function ForecastView() {
   useEffect(() => {
     if (job.result?.run_id) setLastRunId('forecast', job.result.run_id)
   }, [job.result, setLastRunId])
+  const [estSeconds, setEstSeconds] = useState<number | null>(null)
+  const onEstimate = useCallback((s: number | null) => setEstSeconds(s), [])
 
   const busy = job.status === 'estimating' || job.status === 'running' || job.status === 'cancelling'
   return (
-    <div className="grid gap-4" data-testid="forecast-root" style={{ gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
-      <header>
-        <h1 className="text-xl font-semibold">Forecast Lab</h1>
-        <p className="text-sm" style={{ color: 'var(--text-dim)' }}>
-          Rolling-origin forecasts scored against what actually happened. Research and education only, not investment advice.
-          Keyboard: Tab moves between fields; Enter in a field runs the forecast.
-        </p>
-      </header>
-      <ForecastForm busy={busy} onRun={(r) => void job.start(r)} />
+    <div className="grid min-w-0 gap-5" data-testid="forecast-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+      <PageHeader view="forecast" />
+      <ForecastForm busy={busy} onRun={(r) => void job.start(r)} onEstimate={onEstimate} />
       {busy && (
         <>
-          <ProgressBar
+          <JobProgress
+            label="Forecast"
             pct={job.runId ? job.progress.pct : null}
             stage={job.progress.stage || (job.status === 'estimating' ? 'Estimating' : 'Running forecast')}
+            estSeconds={estSeconds ?? undefined}
             cancelling={job.status === 'cancelling'}
             onCancel={job.cancel}
           />
@@ -43,13 +55,18 @@ export default function ForecastView() {
         </>
       )}
       {job.status === 'cancelled' && (
-        <div role="status" className="glass p-4 text-sm" data-testid="cancelled">
+        <Notice icon={CircleSlash} testId="cancelled">
           Cancelled. Nothing was kept from this run; adjust the settings and run again.
-        </div>
+        </Notice>
       )}
       {job.status === 'error' && job.error && <ErrorState title="Forecast failed" detail={job.error.message} />}
       {job.status === 'idle' && (
-        <EmptyState title="No forecast yet" hint="Choose a symbol and models, check the cost estimate, then press Run forecast." />
+        <EmptyState
+          icon={TrendingUp}
+          title="No forecast yet"
+          hint="Choose a symbol and models, check the cost estimate, then press Run forecast. Remember: random walk is the baseline, and most models do not beat it."
+          actions={[{ label: 'Try SPY · random walk vs drift · 6 origins', icon: Rocket, onClick: () => void job.start(QUICK_REQUEST) }]}
+        />
       )}
       {job.status === 'done' && job.result && <Results f={job.result} />}
     </div>

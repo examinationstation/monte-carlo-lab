@@ -1,5 +1,10 @@
+import { X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { DEFAULT_VIEW, VIEWS, isViewId, type ViewId } from './registry'
+import { Brand } from '../components/Brand'
+import { IconButton } from '../components/Button'
+import { Icon } from '../components/icons'
+import { VIEW_GROUPS, VIEWS, viewShortcut } from './meta'
+import { DEFAULT_VIEW, isViewId, type ViewId } from './registry'
 
 function parseHash(hash: string): ViewId {
   const id = hash.replace(/^#\/?/, '').split(/[/?]/)[0]
@@ -21,51 +26,88 @@ export function useHashView(): [ViewId, (id: ViewId) => void] {
   return [view, go]
 }
 
-/** Tabs from 640 px up; a select below (no horizontal page scroll at 375 px). */
-export function Nav({ current, onGo }: { current: ViewId; onGo: (id: ViewId) => void }) {
+/**
+ * Grouped navigation with icons. The labels collapse to an icon rail below 1280 px (they stay in the DOM,
+ * visually hidden, so the links keep their accessible names). `forceLabels` keeps them in the drawer.
+ */
+export function Nav({ current, onNavigate, forceLabels = false }: { current: ViewId; onNavigate?: () => void; forceLabels?: boolean }) {
+  const hide = forceLabels ? '' : 'max-xl:sr-only'
   return (
-    <nav aria-label="Views" className="mx-3">
-      <ul className="hidden flex-wrap gap-1 sm:flex" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-        {VIEWS.map((v, i) => {
-          const on = v.id === current
-          return (
-            <li key={v.id}>
-              <a
-                href={`#/${v.id}`}
-                aria-current={on ? 'page' : undefined}
-                title={`Alt+${(i + 1) % 10}`}
-                className="glass inline-block px-3 py-1 text-sm"
-                style={{
-                  color: on ? 'var(--bg)' : 'var(--text)',
-                  background: on ? 'var(--accent)' : undefined,
-                  fontWeight: on ? 600 : 400,
-                  textDecoration: 'none',
-                }}
-              >
-                {v.label}
-              </a>
-            </li>
-          )
-        })}
-      </ul>
-      <div className="sm:hidden">
-        <label htmlFor="nav-select" className="sr-only">
-          View
-        </label>
-        <select
-          id="nav-select"
-          className="glass w-full px-3 py-2 text-sm"
-          style={{ color: 'var(--text)' }}
-          value={current}
-          onChange={(e) => onGo(e.target.value as ViewId)}
-        >
-          {VIEWS.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.label}
-            </option>
-          ))}
-        </select>
-      </div>
+    <nav aria-label="Views" className="grid gap-4 px-3 pb-4">
+      {VIEW_GROUPS.map((g) => {
+        const items = VIEWS.filter((v) => v.group === g)
+        return (
+          <div key={g} className="grid gap-1">
+            <p className={`px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted ${forceLabels ? '' : 'max-xl:hidden'}`}>{g}</p>
+            {!forceLabels && <span aria-hidden="true" className="mx-3 hidden h-px bg-line max-xl:block" />}
+            <ul className="m-0 grid list-none gap-0.5 p-0">
+              {items.map((v) => {
+                const on = v.id === current
+                const key = viewShortcut(v.id)
+                return (
+                  <li key={v.id}>
+                    <a
+                      href={`#/${v.id}`}
+                      aria-current={on ? 'page' : undefined}
+                      title={key ? `${v.label} (Alt+${key})` : v.label}
+                      onClick={onNavigate}
+                      className={`group relative flex min-h-10 items-center gap-3 rounded-control px-3 text-sm no-underline transition-colors ${
+                        forceLabels ? '' : 'max-xl:justify-center max-xl:px-0'
+                      } ${on ? 'bg-cyan/12 font-semibold text-ink' : 'text-muted hover:bg-hover hover:text-ink'}`}
+                      style={on ? { background: 'color-mix(in srgb, var(--accent-1) 14%, transparent)' } : undefined}
+                    >
+                      {on && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-[3px] rounded-full" style={{ background: 'var(--grad)' }} />}
+                      <Icon icon={v.icon} size={19} className={on ? 'text-accent' : 'transition-colors group-hover:text-accent'} />
+                      <span className={hide}>{v.label}</span>
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )
+      })}
     </nav>
+  )
+}
+
+/**
+ * The left sidebar: logo + grouped nav. Full width from 1280 px, an icon rail below, and (under 768 px) a
+ * slide-over drawer that the top bar's menu button opens. A closed drawer is inert and aria-hidden.
+ */
+export function Sidebar({
+  current, isMobile, open, onClose,
+}: { current: ViewId; isMobile: boolean; open: boolean; onClose: () => void }) {
+  const drawer = isMobile
+  const closed = drawer && !open
+  return (
+    <>
+      {drawer && open && <div className="fixed inset-0 z-40 bg-black/55" aria-hidden="true" onClick={onClose} />}
+      <aside
+        id="app-sidebar"
+        aria-label="Sidebar"
+        inert={closed}
+        aria-hidden={closed || undefined}
+        data-drawer={drawer ? (open ? 'open' : 'closed') : undefined}
+        className={
+          drawer
+            ? `fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-line bg-surface transition-transform duration-200 ${open ? 'translate-x-0' : '-translate-x-full'}`
+            : 'sticky top-0 flex h-dvh self-start w-16 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface/70 backdrop-blur-md xl:w-64'
+        }
+      >
+        <div className={`flex h-16 shrink-0 items-center ${drawer ? 'justify-between px-4' : 'justify-center px-3 xl:justify-start xl:px-5'}`}>
+          <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className="rounded-lg no-underline" onClick={drawer ? onClose : undefined}>
+            <span className="hidden xl:inline">{!drawer && <Brand />}</span>
+            <span className="xl:hidden">{!drawer && <Brand compact />}</span>
+            {drawer && <Brand />}
+          </a>
+          {drawer && <IconButton icon={X} label="Close navigation" onClick={onClose} />}
+        </div>
+        <Nav current={current} forceLabels={drawer} onNavigate={drawer ? onClose : undefined} />
+        <div className={`mt-auto px-4 pb-4 text-[11px] leading-snug text-muted ${drawer ? '' : 'max-xl:hidden'}`}>
+          Research and education only. Never places trades.
+        </div>
+      </aside>
+    </>
   )
 }

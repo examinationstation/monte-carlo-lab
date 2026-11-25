@@ -57,7 +57,7 @@ export function seFigure(points: ConvPoint[], t: ThemeTokens = readThemeTokens()
   const data = [
     {
       type: 'scatter', mode: 'lines+markers', name: 'std error', x: pts.map((p) => p.n), y: pts.map((p) => p.std_error),
-      line: { color: t.accent, width: 2 }, marker: { size: 6 }, hovertemplate: 'n=%{x:,}<br>SE %{y:.4g}<extra></extra>',
+      line: { color: t.accent, width: 2.5 }, marker: { size: 8, color: t.accent, line: { color: t.bg, width: 1.5 } }, hovertemplate: 'n=%{x:,}<br>SE %{y:.4g}<extra></extra>',
     },
     {
       type: 'scatter', mode: 'lines', name: '1/√n reference (anchored at first point)', x: pts.map((p) => p.n), y: referenceSE(pts),
@@ -67,8 +67,8 @@ export function seFigure(points: ConvPoint[], t: ThemeTokens = readThemeTokens()
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'log', title: { text: 'n_paths', font: { color: t.textDim } } },
-    yaxis: { ...base.yaxis, type: 'log', title: { text: 'std error of mean terminal price', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'n_paths', font: { color: t.textDim } } },
+    yaxis: { ...base.yaxis, type: 'log', dtick: 'D2', tickformat: '.2~g', exponentformat: 'none', title: { text: 'std error of mean terminal price', font: { color: t.textDim } } },
     uirevision: 'conv-se',
   }
   return { data, layout }
@@ -83,12 +83,12 @@ export function meanBandFigure(points: ConvPoint[], t: ThemeTokens = readThemeTo
   const data = [
     { type: 'scatter', mode: 'lines', name: 'mean + 2 SE', x, y: pts.map((p) => p.mean + 2 * p.std_error), line: { color: withAlpha(t.accent, 0.6), width: 1 }, hovertemplate: 'n=%{x:,}<br>upper %{y:,.2f}<extra></extra>' },
     { type: 'scatter', mode: 'lines', name: 'mean − 2 SE', x, y: pts.map((p) => p.mean - 2 * p.std_error), line: { color: withAlpha(t.accent, 0.6), width: 1 }, fill: 'tonexty', fillcolor: withAlpha(t.accent, 0.2), hovertemplate: 'n=%{x:,}<br>lower %{y:,.2f}<extra></extra>' },
-    { type: 'scatter', mode: 'lines+markers', name: 'mean', x, y: pts.map((p) => p.mean), line: { color: t.text, width: 2 }, marker: { size: 5 }, hovertemplate: 'n=%{x:,}<br>mean %{y:,.2f}<extra></extra>' },
+    { type: 'scatter', mode: 'lines+markers', name: 'mean', x, y: pts.map((p) => p.mean), line: { color: t.text, width: 2.5 }, marker: { size: 7, color: t.accent, line: { color: t.bg, width: 1.5 } }, hovertemplate: 'n=%{x:,}<br>mean %{y:,.2f}<extra></extra>' },
   ]
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'log', title: { text: 'n_paths', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'n_paths', font: { color: t.textDim } } },
     yaxis: { ...base.yaxis, tickformat: ',.2f', title: { text: 'mean terminal price', font: { color: t.textDim } } },
     uirevision: 'conv-mean',
   }
@@ -115,8 +115,8 @@ export function compareFigure(series: NamedSeries[], t: ThemeTokens = readThemeT
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'log', title: { text: 'n_paths', font: { color: t.textDim } } },
-    yaxis: { ...base.yaxis, type: 'log', title: { text: 'std error of mean terminal price', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'n_paths', font: { color: t.textDim } } },
+    yaxis: { ...base.yaxis, type: 'log', dtick: 'D2', tickformat: '.2~g', exponentformat: 'none', title: { text: 'std error of mean terminal price', font: { color: t.textDim } } },
     uirevision: 'conv-compare',
   }
   return { data, layout }

@@ -1,5 +1,5 @@
 import type { BacktestResult } from '../../api/client'
-import { lerpColor, plotBaseLayout, readableOn, withAlpha, type ThemeTokens } from '../plotTheme'
+import { lerpColor, plotBaseLayout, readableOn, sequentialScale, withAlpha, type ThemeTokens } from '../plotTheme'
 import { bandTraces } from '../common'
 import type { PlotSpec } from '../usePlotly'
 
@@ -178,7 +178,7 @@ export function monthlyFigure(monthly: Record<string, Record<string, number>>, t
     ],
     layout: {
       ...base, autosize: true, annotations,
-      title: { text: 'Monthly returns (blue = gain, orange = loss; sign shown in each cell)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
+      margin: { ...base.margin, t: 36 },
       xaxis: { ...base.xaxis, type: 'category', side: 'top' },
       yaxis: { ...base.yaxis, type: 'category', autorange: 'reversed' },
       uirevision: 'bt-monthly',
@@ -303,6 +303,107 @@ export function bandsFigure(bands: Record<string, number[]>, x: number[], t: The
       xaxis: { ...base.xaxis, type: 'linear', title: { text: 'bars from start', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, title: { text: 'Equity', font: { color: t.textDim } } },
       uirevision: 'bt-bands',
+    },
+  }
+}
+
+// ---------------------------------------------------------------- 3D equity-band terrain
+export interface BandsTerrain {
+  /** Bars from start (downsampled; first and last are always kept). */
+  x: number[]
+  /** Quantile levels in percent (5, 25, 50, ...), ascending. */
+  levels: number[]
+  /** API keys in the same order as `levels` (p05, p25, ...). */
+  keys: string[]
+  /** z[levelIndex][barIndex] = equity at that quantile and bar; null where the API value is not finite. */
+  z: (number | null)[][]
+}
+
+/** Evenly spaced column indices (always includes 0 and n-1) when there are more than `max` columns. */
+export function sampleColumns(n: number, max: number): number[] {
+  if (n <= 0) return []
+  if (n <= max || max < 2) return Array.from({ length: n }, (_, i) => i)
+  const out = new Set<number>()
+  for (let i = 0; i < max; i++) out.add(Math.round((i * (n - 1)) / (max - 1)))
+  return [...out].sort((a, b) => a - b)
+}
+
+/**
+ * Reshapes the API's equity quantile bands into a (quantile level x bar) grid for a 3D surface.
+ * Pure reshaping: every z comes from `bands`; nothing is interpolated or invented.
+ * Returns null with fewer than two quantiles or two bars.
+ */
+export function bandsTerrain(bands: Record<string, number[]>, x: number[], maxCols = 120): BandsTerrain | null {
+  const entries = Object.keys(bands)
+    .map((k) => ({ k, level: parseFloat(k.slice(1)) }))
+    .filter((e) => Number.isFinite(e.level) && Array.isArray(bands[e.k]) && bands[e.k].length === x.length)
+    .sort((a, b) => a.level - b.level)
+  if (entries.length < 2 || x.length < 2) return null
+  const cols = sampleColumns(x.length, maxCols)
+  const fin = (v: number) => (Number.isFinite(v) ? v : null)
+  return {
+    x: cols.map((i) => x[i]),
+    levels: entries.map((e) => e.level),
+    keys: entries.map((e) => e.k),
+    z: entries.map((e) => cols.map((i) => fin(bands[e.k][i]))),
+  }
+}
+
+/** Sr-only numbers for the terrain: final-bar equity at the lowest, median-ish and highest quantile. */
+export function bandsTerrainSummary(b: BandsTerrain): string {
+  const last = b.x.length - 1
+  const at = (i: number) => {
+    const v = b.z[i][last]
+    return v == null ? 'undefined' : v.toFixed(2)
+  }
+  const mid = b.levels.indexOf(50)
+  return (
+    `Equity-band terrain over ${b.x[last]} bars. At the last bar, ${b.keys[0]} equity is ${at(0)}` +
+    (mid >= 0 ? `, ${b.keys[mid]} is ${at(mid)}` : '') +
+    ` and ${b.keys[b.keys.length - 1]} is ${at(b.keys.length - 1)}.`
+  )
+}
+
+/** 3D surface of equity over bars x quantile level, with the median ridge. Real API quantiles only. */
+export function bandsTerrainFigure(b: BandsTerrain, t: ThemeTokens): PlotSpec {
+  const base = plotBaseLayout(t)
+  const scene = base.scene
+  const mid = b.levels.indexOf(50)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any[] = [
+    {
+      type: 'surface', name: 'equity', x: b.x, y: b.levels, z: b.z,
+      colorscale: sequentialScale(t),
+      showscale: true,
+      colorbar: { thickness: 10, len: 0.55, tickfont: { color: t.textDim, size: 10 }, title: { text: 'equity', font: { color: t.textDim, size: 11 } } },
+      lighting: { ambient: 0.62, diffuse: 0.85, specular: 0.28, roughness: 0.55, fresnel: 0.3 },
+      contours: { z: { show: false } },
+      hovertemplate: 'bar %{x}<br>percentile %{y:.0f}<br>equity %{z:.3f}<extra></extra>',
+    },
+  ]
+  if (mid >= 0) {
+    data.push({
+      type: 'scatter3d', mode: 'lines', name: 'median', x: b.x, y: b.x.map(() => 50), z: b.z[mid],
+      line: { color: t.text, width: 5 },
+      hovertemplate: 'median<br>bar %{x}<br>equity %{z:.3f}<extra></extra>',
+    })
+  }
+  return {
+    data,
+    layout: {
+      ...base,
+      autosize: true,
+      margin: { l: 0, r: 0, t: 0, b: 0 },
+      showlegend: false,
+      scene: {
+        ...scene,
+        aspectmode: 'manual',
+        aspectratio: { x: 1.5, y: 1, z: 0.85 },
+        xaxis: { ...scene.xaxis, title: { ...scene.xaxis.title, text: 'Bars from start' } },
+        yaxis: { ...scene.yaxis, title: { ...scene.yaxis.title, text: 'Percentile' } },
+        zaxis: { ...scene.zaxis, title: { ...scene.zaxis.title, text: 'Equity (start = 1)' } },
+      },
+      uirevision: 'bt-bands3d',
     },
   }
 }

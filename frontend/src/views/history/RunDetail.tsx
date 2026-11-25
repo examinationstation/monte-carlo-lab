@@ -1,7 +1,8 @@
+import { Braces, Clock, Download, X } from 'lucide-react'
 import type { RunKind, RunStatusBody, RunSummary } from '../../api/client'
-import { ErrorState, Skeleton } from '../../components'
+import { Button, ErrorState, Icon, KIND_ICON, SampleBadge, Skeleton } from '../../components'
 import { StatusBadge } from './RunTable'
-import { summariseRun, KIND_LABEL, STATUS_LABEL } from './summary'
+import { fmtDate, fmtRuntime, summariseRun, KIND_LABEL, STATUS_LABEL } from './summary'
 
 
 /** What the detail panel shows for the opened run. */
@@ -35,21 +36,40 @@ export function downloadJson(text: string, filename: string) {
 
 export function RunDetail({ run, detail, onClose }: { run: RunSummary | undefined; detail: RunDetailState; onClose: () => void }) {
   return (
-    <section aria-label="Run detail" className="glass grid gap-3 p-4" data-testid="run-detail">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">
-          {run ? `${KIND_LABEL[run.kind]} · ${run.symbol} · ${run.method}` : 'Run'}
-        </h3>
-        <button type="button" className="glass cursor-pointer px-3 py-1 text-sm" onClick={onClose}>
+    <section aria-label="Run detail" className="glass grid min-w-0 gap-4 p-4" data-testid="run-detail">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+            {run && (
+              <span className="text-accent">
+                <Icon icon={KIND_ICON[run.kind]} />
+              </span>
+            )}
+            <span style={{ overflowWrap: 'anywhere' }}>
+              {run ? `${KIND_LABEL[run.kind]} · ${run.symbol} · ${run.method}` : 'Run'}
+            </span>
+          </h3>
+          {run && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <span className="inline-flex items-center gap-1">
+                <Icon icon={Clock} size={12} />
+                {fmtDate(run.created_at)}
+              </span>
+              <span className="num">{fmtRuntime(run.runtime_ms)}</span>
+              <span className="font-mono" style={{ overflowWrap: 'anywhere' }}>{run.run_id}</span>
+            </p>
+          )}
+        </div>
+        <Button size="sm" variant="ghost" icon={X} onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
       {detail.state === 'loading' && <Skeleton lines={3} label="Loading run" />}
       {detail.state === 'error' && <ErrorState title="Could not open this run" detail={detail.message} />}
       {detail.state === 'status' && (
         <div className="grid gap-2 text-sm" data-testid="run-status-body">
           <div className="flex items-center gap-2">
-            <span style={{ color: 'var(--text-dim)' }}>Status</span>
+            <span className="text-muted">Status</span>
             <StatusBadge status={detail.body.status} />
           </div>
           <p>
@@ -75,49 +95,46 @@ function ResultBody({ kind, id, result }: { kind: RunKind | undefined; id: strin
   const { text, truncated } = jsonPreview(result)
   const filename = `${kind ?? 'run'}-${id}.json`
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-3">
       {isSampleResult(result) && (
-        <p>
-          <span
-            data-testid="sample-badge"
-            className="inline-block rounded px-2 py-0.5 text-xs font-bold"
-            style={{ border: '1px solid var(--c1)', color: 'var(--c1)' }}
-          >
-            SAMPLE
-          </span>{' '}
-          <span className="text-xs" style={{ color: 'var(--text-dim)' }}>
-            Synthetic sample data, not market prices.
+        <p className="flex flex-wrap items-center gap-2">
+          <span data-testid="sample-badge" className="inline-flex">
+            <SampleBadge />
           </span>
+          <span className="text-xs text-muted">Synthetic sample data, not market prices.</span>
         </p>
       )}
       {fields.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-testid="run-summary">
+        <dl
+          className="grid min-w-0 gap-2 text-sm"
+          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 200px), 1fr))' }}
+          data-testid="run-summary"
+        >
           {fields.map((f) => (
-            <div key={f.label} className="contents">
-              <dt style={{ color: 'var(--text-dim)' }}>{f.label}</dt>
-              <dd className="font-mono" style={{ overflowWrap: 'anywhere' }}>{f.value}</dd>
+            <div key={f.label} className="min-w-0 rounded-control border border-line bg-hover px-3 py-2">
+              <dt className="text-xs text-muted">{f.label}</dt>
+              <dd className="num mt-0.5 font-semibold" style={{ overflowWrap: 'anywhere' }}>{f.value}</dd>
             </div>
           ))}
         </dl>
       )}
       <div>
-        <button
-          type="button"
-          className="glass cursor-pointer px-3 py-1 text-sm"
-          onClick={() => downloadJson(JSON.stringify(result, null, 2), filename)}
-        >
+        <Button size="sm" variant="secondary" icon={Download} onClick={() => downloadJson(JSON.stringify(result, null, 2), filename)}>
           Download JSON
-        </button>
+        </Button>
       </div>
-      <details className="glass p-2">
-        <summary className="cursor-pointer text-sm font-semibold">Raw JSON</summary>
+      <details className="glass min-w-0 p-2">
+        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+          <Icon icon={Braces} size={16} />
+          Raw JSON
+        </summary>
         {truncated && (
-          <p className="mt-2 text-xs" style={{ color: 'var(--text-dim)' }}>
+          <p className="mt-2 text-xs text-muted">
             Showing the first {JSON_PREVIEW_CHARS.toLocaleString()} characters. Download the file for everything.
           </p>
         )}
         <pre
-          className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap text-xs"
+          className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap font-mono text-xs"
           data-testid="raw-json"
           aria-label="Raw JSON"
         >

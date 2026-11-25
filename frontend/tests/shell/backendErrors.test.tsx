@@ -143,7 +143,7 @@ const SIM = {
 }
 
 beforeEach(() => {
-  window.location.hash = ''
+  window.location.hash = '#/simulate' // these tests drive the Path Fan form
   FakeWS.last = null
   useSimStore.setState({ ...initialSimState })
 })

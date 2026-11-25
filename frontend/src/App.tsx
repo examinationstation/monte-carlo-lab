@@ -1,21 +1,16 @@
-﻿import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ApiHealth } from './components'
+import { Keyboard, Moon, Sun, Tag } from 'lucide-react'
+import { CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, ShortcutHelp, TopBar, useIsMobile, type PaletteItem } from './components'
 import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
-import { Nav, useHashView } from './views/Nav'
-import { VIEWS, ViewHost } from './views/registry'
+import { useSimStore } from './state/simStore'
+import { Sidebar, useHashView } from './views/Nav'
+import { VIEWS, VIEW_BY_ID, ViewHost, viewForShortcut, viewShortcut } from './views/registry'
 import { SimContext } from './views/simulate/SimContext'
 import { useSimulate } from './views/useSimulate'
 
 const makeClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-
-const SHORTCUTS: [string, string][] = [
-  ['Alt+1 ... Alt+9, Alt+0', 'Switch view (Simulate, Distribution, Compare, Forecast, Backtest, Optimiser, Regime, Convergence, History, Console)'],
-  ['Ctrl+Enter', 'Run the simulation (Simulate view)'],
-  ['?', 'Show or hide this help'],
-  ['Esc', 'Close this help'],
-]
 
 function isTyping(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null
@@ -23,52 +18,17 @@ function isTyping(t: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
 }
 
-function ShortcutHelp({ onClose }: { onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => closeRef.current?.focus(), [])
-  return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center p-4"
-      style={{ background: 'rgba(0,0,0,0.5)' }}
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shortcut-title"
-        className="glass max-h-full w-full max-w-lg overflow-auto p-5"
-        style={{ background: 'var(--bg)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2 id="shortcut-title" className="mb-3 text-lg font-semibold">
-          Keyboard shortcuts
-        </h2>
-        <dl className="grid gap-2 text-sm">
-          {SHORTCUTS.map(([k, d]) => (
-            <div key={k} className="grid gap-1 sm:grid-cols-[11rem_1fr]">
-              <dt>
-                <kbd className="glass px-2 py-0.5">{k}</kbd>
-              </dt>
-              <dd style={{ color: 'var(--text-dim)' }}>{d}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3 text-xs" style={{ color: 'var(--text-dim)' }}>
-          Very large simulations run in the background and can be cancelled. Cancelling a synchronous run stops the request, but the server may stay busy until it finishes.
-        </p>
-        <button ref={closeRef} type="button" className="glass mt-4 cursor-pointer px-3 py-1 text-sm" style={{ color: 'var(--accent)' }} onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </div>
-  )
-}
-
 function Shell() {
   const theme = useUiStore((s) => s.theme)
   const toggleTheme = useUiStore((s) => s.toggleTheme)
+  const symbol = useSimStore((s) => s.symbol)
+  const setSymbol = useSimStore((s) => s.setSymbol)
   const [view, go] = useHashView()
   const [help, setHelp] = useState(false)
+  const [palette, setPalette] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const isMobile = useIsMobile()
+  const mainRef = useRef<HTMLElement>(null)
   const sim = useSimulate()
   const activeJob = useResultStore((s) => s.activeJob)
   const setLastSim = useResultStore((s) => s.setLastSim)
@@ -79,19 +39,38 @@ function Shell() {
     if (sim.data) setLastSim(sim.data)
   }, [sim.data, setLastSim])
 
+  const current = VIEW_BY_ID[view]
+  useEffect(() => {
+    // A dialog never survives navigation: a palette or help left open by a previous page state must not greet a new view.
+    setPalette(false)
+    setHelp(false)
+    document.title = view === 'home' ? 'Omega Monte Carlo Lab' : `${current.label} · Omega Monte Carlo Lab`
+    setDrawer(false)
+  }, [view, current.label])
+  useEffect(() => {
+    if (!isMobile) setDrawer(false)
+  }, [isMobile])
+
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey && /^[0-9]$/.test(e.key)) {
-        const idx = e.key === '0' ? 9 : Number(e.key) - 1
-        const target = VIEWS[idx]
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        if (e.repeat) return // holding the keys must not flip it open and closed
+        setHelp(false)
+        setPalette((v) => !v)
+        return
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const target = viewForShortcut(e.key)
         if (target) {
           e.preventDefault()
-          go(target.id)
+          go(target)
         }
         return
       }
-      if (e.key === 'Escape') setHelp(false)
-      else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
+      if (e.key === 'Escape') {
+        setDrawer(false) // dialogs close themselves (Dialog)
+      } else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
         e.preventDefault()
         setHelp((v) => !v)
       }
@@ -100,56 +79,66 @@ function Shell() {
     return () => window.removeEventListener('keydown', h)
   }, [go])
 
+  const paletteItems = useMemo<PaletteItem[]>(
+    () => [
+      ...VIEWS.map((v) => {
+        const k = viewShortcut(v.id)
+        return { id: `go-${v.id}`, group: 'Go to', label: v.label, icon: v.icon, keywords: `${v.title} ${v.question}`, hint: k ? `Alt ${k}` : undefined, run: () => go(v.id) }
+      }),
+      {
+        id: 'theme', group: 'Appearance', label: theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme',
+        icon: theme === 'dark' ? Sun : Moon, keywords: 'toggle theme dark light mode appearance', run: toggleTheme,
+      },
+      {
+        id: 'focus-ticker', group: 'Actions', label: 'Change ticker', icon: Tag, keywords: 'symbol ticker search focus picker',
+        run: () => document.getElementById(GLOBAL_SYMBOL_ID)?.focus(),
+      },
+      ...POPULAR_SYMBOLS.map((s) => ({ id: `sym-${s}`, group: 'Ticker', label: `Use ${s}`, icon: Tag, keywords: `symbol ticker ${s}`, run: () => setSymbol(s) })),
+      { id: 'help', group: 'Actions', label: 'Keyboard shortcuts', icon: Keyboard, keywords: 'help keys', hint: '?', run: () => setHelp(true) },
+    ],
+    [go, theme, toggleTheme, setSymbol],
+  )
+
   const indicator = activeJob ?? (simRunning ? { label: 'Simulating', pct: null as number | null } : null)
-  const current = VIEWS.find((v) => v.id === view)!
 
   return (
-    <div className="flex min-h-screen flex-col gap-3">
-      <header className="glass m-3 mb-0 flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-        <h1 className="text-lg font-semibold">Omega Monte Carlo Lab</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <ApiHealth />
-          {indicator && (
-            <span role="status" data-testid="job-indicator" className="text-xs" style={{ color: 'var(--accent)' }}>
-              {indicator.label}
-              {indicator.pct != null ? ` ${Math.round(indicator.pct)}%` : '...'}
-            </span>
-          )}
-          {view === 'simulate' && (
-            <span className="hidden text-xs sm:inline" style={{ color: 'var(--text-dim)' }}>
-              Ctrl+Enter to run
-            </span>
-          )}
-          <button
-            type="button"
-            className="glass cursor-pointer px-3 py-1 text-sm"
-            onClick={() => setHelp(true)}
-            aria-label="Keyboard shortcuts"
-            title="Keyboard shortcuts (?)"
-          >
-            ?
-          </button>
-          <button
-            type="button"
-            className="glass cursor-pointer px-3 py-1 text-sm"
-            style={{ color: 'var(--accent)' }}
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-          >
-            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-          </button>
-        </div>
-      </header>
-      <Nav current={view} onGo={go} />
-      <main className="mx-3 flex flex-1 flex-col gap-3" aria-label={current.label}>
-        <SimContext.Provider value={sim}>
-          <ViewHost id={view} />
-        </SimContext.Provider>
-      </main>
-      <footer className="p-4 text-center text-sm" style={{ color: 'var(--text-dim)' }}>
-        Research and education tool. Not investment advice.
-      </footer>
+    <div className="flex min-h-screen">
+      <div className="app-bg" aria-hidden="true" />
+      <Sidebar current={view} isMobile={isMobile} open={drawer} onClose={() => setDrawer(false)} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <button
+          type="button"
+          className="btn sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90]"
+          onClick={() => mainRef.current?.focus()}
+        >
+          Skip to content
+        </button>
+        <TopBar
+          isMobile={isMobile}
+          drawerOpen={drawer}
+          onMenu={() => setDrawer((d) => !d)}
+          onHelp={() => setHelp(true)}
+          onPalette={() => setPalette(true)}
+          symbol={symbol}
+          onSymbol={setSymbol}
+          indicator={indicator}
+          runHint={view === 'simulate'}
+        />
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          id="main-content"
+          aria-label={current.label}
+          className="mx-auto flex w-full min-w-0 max-w-[1680px] flex-1 flex-col gap-4 px-3 py-5 outline-none sm:px-6 sm:py-7"
+        >
+          <SimContext.Provider value={sim}>
+            <ViewHost id={view} />
+          </SimContext.Provider>
+        </main>
+        <footer className="p-5 text-center text-sm text-muted">Research and education tool. Not investment advice.</footer>
+      </div>
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+      {palette && <CommandPalette items={paletteItems} onClose={() => setPalette(false)} />}
     </div>
   )
 }

@@ -37,7 +37,22 @@ export function fmtDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
 }
 
-const asRecord = (x: unknown): Record<string, unknown> =>
+/** "5 min ago" style label for a timestamp; falls back to the raw text when it cannot be parsed. */
+export function fmtRelative(iso: string, now: number = Date.now()): string {
+  const t = new Date(iso).getTime()
+  if (Number.isNaN(t)) return iso
+  const s = Math.round((now - t) / 1000)
+  if (s < 45) return 'just now'
+  const m = Math.round(s / 60)
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} h ago`
+  const d = Math.round(h / 24)
+  if (d < 30) return `${d} d ago`
+  return new Date(t).toLocaleDateString()
+}
+
+const asRecord =(x: unknown): Record<string, unknown> =>
   x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {}
 
 const text = (x: unknown): string => (typeof x === 'string' && x !== '' ? x : '—')

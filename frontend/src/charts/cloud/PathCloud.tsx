@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { usePlotly } from '../usePlotly'
 import { useThemeVersion } from '../plotTheme'
 import { PlotFrame } from '../common'
@@ -7,7 +7,7 @@ import { cloudCsv, cloudFigure, type PathCloudProps } from './cloudFigure'
 
 /** 3D path cloud: time x price x density (density computed client-side from display_paths). Lazy-loaded. */
 export default function PathCloud(props: PathCloudProps) {
-  const { height = 480, futureDates, paths, overlay = true, title, isSample, nSimulated } = props
+  const { height = 480, futureDates, paths, overlay = true, title, isSample, nSimulated, cameraRef } = props
   const themeVersion = useThemeVersion()
   const grid = useMemo(() => cachedCloudDensity(paths), [paths])
   const { ref, webgl } = usePlotly(
@@ -15,6 +15,9 @@ export default function PathCloud(props: PathCloudProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [grid, futureDates, overlay, title, nSimulated, themeVersion],
   )
+  useEffect(() => {
+    if (cameraRef) cameraRef.current = ref.current
+  })
   const emptyText = !grid ? 'No paths to draw' : !webgl ? '3D cloud needs WebGL, which is unavailable here. Use the 2D fan.' : ''
   return (
     <div data-testid="path-cloud" role="img" aria-label={`3D path cloud: time by price by density from ${grid?.nPaths ?? 0} simulated paths`}>

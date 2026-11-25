@@ -27,7 +27,7 @@ async function runAndTimeFirstChart(page: Page): Promise<number> {
 }
 
 test('SPY GBM fan renders from real data', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/simulate')
   await expect(page.getByText('Research and education tool. Not investment advice.')).toBeVisible()
 
   // Paths slider and symbol are left at their defaults.
@@ -67,7 +67,7 @@ test('SPY GBM fan renders from real data', async ({ page }) => {
 })
 
 test('bad symbol shows error', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/simulate')
   await page.getByLabel('Symbol').fill('ZZZZZZZZZZ9')
   await page.getByLabel('Source').selectOption('yfinance')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
@@ -79,7 +79,7 @@ test('bad symbol shows error', async ({ page }) => {
 })
 
 test('sample source shows SAMPLE banner', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/simulate')
   await page.getByLabel('Source').selectOption('sample')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })

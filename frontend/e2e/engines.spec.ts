@@ -30,7 +30,7 @@ async function run(page: Page, engine: string) {
 }
 
 async function setup(page: Page, engine: string, source = 'sample') {
-  await page.goto('/')
+  await page.goto('/#/simulate')
   await page.getByLabel('Source').selectOption(source)
   // engine options come from /engines; wait until the target one is enabled
   await expect(page.locator(`#cb-engine option[value="${engine}"]`)).toBeEnabled()
@@ -58,7 +58,7 @@ const xRange = (el: Locator) => el.first().evaluate((e: any) => JSON.stringify(e
 
 test('engine picker lists 13 engines; heston disables QMC with a tooltip', async ({ page }) => {
   const enginesResp = page.waitForResponse((r) => r.url().endsWith('/engines') && r.status() === 200)
-  await page.goto('/')
+  await page.goto('/#/simulate')
   const body = await (await enginesResp).json()
   expect(Array.isArray(body) ? body.length : -1).toBe(13)
 
