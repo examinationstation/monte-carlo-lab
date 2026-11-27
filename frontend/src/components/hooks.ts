@@ -18,8 +18,11 @@ export function useMediaQuery(query: string): boolean {
 /** True when the user asked for reduced motion: skip every animation. */
 export const useReducedMotion = () => useMediaQuery('(prefers-reduced-motion: reduce)')
 
-/** True under 768 px: the sidebar is a slide-over drawer. */
+/** True under 768 px. */
 export const useIsMobile = () => useMediaQuery('(max-width: 767px)')
+
+/** True under 900 px: the top navigation folds into a full screen sheet that slides down from the top. */
+export const useIsCompactNav = () => useMediaQuery('(max-width: 899px)')
 
 /** vitest sets MODE to 'test'; animations that would make text assertions flaky are skipped there. */
 const IS_TEST = typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test'

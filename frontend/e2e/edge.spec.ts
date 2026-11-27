@@ -107,8 +107,8 @@ test.describe('Simulate: huge request', () => {
     await slider.fill((await slider.getAttribute('max')) ?? '100') // max paths x 2520 days >> 50M cells
     const hint = sim.getByTestId('size-hint')
     await expect(hint).toBeVisible()
-    await expect(hint).toContainText('exceeds the')
-    await expect(hint).toContainText('Reduce paths or horizon')
+    await expect(hint).toContainText('over the limit')
+    await expect(hint).toContainText('Reduce the paths or the horizon')
     await expect(run(sim)).toBeDisabled()
     expect(posted).toBe(0)
   })

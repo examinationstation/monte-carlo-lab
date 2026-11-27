@@ -39,7 +39,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-control border border-line-strong bg-hover p-0.5"
+      className="seg-track"
     >
       {options.map((o, i) => {
         const on = o.value === value
@@ -54,9 +54,9 @@ export function Segmented<T extends string>({
             aria-checked={on}
             disabled={o.disabled}
             tabIndex={on || (!enabled.includes(options.findIndex((x) => x.value === value)) && i === enabled[0]) ? 0 : -1}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`seg-chip inline-flex cursor-pointer items-center gap-1.5 px-3 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               size === 'sm' ? 'min-h-7 text-xs' : 'min-h-8 text-sm'
-            } ${on ? 'border border-cyan/50 bg-cyan/15 font-semibold text-accent shadow-sm' : 'border border-transparent text-muted hover:text-ink'}`}
+            } ${on ? 'font-semibold text-accent' : 'text-muted hover:text-ink'}`}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKey(e, i)}
           >
@@ -146,7 +146,7 @@ export function CheckField({
   const id = useId()
   return (
     <div className="flex items-center gap-2" title={title} style={{ opacity: disabled ? 0.55 : 1 }}>
-      <input id={id} type="checkbox" className="size-4 shrink-0 cursor-pointer accent-cyan disabled:cursor-not-allowed" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input id={id} type="checkbox" className="size-4 shrink-0 cursor-pointer accent-[var(--accent-1)] disabled:cursor-not-allowed" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <label htmlFor={id} className={`text-sm ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
         {label}
       </label>

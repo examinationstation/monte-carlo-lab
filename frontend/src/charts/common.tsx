@@ -69,7 +69,7 @@ export function bandTraces(
     x: dates,
     y: y(k),
     showlegend: false,
-    hovertemplate: `${k}: %{y:${hoverFmt}}${suffix}<extra></extra>`,
+    hovertemplate: `${/^p\d+$/.test(k) ? `${Number(k.slice(1))}th percentile` : k}: %{y:${hoverFmt}}${suffix}<extra></extra>`,
     ...extra,
   })
   const edge90 = { color: withAlpha(t.accent, 0.55), width: 0.75 }

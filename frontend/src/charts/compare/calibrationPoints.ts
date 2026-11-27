@@ -1,4 +1,5 @@
 import type { Forecast } from '../../api/client'
+import { MISSING, modelName } from '../../lib/words'
 import { fullTokens, plotBaseLayout, readThemeTokens, sceneLayout, withAlpha, type ThemeTokens } from '../plotTheme'
 import type { PlotSpec } from '../usePlotly'
 
@@ -98,7 +99,7 @@ export function has3d(points: CalPoint[]): boolean {
 export function calibrationSummary(points: CalPoint[]): string {
   if (points.length === 0) return 'No scored models.'
   const best = points.reduce((a, b) => (b.crps < a.crps ? b : a))
-  return `${points.length} models scored. Lowest CRPS ${best.crps.toFixed(4)} (${best.model}), coverage error ${(best.covErr * 100).toFixed(1)} points.`
+  return `${points.length} models scored. Lowest Continuous Ranked Probability Score ${best.crps.toFixed(4)} (${modelName(best.model)}), coverage error ${(best.covErr * 100).toFixed(1)} points.`
 }
 
 const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`
@@ -124,10 +125,10 @@ export function calibrationFigure(points: CalPoint[], opts: { mode: '2d' | '3d';
       return {
         type: 'scatter3d', mode: 'markers+text', name: f, legendgroup: f,
         x: ps.map((p) => p.crps), y: ps.map((p) => p.covErr * 100), z: ps.map((p) => (p.bandWidth as number) * 100),
-        text: ps.map((p) => p.model), textposition: 'top center', textfont: { color: t.text, size: 11, family: t.fontSans },
+        text: ps.map((p) => modelName(p.model)), textposition: 'top center', textfont: { color: t.text, size: 11, family: t.fontSans },
         marker: { size: 8, color: familyColor(f, t), opacity: 0.95, line: { color: t.text, width: 1 } },
         customdata: ps.map((p) => [p.coverage * 100, p.nOrigins]),
-        hovertemplate: '<b>%{text}</b><br>CRPS %{x:.4f}<br>coverage error %{y:.1f} points (coverage %{customdata[0]:.0f}%)<br>band width %{z:.1f}% of forecast<br>n=%{customdata[1]} origins<extra></extra>',
+        hovertemplate: '<b>%{text}</b><br>Score %{x:.4f}<br>coverage error %{y:.1f} points (coverage %{customdata[0]:.0f}%)<br>band width %{z:.1f}% of forecast<br>based on %{customdata[1]} forecast origins<extra></extra>',
       }
     }).filter((d) => d.x.length > 0)
     const sc = sceneLayout(t)
@@ -140,7 +141,7 @@ export function calibrationFigure(points: CalPoint[], opts: { mode: '2d' | '3d';
         margin: { l: 0, r: 0, t: 8, b: 0 },
         scene: {
           ...sc,
-          xaxis: title('CRPS (lower is better)', sc.xaxis),
+          xaxis: title('Continuous Ranked Probability Score, lower is better', sc.xaxis),
           yaxis: title('Coverage error (points off 90%)', sc.yaxis),
           zaxis: title('90% band width (% of forecast)', sc.zaxis),
         },
@@ -154,13 +155,13 @@ export function calibrationFigure(points: CalPoint[], opts: { mode: '2d' | '3d';
     return {
       type: 'scatter', mode: 'markers+text', name: f, legendgroup: f,
       x: ps.map((p) => p.crps), y: ps.map((p) => p.covErr * 100),
-      text: ps.map((p) => p.model), textposition: 'top center', textfont: { color: t.textDim, size: 11 },
+      text: ps.map((p) => modelName(p.model)), textposition: 'top center', textfont: { color: t.textDim, size: 11 },
       marker: {
         color: dim(familyColor(f, t)), line: { color: t.text, width: 1 },
         size: ps.map((p) => (p.bandWidth !== null && wMax > 0 ? 10 + 22 * (p.bandWidth / wMax) : 14)),
       },
-      customdata: ps.map((p) => [p.coverage * 100, p.nOrigins, p.bandWidth === null ? 'n/a' : pct1(p.bandWidth)]),
-      hovertemplate: '<b>%{text}</b><br>CRPS %{x:.4f}<br>coverage error %{y:.1f} points (coverage %{customdata[0]:.0f}%)<br>band width %{customdata[2]}<br>n=%{customdata[1]} origins<extra></extra>',
+      customdata: ps.map((p) => [p.coverage * 100, p.nOrigins, p.bandWidth === null ? MISSING : pct1(p.bandWidth)]),
+      hovertemplate: '<b>%{text}</b><br>Score %{x:.4f}<br>coverage error %{y:.1f} points (coverage %{customdata[0]:.0f}%)<br>band width %{customdata[2]}<br>based on %{customdata[1]} forecast origins<extra></extra>',
     }
   })
   return {
@@ -169,7 +170,7 @@ export function calibrationFigure(points: CalPoint[], opts: { mode: '2d' | '3d';
       ...base, autosize: true, showlegend: true, hovermode: 'closest',
       legend: { ...base.legend, orientation: 'h', x: 0, y: 1.14 },
       margin: { l: 64, r: 24, t: 24, b: 56 },
-      xaxis: { ...base.xaxis, title: { text: 'CRPS (lower is better)', font: { color: t.textDim } }, rangemode: 'tozero' },
+      xaxis: { ...base.xaxis, title: { text: 'Continuous Ranked Probability Score, lower is better', font: { color: t.textDim } }, rangemode: 'tozero' },
       yaxis: { ...base.yaxis, title: { text: 'Coverage error (points off 90%)', font: { color: t.textDim } }, rangemode: 'tozero' },
       uirevision: 'compare-cal-2d',
     },

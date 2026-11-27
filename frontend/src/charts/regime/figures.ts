@@ -1,6 +1,6 @@
 import { lerpColor, plotBaseLayout, readThemeTokens, type ThemeTokens } from '../plotTheme'
 import { cellAnnotations, rowsToCsv } from '../common'
-import { regimeColor, stateSegment } from '../RegimeChart'
+import { regimeColor, regimeName, stateSegment } from '../RegimeChart'
 import type { PlotSpec } from '../usePlotly'
 
 export interface RegimeInfo {
@@ -85,8 +85,9 @@ export function regimePriceFigure(h: AlignedHistory, labels: string[], t: ThemeT
   if (h.dates.length === 0 || labels.length === 0) return null
   const base = plotBaseLayout(t)
   const colors = labels.map((l, i) => regimeColor(l, i, t))
+  const names = labels.map(regimeName)
   const dash = ['solid', 'dash', 'dot', 'dashdot', 'longdash', 'longdashdot']
-  const data = labels.map((l, s) => ({
+  const data = names.map((l, s) => ({
     type: 'scatter', mode: 'lines', name: l, x: h.dates, y: stateSegment(h.close, h.states, s), connectgaps: false,
     // dash pattern as well as colour, so state is never encoded by colour alone
     line: { color: colors[s], width: 2, dash: dash[s % dash.length] },
@@ -95,8 +96,8 @@ export function regimePriceFigure(h: AlignedHistory, labels: string[], t: ThemeT
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'date' },
-    yaxis: { ...base.yaxis, tickformat: ',.0f', title: { text: 'adjusted close', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' },
+    yaxis: { ...base.yaxis, tickformat: ',.0f', title: { text: 'Adjusted close price', font: { color: t.textDim } } },
     uirevision: 'regime-price',
   }
   return { data, layout }
@@ -106,15 +107,16 @@ export function transitionFigure(matrix: number[][], labels: string[], t: ThemeT
   if (matrix.length === 0 || labels.length === 0) return null
   const base = plotBaseLayout(t)
   const fill = (v: number) => lerpColor(t.bg, t.accent, v)
+  const names = labels.map(regimeName)
   const data = [{
-    type: 'heatmap', name: 'transition', x: labels, y: labels, z: matrix, zmin: 0, zmax: 1, showscale: false,
+    type: 'heatmap', name: 'transition', x: names, y: names, z: matrix, zmin: 0, zmax: 1, showscale: false,
     colorscale: [[0, t.bg], [1, t.accent]], xgap: 2, ygap: 2,
     hovertemplate: 'from %{y} to %{x}: %{z:.3f}<extra></extra>',
   }]
   const layout = {
     ...base, autosize: true,
     margin: { l: 90, r: 16, t: 24, b: 56 },
-    annotations: cellAnnotations(matrix, labels, labels, 'x', 'y', fill, t),
+    annotations: cellAnnotations(matrix, names, names, 'x', 'y', fill, t),
     xaxis: { ...base.xaxis, type: 'category', side: 'bottom', title: { text: 'to', font: { color: t.textDim } } },
     yaxis: { ...base.yaxis, type: 'category', autorange: 'reversed', title: { text: 'from', font: { color: t.textDim } } },
     uirevision: 'regime-transition',

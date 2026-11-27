@@ -67,20 +67,20 @@ describe('Forecast view', () => {
   it('shows the empty state and the model list with unavailable reasons', async () => {
     render(<ForecastView />)
     expect(screen.getByTestId('empty-state')).toHaveTextContent('No forecast yet')
-    const rw = await screen.findByRole('checkbox', { name: /random_walk/ })
+    const rw = await screen.findByRole('checkbox', { name: /Random Walk/ })
     expect(rw).toBeChecked()
     expect(rw).toBeDisabled()
-    const lstm = screen.getByRole('checkbox', { name: /lstm/ })
+    const lstm = screen.getByRole('checkbox', { name: /LSTM Neural Network/ })
     expect(lstm).toBeDisabled()
     expect(screen.getByText(/unavailable: needs torch/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Advanced/ })) // engines live in the Advanced section
-    expect(screen.getByRole('checkbox', { name: 'MC engine: gbm' })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: 'MC engine: copula' })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Monte Carlo engine Geometric Brownian Motion' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Monte Carlo engine Copula for Several Assets' })).toBeNull()
   })
 
   it('shows the cost estimate and the conformal warning for default settings', async () => {
     render(<ForecastView />)
-    await waitFor(() => expect(screen.getByTestId('estimate-text')).toHaveTextContent('Estimated 3.2 s · 12 origins per model · 52 fits'))
+    await waitFor(() => expect(screen.getByTestId('estimate-text')).toHaveTextContent('Estimated 3.2 seconds · 12 origins per model · 52 fits'))
     expect(screen.getByText(/conformal will rarely engage; use step ≤ 5 or a longer holdout/)).toBeInTheDocument()
     const req = mocks.estimate.mock.calls[0][0]
     expect(req.models[0]).toBe('random_walk')
@@ -89,7 +89,7 @@ describe('Forecast view', () => {
 
   it('warns about the ensemble and clears the conformal warning with a small step', async () => {
     render(<ForecastView />)
-    fireEvent.click(await screen.findByRole('checkbox', { name: /^ensemble/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: /^Ensemble/ }))
     expect(screen.getByText(/ensemble.*slow/i)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Step (days)'), { target: { value: '5' } })
     expect(screen.queryByText(/conformal will rarely engage/)).toBeNull()
@@ -104,56 +104,56 @@ describe('Forecast view', () => {
   it('runs and renders every result section from a realistic fixture', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, ARIMA, RW, LGBM]))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     await screen.findByTestId('forecast-results')
 
     expect(screen.getAllByText('SAMPLE').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByTestId('warning-list')).toHaveTextContent('conformal recalibration applies')
-    expect(screen.getByTestId('warning-list')).toHaveTextContent('lightgbm: lightgbm: few training rows')
+    expect(screen.getByTestId('warning-list')).toHaveTextContent('Gradient Boosted Trees: lightgbm: few training rows')
     expect(screen.getByTestId('models-vs-actual')).toBeInTheDocument()
 
     const board = screen.getByTestId('leaderboard')
     const rows = within(board).getAllByRole('row')
     expect(rows).toHaveLength(5)
-    expect(rows[1]).toHaveTextContent('drift') // lowest CRPS first
+    expect(rows[1]).toHaveTextContent('Drift') // lowest CRPS first
     expect(rows[1]).toHaveTextContent('significantly better than random walk (survives Bonferroni)')
-    expect(rows[2]).toHaveTextContent('arima')
+    expect(rows[2]).toHaveTextContent('ARIMA')
     expect(rows[2]).toHaveTextContent('fails Bonferroni')
-    expect(within(board).getByText('lightgbm').closest('tr')).toHaveTextContent('no significant difference')
-    expect(within(board).getByRole('columnheader', { name: 'Cov 90 (exp 0.90)' })).toBeInTheDocument()
-    expect(within(board).getByRole('columnheader', { name: 'Lower CRPS than RW' })).toBeInTheDocument()
+    expect(within(board).getByText('Gradient Boosted Trees').closest('tr')).toHaveTextContent('no significant difference')
+    expect(within(board).getByRole('columnheader', { name: 'Coverage of the 90 percent band (expected 0.90)' })).toBeInTheDocument()
+    expect(within(board).getByRole('columnheader', { name: 'Lower score than Random Walk' })).toBeInTheDocument()
     expect(within(board).queryByRole('columnheader', { name: 'Beats RW' })).toBeNull()
-    expect(screen.getByText('Lower CRPS alone is not evidence; see the DM test.')).toBeInTheDocument()
+    expect(screen.getByText('Lower score alone is not evidence; see the Diebold Mariano test.')).toBeInTheDocument()
     expect(screen.getByTestId('significance-summary')).toHaveTextContent('0.05/3 = 0.0167')
 
     expect(screen.getByTestId('conformal-table')).toHaveTextContent('applied to 4 of 25 origins')
     expect(screen.getByTestId('pit-chart')).toBeInTheDocument()
     expect(screen.getByTestId('crps-horizon')).toBeInTheDocument()
     expect(screen.getAllByLabelText('Export PNG').length).toBeGreaterThanOrEqual(3)
-    expect(screen.getByLabelText('Export crps-leaderboard CSV')).toBeInTheDocument()
-    expect(screen.getByLabelText('Export crps-leaderboard PNG')).toBeInTheDocument()
+    expect(screen.getByLabelText('Export Full results table CSV')).toBeInTheDocument()
+    expect(screen.getByLabelText('Export Full results table PNG')).toBeInTheDocument()
   })
 
   it('drill-down pages through /origins for the selected model', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     await screen.findByTestId('origins-range')
     expect(mocks.origins).toHaveBeenLastCalledWith('run_fc_1', { model: 'drift', offset: 0, limit: 25 })
-    expect(screen.getByTestId('origins-range')).toHaveTextContent('Origins 1–25 of 60')
+    expect(screen.getByTestId('origins-range')).toHaveTextContent('Origins 1 to 25 of 60')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await waitFor(() => expect(screen.getByTestId('origins-range')).toHaveTextContent('Origins 26–50 of 60'))
+    await waitFor(() => expect(screen.getByTestId('origins-range')).toHaveTextContent('Origins 26 to 50 of 60'))
     expect(mocks.origins).toHaveBeenLastCalledWith('run_fc_1', { model: 'drift', offset: 25, limit: 25 })
-    fireEvent.change(screen.getByLabelText('Drill-down model'), { target: { value: 'random_walk' } })
+    fireEvent.change(screen.getByLabelText('Drill down model'), { target: { value: 'random_walk' } })
     await waitFor(() => expect(mocks.origins).toHaveBeenLastCalledWith('run_fc_1', { model: 'random_walk', offset: 0, limit: 25 }))
   })
 
   it('shows the API detail on a failed run', async () => {
     mocks.forecast.mockRejectedValue(new ApiError(422, 'no data for ZZZZ'))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     const err = await screen.findByTestId('error-state')
     expect(err).toHaveTextContent('no data for ZZZZ')
@@ -162,7 +162,7 @@ describe('Forecast view', () => {
   it('shows Cancelled (not an error) when a running forecast is cancelled', async () => {
     mocks.forecast.mockImplementation(() => new Promise(() => {}))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
     const c = await screen.findByTestId('cancelled')
@@ -174,7 +174,7 @@ describe('Forecast view', () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
     mocks.origins.mockRejectedValue(new ApiError(404, 'no per-origin records for run run_fc_1'))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     await waitFor(() => expect(screen.getByText(/no per-origin records for run run_fc_1/)).toBeInTheDocument())
   })
@@ -182,10 +182,10 @@ describe('Forecast view', () => {
   it('an empty result (no scores) renders without crashing', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([], { actual: [], actual_dates: [], series: [] }))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     await screen.findByTestId('forecast-results')
-    expect(screen.getByTestId('significance-summary')).toHaveTextContent('No Diebold-Mariano')
+    expect(screen.getByTestId('significance-summary')).toHaveTextContent('No Diebold Mariano')
     expect(screen.getByText('No price data')).toBeInTheDocument()
   })
 })
@@ -197,50 +197,50 @@ describe('Forecast view (Wave 8 redesign)', () => {
       { name: 'gru', available: true, description: 'GRU net' },
     ])
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /random_walk/ })
+    await screen.findByRole('checkbox', { name: /Random Walk/ })
     for (const g of ['Baselines', 'Statistical', 'Machine learning', 'Deep learning', 'Ensemble']) {
       expect(screen.getByRole('group', { name: `${g} models` })).toBeInTheDocument()
     }
     const deep = screen.getByRole('group', { name: 'Deep learning models' })
     expect(within(deep).getAllByText('slower: trains at every origin').length).toBeGreaterThanOrEqual(1) // gru is available
-    expect(within(deep).getByRole('checkbox', { name: 'lstm' })).toBeDisabled()
+    expect(within(deep).getByRole('checkbox', { name: 'LSTM Neural Network' })).toBeDisabled()
     expect(within(deep).getByText(/unavailable: needs torch/)).toBeInTheDocument()
     expect(screen.queryByTestId('deep-note')).toBeNull()
-    fireEvent.click(within(deep).getByRole('checkbox', { name: 'gru' }))
-    expect(screen.getByTestId('deep-note')).toHaveTextContent('gru: slower: trains at every origin')
+    fireEvent.click(within(deep).getByRole('checkbox', { name: 'GRU Neural Network' }))
+    expect(screen.getByTestId('deep-note')).toHaveTextContent('GRU Neural Network: slower: trains at every origin')
   })
 
   it('shows stat tiles, a ranked leaderboard with badges and plain-English DM phrases, and the honesty note', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, ARIMA, RW, LGBM]))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     await screen.findByTestId('forecast-results')
-    expect(screen.getByTestId('stat-best')).toHaveTextContent('drift')
+    expect(screen.getByTestId('stat-best')).toHaveTextContent('Drift')
     expect(screen.getByTestId('stat-beating')).toHaveTextContent('2 of 3')
     expect(screen.getByTestId('stat-significant')).toHaveTextContent('2 of 3')
     expect(screen.getByTestId('honesty-note')).toHaveTextContent('most models do not beat it')
     const vis = screen.getByTestId('leaderboard-visual')
     const rows = within(vis).getAllByRole('row')
     expect(rows).toHaveLength(5)
-    expect(rows[1]).toHaveTextContent('drift')
+    expect(rows[1]).toHaveTextContent('Drift')
     expect(rows[1]).toHaveTextContent('Beats random walk')
     expect(rows[1]).toHaveTextContent('significant at 5%')
-    expect(within(vis).getByText('lightgbm').closest('tr')).toHaveTextContent('not significant')
-    expect(within(vis).getByText('lightgbm').closest('tr')).toHaveTextContent('Does not beat it')
-    expect(within(vis).getByText('random_walk').closest('tr')).toHaveTextContent('Baseline')
+    expect(within(vis).getByText('Gradient Boosted Trees').closest('tr')).toHaveTextContent('not significant')
+    expect(within(vis).getByText('Gradient Boosted Trees').closest('tr')).toHaveTextContent('Does not beat it')
+    expect(within(vis).getByText('Random Walk').closest('tr')).toHaveTextContent('Baseline')
   })
 
   it('renders the quantile fan card; 3D is disabled with a reason when WebGL is missing (jsdom)', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     const fan = await screen.findByRole('region', { name: 'Quantile fan' })
     expect(within(fan).getByText('needs WebGL')).toBeInTheDocument()
     expect(within(fan).getByRole('radio', { name: /3D surface/ })).toBeDisabled()
     expect(within(fan).getByLabelText('Fan model')).toHaveValue('drift')
-    expect(within(fan).getByTestId('fan-2d')).toHaveAttribute('aria-label', expect.stringContaining('Quantile fan for drift'))
+    expect(within(fan).getByTestId('fan-2d')).toHaveAttribute('aria-label', expect.stringContaining('Quantile fan for Drift'))
   })
 
   it('the empty state offers a quick-start that runs a small real request', async () => {
@@ -258,7 +258,7 @@ describe('Forecast view 375 px layout (class/style checks; jsdom cannot measure)
   it('every grid level can shrink and only the table scrolls', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, ARIMA, RW, LGBM]))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     const res = await screen.findByTestId('forecast-results')
     const single = (el: HTMLElement) => {
@@ -269,19 +269,18 @@ describe('Forecast view 375 px layout (class/style checks; jsdom cannot measure)
     single(res)
     // The settings card is a Tailwind `grid min-w-0` form (no inline grid template).
     expect(screen.getByRole('form', { name: 'Forecast settings' }).className).toContain('min-w-0')
-    // Panels keep the inline single-column template; ChartCards and the leaderboard are `min-w-0` flex/scroll boxes.
+    // Panels are label tab plates (`min-w-0`) and the ranking table scrolls sideways inside its own ledger wrap.
     res.querySelectorAll('section').forEach((sec) => {
       const el = sec as HTMLElement
       if (el.getAttribute('data-testid') === 'warning-list') return
       if (el.style.gridTemplateColumns) single(el)
-      else expect(el.className).toContain('min-w-0')
+      else expect(el.className, el.getAttribute('aria-label') ?? el.id).toMatch(/min-w-0|plate-root|grid/)
     })
     const board = screen.getByTestId('leaderboard-visual')
     expect(board.className).toContain('overflow-x-auto')
     expect(board.style.maxWidth).toBe('100%')
     const scroller = within(screen.getByTestId('leaderboard')).getByRole('table').parentElement!
-    expect(scroller.className).toContain('overflow-x-auto')
-    expect(scroller.style.maxWidth).toBe('100%')
+    expect(scroller.className).toContain('ledger-wrap')
   })
 })
 
@@ -289,7 +288,7 @@ describe('Forecast view (Wave 9)', () => {
   it('submits the default request unchanged with Advanced closed', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     expect(screen.getByRole('button', { name: /Advanced/ })).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     await screen.findByTestId('forecast-results')
@@ -304,7 +303,7 @@ describe('Forecast view (Wave 9)', () => {
   it('keeps advanced fields in the DOM while closed and exposes the results sections', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
     render(<ForecastView />)
-    await screen.findByRole('checkbox', { name: /drift/ })
+    await screen.findByRole('checkbox', { name: /Drift/ })
     expect(screen.getByLabelText('Step (days)')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     await screen.findByTestId('forecast-results')

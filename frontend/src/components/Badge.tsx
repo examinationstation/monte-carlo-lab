@@ -4,14 +4,17 @@ import { Icon, type LucideIcon } from './icons'
 
 export type Tone = 'neutral' | 'accent' | 'up' | 'down' | 'warn' | 'info'
 
-/** Tailwind classes per tone: text colour, tinted background and hairline border (all token-based, AA in both themes). */
+/**
+ * Tailwind classes per tone: text colour, a SOLID tinted background (15% of the tone over the surface, so contrast does not
+ * depend on whatever glass or tint the badge sits on) and a hairline border. AA in both themes (tests/shell/tokens.test.ts).
+ */
 export const TONE_CLASS: Record<Tone, string> = {
-  neutral: 'text-muted bg-hover border-line-strong',
-  accent: 'text-accent bg-cyan/15 border-cyan/40',
-  up: 'text-up bg-up/15 border-up/35',
-  down: 'text-down bg-down/15 border-down/35',
-  warn: 'text-warn bg-warn/15 border-warn/40',
-  info: 'text-info bg-info/15 border-info/35',
+  neutral: 'text-muted bg-[color-mix(in_srgb,var(--text-dim)_12%,var(--surface))] border-line-strong',
+  accent: 'text-accent bg-[color-mix(in_srgb,var(--accent)_15%,var(--surface))] border-cyan/40',
+  up: 'text-up bg-[color-mix(in_srgb,var(--up)_15%,var(--surface))] border-up/35',
+  down: 'text-down bg-[color-mix(in_srgb,var(--down)_15%,var(--surface))] border-down/35',
+  warn: 'text-warn bg-[color-mix(in_srgb,var(--warn)_15%,var(--surface))] border-warn/40',
+  info: 'text-info bg-[color-mix(in_srgb,var(--info)_15%,var(--surface))] border-info/35',
 }
 
 /** Text colour class for a tone (used by StatTile values and icons). */
@@ -20,11 +23,11 @@ export const TONE_TEXT: Record<Tone, string> = {
 }
 
 /** Small status label: icon + text, rounded pill. */
-export function Badge({ tone = 'neutral', icon, children, title, className = '' }: { tone?: Tone; icon?: LucideIcon; children: ReactNode; title?: string; className?: string }) {
+export function Badge({ tone = 'neutral', icon, children, title, className = '', wrap = false }: { tone?: Tone; icon?: LucideIcon; children: ReactNode; title?: string; className?: string; /** Let long text wrap (default: one line). */ wrap?: boolean }) {
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold leading-5 ${TONE_CLASS[tone]} ${className}`}
+      className={`inline-flex max-w-full items-center gap-1 ${wrap ? 'whitespace-normal' : 'whitespace-nowrap'} rounded-[11px_4px_11px_4px] border px-2.5 py-0.5 text-xs font-semibold leading-5 ${TONE_CLASS[tone]} ${className}`}
     >
       {icon && <Icon icon={icon} size={12} />}
       {children}
@@ -44,7 +47,7 @@ export function SampleBadge({ className = '' }: { className?: string }) {
 /** The "research only" notice chip every page header carries. */
 export function AdviceChip() {
   return (
-    <Badge tone="neutral" icon={Info}>
+    <Badge tone="neutral" icon={Info} wrap>
       Research only · not investment advice
     </Badge>
   )
@@ -72,7 +75,7 @@ export function Chip({
     </>
   )
   const base = `inline-flex items-center gap-1 rounded-full border px-2.5 text-xs font-semibold leading-7 transition-colors ${mono ? 'font-mono' : ''}`
-  const look = selected ? 'border-cyan/60 bg-cyan/15 text-accent' : 'border-line-strong bg-transparent text-muted hover:border-cyan/50 hover:text-ink'
+  const look = selected ? 'border-cyan/60 bg-[color-mix(in_srgb,var(--accent)_15%,var(--surface))] text-accent' : 'border-line-strong bg-transparent text-muted hover:border-cyan/50 hover:text-ink'
   return (
     <span className="inline-flex items-center">
       {onClick ? (

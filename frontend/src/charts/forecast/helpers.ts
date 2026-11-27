@@ -1,4 +1,5 @@
 import type { Forecast } from '../../api/client'
+import { MISSING, fmtDate, metricName, minus, modelName, plainWords } from '../../lib/words'
 import { rowsToCsv } from '../common'
 
 export type Score = Forecast['scores'][number]
@@ -126,12 +127,12 @@ export function analyseSignificance(scores: readonly Score[], baseline = BASELIN
     }
   }
   const parts: string[] = []
-  if (m === 0) parts.push('No Diebold-Mariano test is available against random walk.')
-  else if (!anySig) parts.push('No significant difference from random walk (DM p ≥ 0.05 for every model).')
+  if (m === 0) parts.push('No Diebold Mariano test is available against random walk.')
+  else if (!anySig) parts.push('No significant difference from random walk (Diebold Mariano p value at or above 0.05 for every model).')
   if (m > 1 && threshold != null) {
     parts.push(
-      `Bonferroni-adjusted threshold for ${m} models: 0.05/${m} = ${threshold.toFixed(4)}. ` +
-        (survivors.length > 0 ? `Surviving: ${survivors.join(', ')}.` : 'No model survives the correction.'),
+      `Bonferroni adjusted threshold for ${m} models: 0.05/${m} = ${threshold.toFixed(4)}. ` +
+        (survivors.length > 0 ? `Surviving: ${survivors.map(modelName).join(', ')}.` : 'No model survives the correction.'),
     )
   }
   return { byModel, m, threshold, survivors, summary: parts.join(' ') }
@@ -155,19 +156,26 @@ export function allWarnings(f: Forecast): string[] {
   }
   ;(f.warnings ?? []).forEach(add)
   ;(f.data?.warnings ?? []).forEach(add)
-  for (const s of f.scores ?? []) (s.warnings ?? []).forEach((w) => add(`${s.model}: ${w}`))
-  return out
+  for (const s of f.scores ?? []) (s.warnings ?? []).forEach((w) => add(`${modelName(s.model)}: ${w}`))
+  return out.map((w) => plainWords(w, false))
 }
 
 // ------------------------------------------------------------------ number formatting
-export const fmt = (v: number | null | undefined, d = 4): string => (finite(v) ? v.toFixed(d) : '—')
-export const fmtPct = (v: number | null | undefined, d = 1): string => (finite(v) ? `${(v * 100).toFixed(d)}%` : '—')
-export const fmtP = (v: number | null | undefined): string => (finite(v) ? (v < 0.0001 ? '<0.0001' : v.toFixed(4)) : '—')
+export const fmt = (v: number | null | undefined, d = 4): string => (finite(v) ? minus(v.toFixed(d)) : MISSING)
+export const fmtPct = (v: number | null | undefined, d = 1): string => (finite(v) ? minus(`${(v * 100).toFixed(d)}%`) : MISSING)
+export const fmtP = (v: number | null | undefined): string => (finite(v) ? (v < 0.0001 ? '<0.0001' : v.toFixed(4)) : MISSING)
+
+/** Short full word description of a run for the gallery caption, for example "4 models, 5 day horizon". */
+export function forecastRunLabel(f: Pick<Forecast, 'scores' | 'request'>): string {
+  const n = f.scores?.length ?? 0
+  return `${n} ${n === 1 ? 'model' : 'models'}, ${f.request?.horizon_days ?? 'unknown'} day horizon`
+}
 
 // ------------------------------------------------------------------ leaderboard table
 export const LEADERBOARD_HEADERS = [
-  'Model', 'CRPS', 'RMSE', 'MAE', 'MAPE %', 'Directional acc.', 'Cov 90 (exp 0.90)', 'Cov 50 (exp 0.50)',
-  'Winkler 90', 'DM stat', 'DM p', 'Lower CRPS than RW', 'vs random walk',
+  'Model', metricName('crps'), metricName('rmse'), metricName('mae'), `${metricName('mape')} (percent)`, metricName('directional_accuracy'),
+  'Coverage of the 90 percent band (expected 0.90)', 'Coverage of the 50 percent band (expected 0.50)',
+  metricName('winkler90'), 'Diebold Mariano statistic', 'Diebold Mariano p value', 'Lower score than Random Walk', 'Verdict against Random Walk',
 ]
 
 export function sortScores(scores: readonly Score[]): Score[] {
@@ -180,7 +188,7 @@ export function sortScores(scores: readonly Score[]): Score[] {
 
 export function beatsLabel(s: Score): string {
   if (s.model === BASELINE) return 'baseline'
-  if (s.beats_random_walk == null) return '—'
+  if (s.beats_random_walk == null) return MISSING
   return s.beats_random_walk ? 'Yes' : 'No'
 }
 
@@ -189,7 +197,7 @@ export function leaderboardRows(scores: readonly Score[], sig: SignificanceRepor
     const g = sig.byModel[s.model]
     const label = g ? g.label + (g.kind === 'better' && sig.m > 1 ? (g.survivesBonferroni ? ' (survives Bonferroni)' : ' (fails Bonferroni)') : '') : ''
     return [
-      s.model, fmt(s.crps), fmt(s.rmse), fmt(s.mae), fmt(s.mape, 2), fmtPct(s.directional_accuracy),
+      modelName(s.model), fmt(s.crps), fmt(s.rmse), fmt(s.mae), fmt(s.mape, 2), fmtPct(s.directional_accuracy),
       fmt(s.coverage90, 3), fmt(s.coverage50, 3), fmt(s.winkler90), fmt(s.dm_stat, 3), fmtP(s.dm_pvalue), beatsLabel(s), label,
     ]
   })
@@ -209,7 +217,7 @@ export function leaderboardCsv(scores: readonly Score[], sig: SignificanceReport
 }
 
 export function conformalRows(scores: readonly Score[], requested: boolean): string[][] {
-  return scores.map((s) => [s.model, conformalStatus(s, requested)])
+  return scores.map((s) => [modelName(s.model), conformalStatus(s, requested)])
 }
 
 // ------------------------------------------------------------------ chart CSVs
@@ -317,12 +325,14 @@ export function parseOrigins(raw: unknown, model: string): OriginsPage | null {
   }
 }
 
-export const ORIGIN_HEADERS = ['Origin', 'Actual (cum. log return)', 'Point (cum. log return)', 'Error', 'CRPS', 'PIT']
+export const ORIGIN_HEADERS = [
+  'Forecast origin', 'Actual (cumulative log return)', 'Point forecast (cumulative log return)', 'Error', metricName('crps'), 'Probability integral transform',
+]
 
 export function originTableRows(rows: readonly OriginRow[]): string[][] {
   return rows.map((r) => [
-    r.origin.slice(0, 10), fmt(r.actual, 5), fmt(r.point, 5),
-    r.actual != null && r.point != null ? fmt(r.actual - r.point, 5) : '—', fmt(r.crps, 5), fmt(r.pit, 3),
+    fmtDate(r.origin.slice(0, 10), 'short'), fmt(r.actual, 5), fmt(r.point, 5),
+    r.actual != null && r.point != null ? fmt(r.actual - r.point, 5) : MISSING, fmt(r.crps, 5), fmt(r.pit, 3),
   ])
 }
 

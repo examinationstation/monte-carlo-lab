@@ -92,7 +92,7 @@ export function SymbolPicker({
           spellCheck={false}
           placeholder="Ticker"
           value={text}
-          className="field num w-36 pl-9 font-semibold uppercase sm:w-44"
+          className="field num w-28 pl-9 font-semibold uppercase min-[420px]:w-36 sm:w-44"
           onChange={(e) => {
             setDraft(e.target.value.toUpperCase())
             setOpen(true)

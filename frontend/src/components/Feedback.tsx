@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Button } from './Button'
 import { formatDuration, useElapsedSeconds } from './hooks'
 import { Icon, type LucideIcon } from './icons'
-import { Reveal } from './motion/Reveal'
+import { Plate } from './Plate'
 import { Tilt } from './motion/Tilt'
 
 const shimmer: CSSProperties = {
@@ -47,25 +47,25 @@ export function EmptyState({
   testId?: string
 }) {
   return (
-    <Reveal>
-    <Tilt max={2.5} className="glass grid place-items-center gap-3 px-6 py-10 text-center" data-testid={testId}>
-      <span className="grid size-14 place-items-center rounded-2xl border border-line-strong bg-hover text-accent" aria-hidden="true">
-        <Icon icon={icon} size={26} />
-      </span>
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {hint != null && <p className="max-w-prose text-sm text-muted">{hint}</p>}
-      {actions && actions.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-2 pt-1">
-          {actions.map((a, i) => (
-            <Button key={a.label} variant={a.variant ?? (i === 0 ? 'primary' : 'secondary')} icon={a.icon} onClick={a.onClick}>
-              {a.label}
-            </Button>
-          ))}
-        </div>
-      )}
-      {action}
+    <Tilt max={2.5} className="min-w-0" data-testid={testId}>
+      <Plate as="div" flat tone="accent" bodyClassName="place-items-center gap-3 !px-6 !py-10 text-center">
+        <span className="coin !size-16" aria-hidden="true">
+          <Icon icon={icon} size={28} />
+        </span>
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {hint != null && <p className="max-w-prose text-sm text-muted">{hint}</p>}
+        {actions && actions.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            {actions.map((a, i) => (
+              <Button key={a.label} variant={a.variant ?? (i === 0 ? 'primary' : 'secondary')} icon={a.icon} onClick={a.onClick}>
+                {a.label}
+              </Button>
+            ))}
+          </div>
+        )}
+        {action}
+      </Plate>
     </Tilt>
-    </Reveal>
   )
 }
 
@@ -127,13 +127,14 @@ export function JobProgress({ pct, stage, onCancel, cancelling, estSeconds, labe
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={known ? Math.round(v) : undefined}
-          className="h-2 overflow-hidden rounded-full bg-hover"
+          className="h-3 overflow-hidden rounded-full border border-line-strong bg-hover shadow-[inset_0_2px_4px_rgb(0_0_0/0.35)]"
         >
           <div
             className="h-full rounded-full"
             style={{
               width: known ? `${v}%` : '35%',
-              background: 'var(--grad)',
+              background: 'linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent 55%), var(--grad)',
+              boxShadow: '0 0 12px -2px var(--accent-1)',
               transition: 'width 0.25s ease',
               animation: known ? undefined : 'omega-pulse 1.2s ease-in-out infinite',
             }}
@@ -162,8 +163,10 @@ export function ProgressBar(props: { pct: number | null; stage?: string; onCance
 export function Notice({ children, icon = CircleSlash, testId, role = 'status' }: { children: ReactNode; icon?: LucideIcon; testId?: string; role?: 'status' | 'alert' }) {
   return (
     <div role={role} data-testid={testId} className="glass flex items-start gap-3 p-4 text-sm text-muted">
-      <Icon icon={icon} size={18} className="mt-0.5 shrink-0 text-accent" />
-      <div className="min-w-0">{children}</div>
+      <span className="coin !size-8 shrink-0" aria-hidden="true">
+        <Icon icon={icon} size={15} />
+      </span>
+      <div className="min-w-0 self-center">{children}</div>
     </div>
   )
 }

@@ -41,11 +41,12 @@ const run = () => fireEvent.click(screen.getByRole('button', { name: 'Run backte
 describe('form generation', () => {
   it('generates strategy params, mode params and costs from the catalogue', async () => {
     await ready()
-    expect(screen.getByLabelText('fast')).toHaveValue(50)
-    expect(screen.getByLabelText('slow')).toHaveValue(200)
-    expect(screen.getByLabelText('train_bars')).toHaveValue(504)
-    expect(screen.getByLabelText('scheme')).toHaveValue('rolling')
-    expect(screen.getByLabelText('param_grid (JSON)')).toHaveValue('{}')
+    expect(screen.getByLabelText('Fast Window')).toHaveValue(50)
+    expect(screen.getByLabelText('Slow Window')).toHaveValue(200)
+    expect(screen.getByLabelText('Training Bars')).toHaveValue(504)
+    expect(screen.getByLabelText('Window Scheme')).toHaveValue('rolling')
+    expect(screen.getByTestId('grid-editor')).toBeInTheDocument() // the parameter grid is a structured editor, not a JSON box
+    expect(within(screen.getByTestId('grid-row-fast')).getByText('No values: the default is used.')).toBeInTheDocument()
     expect(screen.getByLabelText('Notional (account size)')).toHaveValue(100000)
     expect(screen.getByText(/depends on notional versus the asset/)).toBeInTheDocument()
     expect(screen.getByText(/Window sizes are in rows/)).toBeInTheDocument()
@@ -53,10 +54,10 @@ describe('form generation', () => {
   it('switching strategy regenerates params; string params are selects', async () => {
     await ready()
     fireEvent.change(screen.getByLabelText('Strategy'), { target: { value: 'bollinger' } })
-    expect(screen.queryByLabelText('fast')).toBeNull()
-    expect(screen.getByLabelText('period')).toHaveValue(20)
-    const sel = screen.getByLabelText('mode', { selector: 'select' })
-    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['breakout', 'reversion'])
+    expect(screen.queryByLabelText('Fast Window')).toBeNull()
+    expect(screen.getByLabelText('Period')).toHaveValue(20)
+    const sel = screen.getByLabelText('Band Mode', { selector: 'select' })
+    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['Breakout', 'Reversion'])
   })
   it('allow short is disabled with a tooltip unless uses_short', async () => {
     await ready()
@@ -69,10 +70,10 @@ describe('form generation', () => {
   it('mode change regenerates mode params; stress lists scenarios; split shows the warning', async () => {
     await ready()
     fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'stress' } })
-    expect(screen.getByLabelText(/COVID-19 crash/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/COVID 19 crash/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'split' } })
     expect(screen.getByTestId('split-warning')).toHaveTextContent(/Least trustworthy/)
-    expect(screen.getByLabelText('train_fraction')).toHaveValue(0.7)
+    expect(screen.getByLabelText('Training Fraction')).toHaveValue(0.7)
   })
 })
 
@@ -81,33 +82,33 @@ describe('pickers and help', () => {
     await ready()
     const cards = screen.getByRole('radiogroup', { name: 'Strategy cards' })
     expect(within(cards).getAllByRole('radio')).toHaveLength(4)
-    expect(within(cards).getByRole('radio', { name: /sma_cross/ })).toHaveAttribute('aria-checked', 'true')
-    expect(cards).toHaveTextContent(/Hold while the fast average beats the slow one/)
-    fireEvent.click(within(cards).getByRole('radio', { name: /bollinger/ }))
+    expect(within(cards).getByRole('radio', { name: /Moving Average Crossover/ })).toHaveAttribute('aria-checked', 'true')
+    expect(cards).toHaveTextContent(/Long when the fast moving average is above the slow one/)
+    fireEvent.click(within(cards).getByRole('radio', { name: /Bollinger Bands/ }))
     expect(screen.getByLabelText('Strategy')).toHaveValue('bollinger')
-    expect(screen.getByLabelText('period')).toHaveValue(20)
+    expect(screen.getByLabelText('Period')).toHaveValue(20)
   })
   it('mode cards are grouped, explained and drive the Mode select', async () => {
     await ready()
     const cards = screen.getByRole('radiogroup', { name: 'Validation mode cards' })
-    expect(within(cards).getByText('Out-of-sample tests')).toBeInTheDocument()
+    expect(within(cards).getByText('Out of sample tests')).toBeInTheDocument()
     expect(within(cards).getByText('Simulated paths')).toBeInTheDocument()
     expect(within(cards).getByText('Significance and stress')).toBeInTheDocument()
-    fireEvent.click(within(cards).getByRole('radio', { name: /Monte Carlo paths/ }))
+    fireEvent.click(within(cards).getByRole('radio', { name: /Monte Carlo Paths/ }))
     expect(screen.getByLabelText('Mode')).toHaveValue('mc_paths')
-    expect(screen.getByLabelText('n_paths')).toHaveValue(200)
+    expect(screen.getByLabelText('Number of Paths')).toHaveValue(200)
   })
   it('costs and sizing are collapsible and closed by default', async () => {
     await ready()
     expect(screen.getByTestId('costs-section')).not.toHaveAttribute('open')
     expect(screen.getByTestId('sizing-section')).not.toHaveAttribute('open')
-    expect(screen.getByTestId('costs-section')).toHaveTextContent('1 bps commission')
+    expect(screen.getByTestId('costs-section')).toHaveTextContent('1 basis points commission')
   })
   it('every metric has a plain-English tooltip', () => {
     render(<MetricGrid r={makeResult()} />)
     for (const [label, text] of [
       ['Sharpe', /per unit of risk/], ['PSR', /chance that the true Sharpe/], ['DSR', /how many variations were tried/],
-      ['MinTRL (bars)', /how many bars of history/], ['PBO', /bottom half out of sample/], ['Max drawdown', /deepest peak-to-trough/], ['Turnover', /traded per year/],
+      ['MinTRL (bars)', /how many bars of history/], ['PBO', /bottom half out of sample/], ['Max drawdown', /deepest fall from a peak to a trough/], ['Turnover', /traded per year/],
     ] as const) {
       expect(screen.getAllByText(text).length, label).toBeGreaterThanOrEqual(1)
     }
@@ -175,7 +176,7 @@ describe('states', () => {
     expect(spy).toHaveBeenCalledOnce()
     const sent = spy.mock.calls[0][0] as unknown as Record<string, unknown>
     expect(sent.strategy).toBe('sma_cross')
-    expect(screen.getByTestId('headline-period')).toHaveTextContent(/OOS-stitched/)
+    expect(screen.getByTestId('headline-period')).toHaveTextContent(/Out of sample folds joined end to end/)
   })
 })
 
@@ -222,38 +223,38 @@ describe('results', () => {
   })
   it('cpcv: label, PBO gauge zone, logit histogram, DSR dash with the warning, null net returns', () => {
     render(<Results r={cpcvResult()} />)
-    expect(screen.getByTestId('headline-period')).toHaveTextContent('Path 0 of CPCV (one of 5 paths)')
-    expect(screen.getByTestId('pbo-zone')).toHaveTextContent('PBO 0.62: Likely overfit')
+    expect(screen.getByTestId('headline-period')).toHaveTextContent('Path 0 of Combinatorial Purged Cross Validation (one of 5 paths)')
+    expect(screen.getByTestId('pbo-zone')).toHaveTextContent('Probability of Backtest Overfitting 0.62: Likely overfit')
     expect(screen.getByTestId('bt-pbo-hist')).toBeInTheDocument()
-    expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('CPCV path Sharpes')
+    expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('Cross validation path Sharpes')
     expect(screen.getByTestId('dsr-note')).toHaveTextContent('Deflated Sharpe unavailable: only 1 trial logged.')
-    const dsr = screen.getAllByTestId('metric-card').find((c) => c.textContent?.startsWith('DSR'))!
-    expect(dsr).toHaveTextContent('—')
-    // folds: net_return null -> dash
+    const dsr = screen.getAllByTestId('metric-card').find((c) => c.textContent?.startsWith('Deflated Sharpe Ratio'))!
+    expect(dsr).toHaveTextContent('Not available')
+    // folds: net_return null reads Not available
     const rows = within(screen.getByRole('table', { name: 'Folds' })).getAllByRole('row')
-    expect(rows[1]).toHaveTextContent('—')
+    expect(rows[1]).toHaveTextContent('Not available')
     // warnings are listed
     expect(screen.getByText(/only 1 trial logged/, { selector: 'li' })).toBeInTheDocument()
   })
   it('permutation: title, observed Sharpe and p-value', () => {
     render(<Results r={permutationResult()} />)
     expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('Null distribution (shuffled)')
-    expect(screen.getByTestId('perm-summary')).toHaveTextContent('Observed Sharpe 0.80; p-value 0.034')
+    expect(screen.getByTestId('perm-summary')).toHaveTextContent('Observed Sharpe 0.80; p value 0.034')
   })
   it('mc_paths: bands, ruin probability and drawdown quantiles', () => {
     render(<Results r={mcResult()} />)
-    expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('Synthetic-path Sharpes')
+    expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('Synthetic path Sharpes')
     expect(screen.getByTestId('bt-bands')).toBeInTheDocument()
     const risk = screen.getByTestId('mc-risk')
     expect(risk).toHaveTextContent('7.0%')
     expect(risk).toHaveTextContent('−45.0%')
   })
-  it('stress: table with nulls as dashes', () => {
+  it('stress: table with missing values read Not available', () => {
     render(<Results r={stressResult()} />)
     const t = screen.getByRole('table', { name: 'Stress windows' })
-    expect(t).toHaveTextContent('covid_2020')
+    expect(t).toHaveTextContent('Covid 2020')
     expect(t).toHaveTextContent('−12.0%')
-    expect(within(t).getAllByText('—').length).toBeGreaterThanOrEqual(3)
+    expect(within(t).getAllByText('Not available').length).toBeGreaterThanOrEqual(3)
   })
   it('split result shows the least-trustworthy warning', () => {
     render(<Results r={makeResult({ mode: 'split' })} />)
@@ -268,17 +269,17 @@ describe('results', () => {
 })
 
 describe('metrics with nulls', () => {
-  it('renders an em dash for every undefined metric', () => {
+  it('reads Not available for every undefined metric', () => {
     const base = makeResult()
     const nulls = Object.fromEntries(Object.entries(base.metrics).map(([k, v]) => [k, typeof v === 'number' && ['n_trades', 'n_obs', 'n_trials'].includes(k) ? v : null]))
     render(<MetricGrid r={makeResult({ metrics: nulls as BacktestResult['metrics'] })} />)
-    const dashes = screen.getAllByTestId('metric-card').filter((c) => c.textContent?.includes('—'))
+    const dashes = screen.getAllByTestId('metric-card').filter((c) => c.textContent?.includes('Not available'))
     expect(dashes.length).toBeGreaterThanOrEqual(20)
     expect(screen.getByTestId('dsr-note')).toHaveTextContent(/undefined/)
   })
   it('MinTRL compares to n_obs', () => {
     render(<MetricGrid r={makeResult()} />)
-    expect(screen.getByText('500 vs 1000 obs')).toBeInTheDocument()
+    expect(screen.getByText('500 vs 1000 observations')).toBeInTheDocument()
     expect(screen.getByTestId('mintrl-note')).toHaveTextContent('long enough')
     cleanup()
     const r = makeResult()
@@ -288,7 +289,7 @@ describe('metrics with nulls', () => {
   it('explains the three n_trials', () => {
     render(<MetricGrid r={makeResult()} />)
     expect(screen.getByTestId('ntrials-explain').querySelectorAll('li')).toHaveLength(3)
-    expect(screen.getByText('n_trials logged').closest('[data-testid="metric-card"]')).toHaveAttribute('title', expect.stringMatching(/three meanings/))
+    expect(screen.getByText('Number of Trials Logged').closest('[data-testid="metric-card"]')).toHaveAttribute('title', expect.stringMatching(/three meanings/))
   })
 })
 
@@ -296,11 +297,11 @@ describe('PBO gauge and tables', () => {
   it.each([[0.1, 'Low'], [0.35, 'Moderate'], [0.8, 'Likely overfit']])('zone for %s', (v, label) => {
     render(<PboGauge pbo={v} />)
     expect(screen.getByTestId('pbo-zone')).toHaveTextContent(label)
-    expect(screen.getByLabelText('PBO zones')).toHaveTextContent('Moderate (0.2 – 0.5)')
+    expect(screen.getByLabelText('Overfitting zones')).toHaveTextContent('Moderate (0.2 to 0.5)')
   })
-  it('null PBO renders a dash', () => {
+  it('null Probability of Backtest Overfitting reads Not available', () => {
     render(<PboGauge pbo={null} />)
-    expect(screen.getByTestId('pbo-zone')).toHaveTextContent('PBO: —')
+    expect(screen.getByTestId('pbo-zone')).toHaveTextContent('Probability of Backtest Overfitting: Not available')
   })
   it('virtualises 500 CPCV folds', () => {
     render(<FoldsTable folds={makeFolds(500)} />)

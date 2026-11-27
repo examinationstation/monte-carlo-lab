@@ -1,4 +1,4 @@
-﻿import { usePlotly, type PlotSpec } from './usePlotly'
+import { usePlotly, type PlotSpec } from './usePlotly'
 import { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha } from './plotTheme'
 import { ALIGNED_MARGIN, PlotFrame, bandTraces, rowsToCsv, sortQuantileKeys } from './common'
 
@@ -25,8 +25,8 @@ export function volFanFigure(p: VolFanProps): PlotSpec | null {
       hovermode: 'x unified',
       showlegend: false,
       margin: ALIGNED_MARGIN,
-      title: { text: 'Annualised volatility', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
-      xaxis: { ...base.xaxis, type: 'date', automargin: false, ...(p.xRange ? { range: p.xRange } : {}) },
+      title: { text: 'Volatility as a yearly figure', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
+      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y', automargin: false, ...(p.xRange ? { range: p.xRange } : {}) },
       yaxis: { ...base.yaxis, automargin: false, ticksuffix: '%', tickformat: '.0f', rangemode: 'tozero', gridcolor: withAlpha(t.text, 0.08) },
       uirevision: 'vol',
     },

@@ -51,7 +51,7 @@ export function engineMetrics(r: SimResult): EngineMetrics {
 export type Verdict = 'better' | 'worse' | 'not_significant' | 'baseline' | 'unavailable'
 
 /**
- * A row is "better than random walk" only when the Diebold-Mariano p-value is below 0.05
+ * A row is "better than random walk" only when the Diebold Mariano p value is below 0.05
  * AND its CRPS is lower. Significantly worse is reported as such. Everything else is "not significant".
  */
 export function dmVerdict(s: Forecast['scores'][number]): Verdict {
@@ -66,7 +66,7 @@ export const VERDICT_TEXT: Record<Verdict, string> = {
   worse: 'Significantly worse than random walk',
   not_significant: 'Not significantly different from a random walk',
   baseline: 'Baseline',
-  unavailable: 'DM test unavailable',
+  unavailable: 'Diebold Mariano test unavailable',
 }
 
 /** Binomial SE of a coverage estimate (origins overlap, so the true SE is larger). */

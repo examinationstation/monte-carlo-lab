@@ -49,20 +49,31 @@ export function Advanced({ title = 'Advanced', hint, persistKey, defaultOpen = f
       return !o
     })
   return (
-    <div className={`min-w-0 rounded-control border border-line ${className}`} data-advanced={open ? 'open' : 'closed'}>
+    <div className={`drawer ${className}`} data-advanced={open ? 'open' : 'closed'}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panel}
         onClick={toggle}
-        className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-control border-0 bg-transparent px-3 text-left text-sm font-semibold text-ink hover:bg-hover"
+        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[inherit] border-0 bg-transparent px-3.5 text-left text-sm font-semibold text-ink hover:bg-hover"
       >
-        <Icon icon={ChevronDown} size={16} className={`text-accent transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover shadow-[inset_0_1px_2px_rgb(0_0_0/0.3)]">
+          <Icon icon={ChevronDown} size={15} className={`text-accent transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </span>
         <span>{title}</span>
         {hint != null && <span className="min-w-0 truncate text-xs font-normal text-muted">{hint}</span>}
       </button>
-      <div id={panel} hidden={!open} className={open ? 'omega-adv-open grid min-w-0 gap-5 border-t border-line p-3' : undefined}>
-        {children}
+      {/* The drawer slides open inside its plate (grid rows 0fr to 1fr, a keyframe animation). The children stay mounted; closed, the panel is hidden. */}
+      <div className="drawer-grid" data-open={open}>
+        <div className="drawer-inner">
+          <div
+            id={panel}
+            hidden={!open}
+            className="grid min-w-0 gap-5 border-t border-dashed border-line-strong p-3.5"
+          >
+            {children}
+          </div>
+        </div>
       </div>
     </div>
   )

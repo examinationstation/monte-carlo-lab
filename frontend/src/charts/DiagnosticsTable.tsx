@@ -1,6 +1,7 @@
-import { Download } from 'lucide-react'
+import { Download, Table2 } from 'lucide-react'
 import { IconButton } from '../components/Button'
-﻿import type { CSSProperties } from 'react'
+import { TableCard } from '../components/TableCard'
+import { MISSING, minus, paramName, plainWords } from '../lib/words'
 import { downloadText, rowsToCsv } from './common'
 
 export interface DiagnosticsTableProps {
@@ -8,6 +9,12 @@ export interface DiagnosticsTableProps {
   diagnostics?: Record<string, unknown> | null
   /** 252 equities, 365 crypto: from DataInfo.periods_per_year */
   periodsPerYear: number
+  /** Show the SAMPLE badge (data.is_sample from the API). */
+  isSample?: boolean
+  /** Ticker as the user typed it, for the gallery caption. */
+  symbol?: string
+  /** Short full word description of the run, for the gallery caption. */
+  runLabel?: string
 }
 
 export interface Annualised {
@@ -51,16 +58,16 @@ export function fmtNum(x: number): string {
 }
 
 export function fmtValue(v: unknown): string {
-  if (v === null || v === undefined) return '—'
+  if (v === null || v === undefined) return MISSING
   if (typeof v === 'number') return Number.isFinite(v) ? fmtNum(v) : String(v)
   if (typeof v === 'boolean') return v ? 'true' : 'false'
-  if (typeof v === 'string') return v
+  if (typeof v === 'string') return plainWords(v, false)
   if (Array.isArray(v)) {
     const shown = v.slice(0, 8).map(fmtValue).join(', ')
     return `[${shown}${v.length > 8 ? `, … (${v.length})` : ''}]`
   }
   if (typeof v === 'object') {
-    const s = Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}: ${fmtValue(x)}`).join(', ')
+    const s = Object.entries(v as Record<string, unknown>).map(([k, x]) => `${plainWords(k, false)}: ${fmtValue(x)}`).join(', ')
     return `{${s.length > 140 ? s.slice(0, 140) + '…' : s}}`
   }
   return String(v)
@@ -69,7 +76,7 @@ export function fmtValue(v: unknown): string {
 export function fmtAnnualised(a: Annualised): string {
   const one = (x: number) => `${(x * 100).toFixed(2)}%`
   const v = Array.isArray(a.value) ? `[${a.value.slice(0, 8).map(one).join(', ')}${a.value.length > 8 ? ', …' : ''}]` : one(a.value)
-  return a.kind === 'vol' ? `${v} vol` : `${v}/yr`
+  return a.kind === 'vol' ? `${v} volatility` : `${v} a year`
 }
 
 export interface DiagRow {
@@ -99,44 +106,44 @@ export function diagnosticsCsv(rows: DiagRow[]): string {
   return rowsToCsv([['section', 'key', 'value', 'annualised'], ...rows.map((r) => [r.section, r.key, r.value, r.annualised ?? ''])])
 }
 
-export function DiagnosticsTable({ params, diagnostics, periodsPerYear }: DiagnosticsTableProps) {
+/** A number written with a true minus sign, also inside an exponent ("1.2e−5"). */
+const show = (s: string) => minus(s.replace(/e-(\d)/g, 'e−$1'))
+
+const COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'kind', label: 'Kind' },
+  { key: 'value', label: 'Value in daily units', align: 'right' as const },
+  { key: 'yearly', label: 'Yearly figure', align: 'right' as const },
+]
+
+/** The fitted parameters and the run diagnostics as a ledger (a prediction table in the gallery). */
+export function DiagnosticsTable({ params, diagnostics, periodsPerYear, isSample, symbol, runLabel }: DiagnosticsTableProps) {
   const rows = diagnosticRows(params, diagnostics, periodsPerYear)
-  if (rows.length === 0) {
-    return (
-      <div data-testid="diagnostics-empty" style={{ padding: 16, color: 'var(--text-dim)', textAlign: 'center' }}>
-        No parameters yet
-      </div>
-    )
-  }
-  const th: CSSProperties = { textAlign: 'left', padding: '4px 8px', color: 'var(--text-dim)', fontWeight: 500, borderBottom: '1px solid var(--panel-border)' }
-  const td: CSSProperties = { padding: '3px 8px', verticalAlign: 'top', fontVariantNumeric: 'tabular-nums' }
+  const ledger = rows.map((r) => ({
+    name: paramName(r.key),
+    kind: r.section === 'params' ? 'Fitted parameter' : 'Diagnostic',
+    value: show(r.value),
+    yearly: r.annualised ? show(r.annualised) : null,
+  }))
   return (
-    <div data-testid="diagnostics-table" style={{ overflowX: 'auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 8px', gap: 6, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
-          Annualised: vol × √{periodsPerYear}, drift × {periodsPerYear}
-        </span>
-        <IconButton icon={Download} size="sm" label="Export CSV" tip="Download the diagnostics as CSV" onClick={() => downloadText(diagnosticsCsv(rows), 'diagnostics.csv')} />
-      </div>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, color: 'var(--text)' }}>
-        <thead>
-          <tr>
-            <th style={th}>Key</th>
-            <th style={th}>Value (daily)</th>
-            <th style={th}>Annualised</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={`${r.section}.${r.key}`}>
-              <td style={{ ...td, color: r.section === 'params' ? 'var(--text)' : 'var(--text-dim)' }}>{r.key}</td>
-              <td style={td} title={r.value}>{r.value}</td>
-              <td style={{ ...td, color: 'var(--accent)' }}>{r.annualised ?? ''}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div data-testid={rows.length === 0 ? 'diagnostics-empty' : 'diagnostics-table'}>
+      <TableCard
+        title="Fitted parameters and diagnostics"
+        subtitle={`Yearly figures: volatility times the square root of ${periodsPerYear}, drift times ${periodsPerYear}.`}
+        icon={Table2}
+        columns={COLUMNS}
+        rows={ledger}
+        isSample={isSample}
+        collect={rows.length > 0}
+        galleryOrigin={{ symbol, runLabel }}
+        emptyText="No parameters yet"
+        maxHeight={360}
+        toolbar={
+          rows.length > 0 ? (
+            <IconButton icon={Download} size="sm" label="Export CSV" tip="Download the diagnostics as a CSV file" onClick={() => downloadText(diagnosticsCsv(rows), 'diagnostics.csv')} />
+          ) : undefined
+        }
+      />
     </div>
   )
 }
-

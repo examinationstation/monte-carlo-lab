@@ -77,7 +77,7 @@ describe('calibration map maths', () => {
     expect(pts[2].bandWidth).toBeCloseTo(0.1, 12)
     expect(has3d(pts)).toBe(true)
     expect(has3d(calibrationPoints(makeForecast([{ model: 'mc:gbm' }, { model: 'mc:garch' }]))) ).toBe(false) // no series
-    expect(calibrationSummary(pts)).toContain('Lowest CRPS 0.0200 (mc:gbm)')
+    expect(calibrationSummary(pts)).toContain('Lowest Continuous Ranked Probability Score 0.0200 (Monte Carlo Geometric Brownian Motion)')
   })
   it('3D figure: one labelled scatter3d trace per family with CRPS, coverage error and band width in percent', () => {
     const pts = calibrationPoints(forecastWithBands())
@@ -85,12 +85,12 @@ describe('calibration map maths', () => {
     expect(f.data.every((d) => d.type === 'scatter3d')).toBe(true)
     expect(f.data.map((d) => d.name)).toEqual(['Baseline', 'Diffusion and jumps', 'GARCH volatility'])
     const gbm = f.data.find((d) => d.name === 'Diffusion and jumps')
-    expect(gbm.text).toEqual(['mc:gbm'])
+    expect(gbm.text).toEqual(['Monte Carlo Geometric Brownian Motion'])
     expect(gbm.x[0]).toBe(0.02)
     expect(gbm.y[0]).toBeCloseTo(2, 9) // 0.02 -> 2 percentage points
     expect(gbm.z[0]).toBeCloseTo(20, 9) // 0.2 -> 20 %
     expect(new Set(f.data.map((d) => d.marker.color)).size).toBe(3) // one colour per family
-    expect(f.layout.scene.xaxis.title.text).toMatch(/CRPS/)
+    expect(f.layout.scene.xaxis.title.text).toMatch(/Probability Score/)
     expect(f.layout.scene.zaxis.title.text).toMatch(/band width/)
   })
   it('falls back to the 2D scatter without WebGL or without band widths, sizing markers by band width', () => {
@@ -122,7 +122,7 @@ describe('Engine Compare calibration 3D toggle', () => {
   it('switches to a 3D scatter when WebGL exists, and shows the camera reset button', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ({})) as unknown as HTMLCanvasElement['getContext'])
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
+    await screen.findByLabelText('Geometric Brownian Motion')
     fireEvent.click(screen.getByText('Run calibration'))
     await screen.findByTestId('calibration-map')
     const lastTypes = () => {
@@ -140,7 +140,7 @@ describe('Engine Compare calibration 3D toggle', () => {
   it('disables 3D without WebGL and keeps the 2D map', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => null) as unknown as HTMLCanvasElement['getContext'])
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
+    await screen.findByLabelText('Geometric Brownian Motion')
     fireEvent.click(screen.getByText('Run calibration'))
     await screen.findByTestId('calibration-map')
     expect(screen.getByRole('radio', { name: '3D scatter' })).toBeDisabled()

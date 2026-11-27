@@ -42,18 +42,18 @@ afterEach(() => {
 describe('console', () => {
   test('shows the wave table, progress strip, next step and decisions count', async () => {
     render(<ConsoleView />)
-    const table = await screen.findByRole('table', { name: 'Wave status from docs/PLAN.md' })
+    const table = await screen.findByRole('table', { name: 'Wave status from the project plan' })
     expect(within(table).getByText('Wave 5a')).toBeInTheDocument()
     expect(within(table).getByText('Verifier PASS')).toBeInTheDocument()
     expect(screen.getByTestId('wave-progress')).toHaveTextContent('2 of 3 waves done')
     expect(screen.getByRole('img', { name: '2 of 3 waves done' })).toBeInTheDocument()
-    expect(screen.getByText(/NEXT: w5-history-console/)).toBeInTheDocument()
+    expect(screen.getByText(/NEXT: w5 history console/)).toBeInTheDocument()
     expect(screen.getByTestId('decisions-count')).toHaveTextContent('42')
   })
 
-  test('says it is a read-only view of docs/', async () => {
+  test('says it is a view of the project documents that cannot be edited', async () => {
     render(<ConsoleView />)
-    expect(await screen.findByText(/Read-only view of docs\//)).toBeInTheDocument()
+    expect(await screen.findByText(/view of the project documents that you cannot edit/)).toBeInTheDocument()
   })
 
   test('lists reports newest first and shows the first one rendered as markdown', async () => {
@@ -87,7 +87,7 @@ describe('console', () => {
 
   test('clarifications and lessons are collapsible markdown panels', async () => {
     render(<ConsoleView />)
-    await screen.findByRole('table', { name: 'Wave status from docs/PLAN.md' })
+    await screen.findByRole('table', { name: 'Wave status from the project plan' })
     const clar = screen.getByRole('group', { name: 'Clarifications' })
     expect(clar.tagName).toBe('DETAILS')
     expect(clar).not.toHaveAttribute('open')
@@ -98,14 +98,14 @@ describe('console', () => {
   test('empty state when there are no docs at all', async () => {
     getSpy.mockResolvedValue({ waves: [], next_step: null, reports: [], clarifications: '', lessons: '', decisions: 0 })
     render(<ConsoleView />)
-    expect(await screen.findByText('No docs found')).toBeInTheDocument()
+    expect(await screen.findByText('No project documents found')).toBeInTheDocument()
   })
 
   test('no NEXT line and no reports are reported honestly', async () => {
     getSpy.mockResolvedValue({ ...INFO, next_step: null, reports: [] })
     render(<ConsoleView />)
-    expect(await screen.findByText('No NEXT line in docs/PLAN.md.')).toBeInTheDocument()
-    expect(screen.getByText('No reports in docs/verify/ yet.')).toBeInTheDocument()
+    expect(await screen.findByText('No next step is written in the project plan yet.')).toBeInTheDocument()
+    expect(screen.getByText('No verifier reports yet.')).toBeInTheDocument()
   })
 
   test('error state shows the API detail', async () => {
@@ -129,7 +129,7 @@ describe('console', () => {
     render(<ConsoleView />)
     const body = await screen.findByTestId('report-body')
     expect(body.querySelector('script')).toBeNull()
-    expect(within(body).getByText('<script>window.__pwned = 1</script>')).toBeInTheDocument()
+    expect(within(body).getByText('<script>window. pwned = 1</script>')).toBeInTheDocument()
     expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined()
   })
 })
@@ -156,7 +156,7 @@ describe('wave helpers', () => {
       ],
     })
     render(<ConsoleView />)
-    await screen.findByRole('table', { name: 'Wave status from docs/PLAN.md' })
+    await screen.findByRole('table', { name: 'Wave status from the project plan' })
     expect(screen.getByTestId('wave-progress')).toHaveTextContent('1 of 2 waves done')
     const log = screen.getByTestId('log-row')
     expect(log).toHaveTextContent('2 (log)')

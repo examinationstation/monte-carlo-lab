@@ -1,15 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * Wave 8c layout checks for the "Nebula" shell: every view renders at the four design widths in both
- * themes with no horizontal page scroll and no uncaught page errors; the theme toggle persists; the
- * Ctrl+K palette navigates; the mobile drawer opens and closes; the disclaimer is on every view.
+ * Layout checks for the "Atrium" shell (Wave 10): every view renders at the four design widths in both
+ * themes with no horizontal page scroll and no uncaught page errors; there is no sidebar; the floating top bar's
+ * mega menus open on hover and click and close on Esc; the theme toggle persists; the Ctrl+K palette navigates;
+ * the mobile sheet slides down from the top; the disclaimer is on every view. One pass runs with motion ON.
  * Plain @playwright/test on purpose (same reason as edge.spec.ts): only uncaught page errors are asserted.
  */
 
 const VIEWS = [
   'home', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
-  'forecast', 'backtest', 'optimiser', 'history', 'console',
+  'forecast', 'backtest', 'optimiser', 'gallery', 'history', 'console',
 ] as const
 type ViewId = (typeof VIEWS)[number]
 type Theme = 'dark' | 'light'
@@ -133,17 +134,36 @@ test.describe('shell behaviour', () => {
     await expect(page.getByRole('link', { name: 'Home', exact: true }).first()).toHaveAttribute('aria-current', 'page')
   })
 
-  test('nav labels are the new ones and old hash routes still work', async ({ page }) => {
+  test('the top bar has Home and Gallery links and four group dropdowns; old hash routes still work', async ({ page }) => {
     await backendReady(page)
     await page.setViewportSize({ width: 1440, height: HEIGHT })
     await page.goto('/#/home')
     const nav = page.getByRole('navigation', { name: 'Views' })
-    for (const name of ['Home', 'Path Fan', 'Engine Compare', 'Forecast Lab', 'Backtest Studio', 'Run History']) {
-      await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
+    for (const name of ['Home', 'Gallery']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
+    for (const name of ['Simulate', 'Predict', 'Strategy', 'Workspace']) await expect(nav.getByRole('button', { name, exact: true })).toBeVisible()
+    // Each dropdown lists its views with their full names.
+    const expected: Record<string, string[]> = {
+      Simulate: ['Path Fan', 'Distribution', 'Engine Compare', 'Convergence', 'Regime'],
+      Predict: ['Forecast Lab'],
+      Strategy: ['Backtest Studio', 'Optimiser'],
+      Workspace: ['Gallery', 'Run History', 'Console'],
     }
-    await nav.getByRole('link', { name: 'Forecast Lab', exact: true }).click()
+    for (const [group, names] of Object.entries(expected)) {
+      await nav.getByRole('button', { name: group, exact: true }).click()
+      const menu = page.getByTestId('mega-menu')
+      await expect(menu).toBeVisible()
+      for (const n of names) await expect(menu.getByRole('link', { name: new RegExp(n) }).first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(menu).toHaveCount(0)
+    }
+    await nav.getByRole('button', { name: 'Predict', exact: true }).click()
+    await page.getByTestId('mega-menu').getByRole('link', { name: /Forecast Lab/ }).click()
     await expect(page.locator('[data-view="forecast"]')).toBeVisible()
     expect(new URL(page.url()).hash).toBe('#/forecast')
+    await expect(page.getByTestId('mega-menu')).toHaveCount(0) // choosing a card closes the menu
+    await expect(nav.getByRole('button', { name: 'Predict', exact: true })).toHaveAttribute('data-active', 'true')
+    await nav.getByRole('link', { name: 'Gallery', exact: true }).click()
+    await expect(page.locator('[data-view="gallery"]')).toBeVisible()
   })
 
   test('the theme toggle switches and persists across a reload', async ({ page }) => {
@@ -197,23 +217,130 @@ test.describe('shell behaviour', () => {
     expect(new URL(page.url()).hash).toBe('#/forecast')
   })
 
-  test('at 375 px the nav drawer opens and closes', async ({ page }) => {
+  test('there is no sidebar: no aside, no vertical navigation column at x < 300 px, at 375, 768 and 1440', async ({ page }) => {
+    await backendReady(page)
+    for (const width of [375, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/#/home')
+      await expect(page.locator('[data-view="home"]')).toBeVisible()
+      expect(await page.locator('aside, #app-sidebar').count(), `${width}px: aside elements`).toBe(0)
+      const columns = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('nav, [role="navigation"]'))
+          .map((n) => (n as HTMLElement).getBoundingClientRect())
+          .filter((r) => r.width > 0 && r.left < 300 && r.height > window.innerHeight * 0.5 && r.width < window.innerWidth * 0.6)
+          .length,
+      )
+      expect(columns, `${width}px: a tall navigation column at the left edge`).toBe(0)
+      // The bar is a floating pill at the top, not attached to the edges.
+      const bar = (await page.getByTestId('top-bar').boundingBox())!
+      expect(bar.y, `${width}px: bar top`).toBeLessThan(40)
+      expect(bar.height, `${width}px: bar height`).toBeLessThan(90)
+    }
+  })
+
+  test('mega menu: hover opens it after a delay, click toggles, Esc closes and returns focus, arrow keys move', async ({ page }) => {
+    await backendReady(page)
+    await page.setViewportSize({ width: 1440, height: HEIGHT })
+    await page.goto('/#/home')
+    await expect(page.locator('[data-view="home"]')).toBeVisible()
+    const nav = page.getByRole('navigation', { name: 'Views' })
+    const sim = nav.getByRole('button', { name: 'Simulate', exact: true })
+    const menu = page.getByTestId('mega-menu')
+
+    // hover, after a delay (not on the first frame)
+    await sim.hover()
+    await expect(menu).toHaveCount(0)
+    await expect(menu).toBeVisible({ timeout: 2000 })
+    await expect(sim).toHaveAttribute('aria-expanded', 'true')
+    expect(await sim.getAttribute('aria-controls')).toBe(await menu.getAttribute('id'))
+    // moving into the panel keeps it open; moving far away closes it
+    await menu.hover()
+    await page.waitForTimeout(500)
+    await expect(menu).toBeVisible()
+    await page.mouse.move(700, 700)
+    await expect(menu).toHaveCount(0, { timeout: 2000 })
+
+    // click toggles
+    await sim.click()
+    await expect(menu).toBeVisible()
+    await page.mouse.move(700, 700)
+    await page.waitForTimeout(500)
+    await expect(menu).toBeVisible() // a click keeps it open until clicked again or dismissed
+    await sim.click()
+    await expect(menu).toHaveCount(0)
+
+    // keyboard: ArrowDown opens and focuses the first card, arrows move, Escape closes and refocuses the trigger
+    await sim.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu).toBeVisible()
+    const cards = menu.getByRole('link')
+    await expect(cards.first()).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(cards.nth(1)).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(cards.last()).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(sim).toBeFocused()
+    // ArrowRight on a trigger moves to the next top level item
+    await page.keyboard.press('ArrowRight')
+    await expect(nav.getByRole('button', { name: 'Predict', exact: true })).toBeFocused()
+
+    // outside click closes
+    await sim.click()
+    await expect(menu).toBeVisible()
+    await page.mouse.click(700, 600)
+    await expect(menu).toHaveCount(0)
+  })
+
+  test('mega menu is a portal: it is not clipped by the glass bar, and sits below it', async ({ page }) => {
+    await backendReady(page)
+    await page.setViewportSize({ width: 1440, height: HEIGHT })
+    await page.goto('/#/home')
+    await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Strategy', exact: true }).click()
+    const menu = page.getByTestId('mega-menu')
+    await expect(menu).toBeVisible()
+    expect(await menu.evaluate((el) => el.parentElement === document.body)).toBe(true)
+    const bar = (await page.getByTestId('top-bar').boundingBox())!
+    const m = (await menu.boundingBox())!
+    expect(m.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1)
+    expect(m.x).toBeGreaterThanOrEqual(0)
+    expect(m.x + m.width).toBeLessThanOrEqual(1440)
+  })
+
+  test('at 375 px a menu button opens a full screen sheet from the top; accordion groups; a link closes it', async ({ page }) => {
     await backendReady(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/#/home')
     await expect(page.locator('[data-view="home"]')).toBeVisible()
-    const drawer = page.locator('#app-sidebar')
-    await expect(drawer).toHaveAttribute('data-drawer', 'closed')
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-    await expect(drawer).toHaveAttribute('data-drawer', 'open')
-    await expect(drawer.getByRole('link', { name: 'Backtest Studio', exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Close navigation' }).click()
-    await expect(drawer).toHaveAttribute('data-drawer', 'closed')
-    // Opening and choosing a link navigates and closes the drawer.
-    await page.getByRole('button', { name: 'Open navigation' }).click()
-    await drawer.getByRole('link', { name: 'Run History', exact: true }).click()
+    await expect(page.getByRole('navigation', { name: 'Views' })).toHaveCount(0)
+    const open = page.getByRole('button', { name: 'Open menu' })
+    await expect(open).toHaveAttribute('aria-expanded', 'false')
+    await open.click()
+    const sheet = page.getByTestId('mobile-sheet')
+    await expect(sheet).toBeVisible()
+    await page.waitForTimeout(500) // the slide down
+    const b = (await sheet.boundingBox())!
+    expect(Math.round(b.x), 'sheet left').toBe(0)
+    expect(Math.round(b.y), 'sheet top').toBe(0)
+    expect(Math.round(b.width), 'sheet width').toBe(375)
+    expect(Math.round(b.height), 'sheet height').toBe(812)
+    const nav = sheet.getByRole('navigation', { name: 'Views' })
+    const strategy = nav.getByRole('button', { name: /^Strategy/ })
+    await strategy.click()
+    await expect(strategy).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('link', { name: /Backtest Studio/ })).toBeVisible()
+    // Esc closes it
+    await page.keyboard.press('Escape')
+    await expect(sheet).toHaveCount(0)
+    // Open again, choose a link: navigates and closes.
+    await open.click()
+    await sheet.getByRole('button', { name: /^Workspace/ }).click()
+    await sheet.getByRole('link', { name: /Run History/ }).click()
     await expect(page.locator('[data-view="history"]')).toBeVisible()
-    await expect(drawer).toHaveAttribute('data-drawer', 'closed')
+    await expect(sheet).toHaveCount(0)
+    // No horizontal scroll with the sheet closed again.
+    await noHorizontalScroll(page, 'after the sheet')
   })
 })
 
@@ -233,38 +360,61 @@ async function simulateWithResults(page: Page, theme: Theme) {
   return sim
 }
 
-test.describe('section rail', () => {
+test.describe('page sections and Jump to (motion ON)', () => {
   for (const theme of ['dark', 'light'] as const) {
-    test(`${theme}: at 1440 the rail stays in the right gutter and overlaps no glass panel (top and mid-page, animations on); hidden below 1280`, async ({ page }) => {
+    test(`${theme}: every page has an eyebrow label above its h1, labelled section tabs, and a Jump to dropdown that scrolls; no dot rail`, async ({ page }) => {
       test.setTimeout(150_000)
-      await simulateWithResults(page, theme)
-      const rail = page.getByRole('navigation', { name: 'On this page' })
-      await expect(rail).toBeVisible()
-      const overlaps = () =>
-        page.evaluate(() => {
-          const nav = document.querySelector('nav[aria-label="On this page"]') as HTMLElement
-          const r = nav.getBoundingClientRect()
-          const out: string[] = []
-          if (Math.abs(window.innerWidth - r.right) > 16) out.push(`rail right edge ${Math.round(r.right)} is not at the viewport edge ${window.innerWidth}`)
-          document.querySelectorAll('.glass').forEach((el) => {
-            if (nav.contains(el) || el.contains(nav)) return
-            const b = (el as HTMLElement).getBoundingClientRect()
-            if (!b.width || !b.height || (el as HTMLElement).closest('[hidden], [inert]')) return
-            const x = Math.min(r.right, b.right) - Math.max(r.left, b.left)
-            const y = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top)
-            if (x > 0 && y > 0) out.push(`${(el as HTMLElement).dataset.testid ?? String(el.className).slice(0, 30)} overlaps by ${Math.round(x)}x${Math.round(y)}`)
-          })
-          return out
-        })
-      for (const y of [0, 700]) {
-        await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y)
-        await page.waitForTimeout(300)
-        expect(await overlaps(), `scrollY ${y}`).toEqual([])
-      }
-      await page.setViewportSize({ width: 1100, height: HEIGHT })
-      await expect(rail).toBeHidden()
+      const sim = await simulateWithResults(page, theme)
+      await expect(page.getByRole('navigation', { name: 'On this page' })).toHaveCount(0)
+      await expect(sim.getByTestId('page-eyebrow')).toHaveText('Simulate')
+      expect(await sim.getByTestId('section-tab').count()).toBeGreaterThanOrEqual(2)
+      const jump = sim.getByRole('button', { name: /Jump to/ })
+      await expect(jump).toBeVisible()
+      await jump.click()
+      const menu = page.getByRole('menu', { name: 'Sections on this page' })
+      await expect(menu).toBeVisible()
+      expect(await menu.evaluate((el) => el.parentElement === document.body)).toBe(true) // portal
+      const items = menu.getByRole('menuitem')
+      const n = await items.count()
+      expect(n).toBeGreaterThanOrEqual(2)
+      await items.nth(n - 1).click()
+      await expect(menu).toHaveCount(0)
+      await page.waitForTimeout(900)
+      expect(await page.evaluate(() => window.scrollY), 'the page scrolled to the section').toBeGreaterThan(100)
+      // the bar never overlaps the section it jumped to (scroll margin)
+      const bar = (await page.getByTestId('top-bar').boundingBox())!
+      // Choosing an item focuses its section (without scrolling again): its top is at or below the bar.
+      const top = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.closest('[data-section]')?.getBoundingClientRect().top ?? 9999)
+      expect(top, 'the jumped to section starts below the floating bar').toBeGreaterThanOrEqual(bar.y + bar.height - 40)
     })
   }
+
+  test('motion ON: every view still has no horizontal scroll at 1440 and 375, and no fixed element is trapped by an animated ancestor', async ({ page }) => {
+    test.setTimeout(240_000)
+    await backendReady(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: HEIGHT })
+      for (const id of VIEWS) {
+        await page.goto(`/#/${id}`)
+        await expect(page.locator(`[data-view="${id}"] h1`).first()).toBeVisible()
+        await page.waitForTimeout(700)
+        await noHorizontalScroll(page, `motion on: ${id} ${width}px`)
+        // after the view animation settles no ancestor of the page keeps a transform or filter
+        const trapped = await page.evaluate((v) => {
+          let el: HTMLElement | null = document.querySelector(`[data-view="${v}"]`)
+          const bad: string[] = []
+          while (el && el !== document.documentElement) {
+            const cs = getComputedStyle(el)
+            if (cs.transform !== 'none' || (cs.filter !== 'none' && cs.filter !== '')) bad.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)} ${cs.transform} ${cs.filter}`)
+            el = el.parentElement
+          }
+          return bad
+        }, id)
+        expect(trapped, `${id} ${width}px: ancestors with transform or filter`).toEqual([])
+      }
+    }
+  })
 })
 
 test.describe('chart fullscreen', () => {

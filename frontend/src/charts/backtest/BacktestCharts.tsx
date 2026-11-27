@@ -1,4 +1,5 @@
 import { Box } from 'lucide-react'
+import { MISSING, minus } from '../../lib/words'
 import { useState } from 'react'
 import type { BacktestResult } from '../../api/client'
 import { Badge, CheckField, ChartCard, type ChartMode } from '../../components'
@@ -51,7 +52,7 @@ export function EquityChart({ result, title, height = 420 }: { result: R; title:
         height={height}
         hasData={result.equity.dates.length > 0}
         emptyText="No equity curve"
-        ariaLabel={`Equity curve with drawdown underlay, ${title}. Net return ${m.net_return == null ? 'undefined' : (m.net_return * 100).toFixed(1) + '%'}.`}
+        ariaLabel={`Equity curve with drawdown underlay, ${title}. Net return ${m.net_return == null ? 'undefined' : minus((m.net_return * 100).toFixed(1)) + '%'}.`}
         deps={[result.run_id, bench]}
         build={(gl) => equityFigure(result, bench && hasBench, `Equity and drawdown: ${title}`, readThemeTokens(), gl)}
         csv={() =>
@@ -73,7 +74,7 @@ export function CandleChart({ result, height = 420 }: { result: R; height?: numb
       height={height}
       hasData={!!c && c.dates.length > 0}
       emptyText="No price data returned"
-      ariaLabel={`Candlestick chart with ${result.trades.length} trade markers: buy up-triangles and sell down-triangles.`}
+      ariaLabel={`Candlestick chart with ${result.trades.length} trade markers: buy up triangles and sell down triangles.`}
       deps={[result.run_id]}
       build={() => (c && c.dates.length > 0 ? candleFigure(c, result.trades, readThemeTokens()) : null)}
       csv={() => rowsToCsv([['date', 'side', 'price', 'qty'], ...result.trades.map((x) => [x.date, x.side, x.price, x.qty])])}
@@ -127,15 +128,15 @@ export function PboGauge({ pbo }: { pbo: number | null | undefined }) {
         testId="bt-pbo-gauge"
         height={190}
         hasData={zone !== null}
-        emptyText="PBO not available for this mode"
-        ariaLabel={zone ? `Probability of backtest overfitting ${pbo!.toFixed(2)}: ${zone.label}.` : 'Probability of backtest overfitting not available.'}
+        emptyText="Not available for this mode"
+        ariaLabel={zone ? `Probability of Backtest Overfitting ${pbo!.toFixed(2)}: ${zone.label}.` : 'Probability of Backtest Overfitting not available.'}
         deps={[pbo]}
         build={() => (zone ? pboGaugeFigure(pbo!, readThemeTokens()) : null)}
       />
       <p className="px-2 text-sm font-semibold" data-testid="pbo-zone">
-        {zone ? `PBO ${pbo!.toFixed(2)}: ${zone.label}` : 'PBO: —'}
+        {zone ? `Probability of Backtest Overfitting ${pbo!.toFixed(2)}: ${zone.label}` : `Probability of Backtest Overfitting: ${MISSING}`}
       </p>
-      <ul className="mt-1 flex flex-wrap gap-2 px-2 text-xs" aria-label="PBO zones">
+      <ul className="mt-1 flex flex-wrap gap-2 px-2 text-xs" aria-label="Overfitting zones">
         {PBO_ZONES.map((z) => (
           <li key={z.key}>
             <Badge tone={zone?.key === z.key ? PBO_TONE[z.key] : 'neutral'} className={zone?.key === z.key ? 'ring-1 ring-current' : ''}>
@@ -155,8 +156,8 @@ export function PboHistogram({ result, height = 240 }: { result: R; height?: num
       testId="bt-pbo-hist"
       height={height}
       hasData={logits.length > 0}
-      emptyText="No PBO logits"
-      ariaLabel={`Histogram of ${logits.length} PBO logits; values at or below zero are the overfit side.`}
+      emptyText="No logits available"
+      ariaLabel={`Histogram of ${logits.length} overfitting logits; values at or below zero are the overfit side.`}
       deps={[result.run_id]}
       build={() => pboHistogramFigure(logits, readThemeTokens())}
       csv={() => rowsToCsv([['logit'], ...logits.map((v) => [v])])}
@@ -175,7 +176,7 @@ export function SharpeDistribution({ result, height = 260 }: { result: R; height
       </p>
       {kind === 'permutation_null' && (
         <p className="px-2 text-xs" style={{ color: 'var(--text-dim)' }} data-testid="perm-summary">
-          Observed Sharpe {result.metrics.sharpe == null ? '—' : result.metrics.sharpe.toFixed(2)}; p-value {result.p_value == null ? '—' : result.p_value.toFixed(3)} (share of shuffled runs at least as good).
+          Observed Sharpe {result.metrics.sharpe == null ? MISSING : minus(result.metrics.sharpe.toFixed(2))}; p value {result.p_value == null ? MISSING : result.p_value.toFixed(3)} (share of shuffled runs at least as good).
         </p>
       )}
       <FigureChart
@@ -196,7 +197,7 @@ export function SharpeDistribution({ result, height = 260 }: { result: R; height
  * Equity quantile bands as a card: 2D bands, or (WebGL permitting) a 3D terrain of equity over bars x percentile.
  * Both come straight from `equity_bands` / `equity_band_x`; with neither there is no card at all.
  */
-export function BandsCard({ result }: { result: R }) {
+export function BandsCard({ result, origin }: { result: R; origin?: { symbol?: string; runLabel?: string } }) {
   const [mode, setMode] = useState<ChartMode>('2d')
   const themeVersion = useThemeVersion()
   const has = result.equity_band_x.length > 0 && Object.keys(result.equity_bands).length > 0
@@ -219,6 +220,7 @@ export function BandsCard({ result }: { result: R }) {
       info="The shaded bands show where the middle 50% and 90% of paths ended up at each bar; the line is the median. Switch to 3D to see the same quantiles as a terrain: the far edge is the unluckiest path, the near edge the luckiest."
       testId="sec-bands"
       isSample={result.data.is_sample}
+      galleryOrigin={origin}
       mode={view}
       onModeChange={setMode}
       modeLabels={{ '2d': '2D bands', '3d': '3D terrain' }}
@@ -229,7 +231,7 @@ export function BandsCard({ result }: { result: R }) {
       height={380}
     >
       {({ height }) => (
-        <div role="img" aria-label={view === '3d' && terrain ? bandsTerrainSummary(terrain) : 'Simulated equity quantile bands, p05 to p95, by bars from start.'} data-mode={view}>
+        <div role="img" aria-label={view === '3d' && terrain ? bandsTerrainSummary(terrain) : 'Simulated equity quantile bands from the 5th to the 95th percentile, by bars from start.'} data-mode={view}>
           <PlotFrame
             plotRef={ref}
             height={height}

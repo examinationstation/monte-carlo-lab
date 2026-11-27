@@ -1,13 +1,15 @@
-import { Box, Maximize2, Minimize2, RotateCcw, Square, Layers, ArrowDownToLine, ArrowRightFromLine } from 'lucide-react'
+import { Box, Bookmark, BookmarkCheck, Maximize2, Minimize2, RotateCcw, Square, Layers, ArrowDownToLine, ArrowRightFromLine } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { CAMERA_PRESETS, type CameraPreset } from '../charts/plotTheme'
+import { plainWords } from '../lib/words'
 import { SampleBadge } from './Badge'
-import { IconButton } from './Button'
+import { Button, IconButton } from './Button'
+import { useChartGallery, type GalleryOriginProps } from './galleryCapture'
 import { useEscape } from './hooks'
-import { Icon, type LucideIcon } from './icons'
+import { type LucideIcon } from './icons'
 import { Segmented } from './Inputs'
-import { Reveal } from './motion/Reveal'
+import { Plate } from './Plate'
 import { InfoTip } from './Tooltip'
 
 export type ChartMode = '2d' | '3d'
@@ -65,24 +67,40 @@ export interface ChartCardProps {
   fullscreenable?: boolean
   footer?: ReactNode
   testId?: string
+  /** Where the figure came from, for the gallery caption: the ticker as typed and a short full-word run description. */
+  galleryOrigin?: GalleryOriginProps
+  /** Gallery title (default: the card title). Full words, no underscores or dashes. */
+  galleryTitle?: string
+  /** false keeps this chart out of the gallery and hides its Save button (Home terrain, previews). Default true. */
+  collect?: boolean
   /** The chart, or a function of { height, fullscreen, mode } that returns it. */
   children: ReactNode | ((ctx: { height: number; fullscreen: boolean; mode: ChartMode }) => ReactNode)
 }
 
 /**
- * A chart panel: title, subtitle, info tooltip, SAMPLE badge, 2D/3D toggle, camera buttons, toolbar slot and a
- * fullscreen button (Esc exits). Charts inside should fill the width and use the `height` they are given.
+ * A chart in a display frame: a label tab plate (title, info tooltip, SAMPLE badge), the chart on a bezelled screen with
+ * a soft glow, a 2D/3D toggle, camera buttons, a toolbar slot, a Save to gallery pin and a fullscreen button (Esc exits).
+ * Charts inside should fill the width and use the `height` they are given. Once the plot has drawn, the figure is
+ * collected into the gallery (see `galleryOrigin`, `galleryTitle`, `collect`).
  */
 export function ChartCard({
   title, subtitle, info, icon, ariaLabel, summary, toolbar, mode, onModeChange, modeLabels, disable3d, cameraRef, cameraPresets, onResetCamera,
-  isSample, height = 420, fullscreenable = true, footer, testId, children,
+  isSample, height = 420, fullscreenable = true, footer, testId, galleryOrigin, galleryTitle, collect = true, children,
 }: ChartCardProps) {
   const [full, setFull] = useState(false)
   const slot = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const [slotH, setSlotH] = useState(0)
   const [vh, setVh] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight))
   const sumId = useId()
   useEscape(full, () => setFull(false))
+  const gallery = useChartGallery(body, {
+    title: galleryTitle ?? title,
+    subtitle: typeof subtitle === 'string' ? subtitle : undefined,
+    origin: galleryOrigin,
+    isSample,
+    collect,
+  }, full)
   useEffect(() => {
     if (!full) return
     const prev = document.documentElement.style.overflow
@@ -103,27 +121,29 @@ export function ChartCard({
 
   const labels = modeLabels ?? { '2d': '2D', '3d': '3D' }
   const m: ChartMode = mode ?? '2d'
-  const h = full ? Math.max(260, vh - 170) : height
+  const h = full ? Math.max(260, vh - 190) : height
   const show3dTools = cameraRef != null || onResetCamera != null ? (mode ? mode === '3d' : true) : false
   const disabled3d = !!disable3d
   const card = (
-    <section
-      aria-label={ariaLabel ?? title}
-      data-testid={testId}
-      data-fullscreen={full || undefined}
-      className={`glass flex min-w-0 flex-col gap-3 p-4 ${full ? 'fixed inset-2 z-[60] overflow-auto bg-surface' : ''}`}
-      style={full ? { background: 'var(--surface)' } : undefined}
+    <Plate
+      label={plainWords(title)}
+      icon={icon}
+      level={3}
+      ariaLabel={ariaLabel ?? title}
+      testId={testId}
+      fullscreen={full}
+      reveal={!full}
+      bodyClassName="gap-3 !p-3 !pt-7 sm:!p-4 sm:!pt-8"
+      tabExtras={
+        <>
+          {info != null && <InfoTip text={info} />}
+          {isSample && <SampleBadge />}
+        </>
+      }
+      className="h-full"
     >
       <div className="flex items-start gap-3 max-sm:flex-wrap">
-        <div className="min-w-0 flex-1">
-          <h3 className="flex items-center gap-2 text-base font-semibold">
-            {icon && <Icon icon={icon} size={18} className="text-accent" />}
-            <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
-            {info != null && <InfoTip text={info} />}
-            {isSample && <SampleBadge />}
-          </h3>
-          {subtitle != null && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
-        </div>
+        <div className="min-w-0 flex-1">{subtitle != null && <p className="text-xs text-muted">{subtitle}</p>}</div>
         <div className="flex shrink-0 items-center justify-end gap-2 max-sm:w-full max-sm:flex-wrap">
           {mode && onModeChange && (
             <Segmented<ChartMode>
@@ -140,6 +160,20 @@ export function ChartCard({
           {disabled3d && typeof disable3d === 'string' && <span className="text-xs text-muted">{disable3d}</span>}
           {show3dTools && <CameraControls plotRef={cameraRef} presets={cameraPresets} onReset={onResetCamera} />}
           {toolbar}
+          {collect && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={gallery.pinned ? BookmarkCheck : Bookmark}
+              aria-pressed={gallery.pinned}
+              aria-label={gallery.pinned ? 'Saved to gallery' : 'Save to gallery'}
+              title={gallery.pinned ? 'Saved to your gallery. Press to remove it from your saved items.' : 'Keep this chart in your gallery'}
+              disabled={!gallery.ready}
+              onClick={() => void gallery.toggle()}
+            >
+              {gallery.pinned ? 'Saved' : 'Save'}
+            </Button>
+          )}
           {fullscreenable && (
             <IconButton
               icon={full ? Minimize2 : Maximize2}
@@ -159,20 +193,22 @@ export function ChartCard({
           {summary}
         </p>
       )}
-      <div className="min-w-0" role={summary ? 'group' : undefined} aria-describedby={summary ? sumId : undefined} data-chart-body>
-        {typeof children === 'function' ? children({ height: h, fullscreen: full, mode: m }) : children}
+      <div className="display-bezel">
+        <div ref={body} className="display-screen" role={summary ? 'group' : undefined} aria-describedby={summary ? sumId : undefined} data-chart-body>
+          {typeof children === 'function' ? children({ height: h, fullscreen: full, mode: m }) : children}
+        </div>
       </div>
       {footer != null && <div className="text-xs text-muted">{footer}</div>}
-    </section>
+    </Plate>
   )
   // Fullscreen renders the card in a portal on <body>: `position: fixed` inside the page is trapped by any ancestor with a
-  // transform, filter or backdrop-filter (reveals, view transition, .glass sections). The inline slot keeps its height.
+  // transform, filter or backdrop-filter (reveals, view transition, glass plates). The inline slot keeps its height.
   return (
-    <Reveal className="min-w-0 [&>*]:h-full">
-      <div ref={slot} style={full ? { minHeight: slotH } : undefined} className="min-w-0">
+    <div className="min-w-0">
+      <div ref={slot} style={full ? { minHeight: slotH } : undefined} className="min-w-0 [&>*]:h-full">
         {full ? null : card}
       </div>
       {full && typeof document !== 'undefined' ? createPortal(card, document.body) : null}
-    </Reveal>
+    </div>
   )
 }

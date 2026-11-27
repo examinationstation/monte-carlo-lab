@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion'
+import { SlidersHorizontal } from 'lucide-react'
+import { plainWords } from '../../lib/words'
 import { Notice, PageHeader, JobProgress, SampleBadge, Section } from '../../components'
 import { EngineParams } from '../EngineParams'
 import { SimulateView } from '../SimulateView'
@@ -10,7 +12,7 @@ function SimulateBody({ sim }: { sim: SimRun }) {
   return (
     <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="simulate" chips={sim.data?.data.is_sample ? <SampleBadge /> : undefined} />
-      <Section id="sim-settings" title="Settings" reveal={false} className="grid min-w-0 gap-5">
+      <Section id="sim-settings" title="Settings" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-5">
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="min-w-0">
         <SimForm onRun={sim.run} running={sim.status === 'pending'} />
       </motion.div>
@@ -18,7 +20,7 @@ function SimulateBody({ sim }: { sim: SimRun }) {
         <JobProgress
           label="Simulation"
           pct={sim.background ? sim.progress.pct : null}
-          stage={sim.background ? sim.progress.stage || 'Running in the background' : 'Running simulation'}
+          stage={sim.background ? plainWords(sim.progress.stage) || 'Running in the background' : 'Running simulation'}
           onCancel={sim.cancel}
           cancelling={sim.cancelling}
         />

@@ -1,9 +1,10 @@
-import { FlaskConical, Play, Dices } from 'lucide-react'
+import { FlaskConical, Play, Dices, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, type BacktestRequest, type BacktestResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Section, Skeleton } from '../../components'
 import { useResultStore } from '../../state/resultStore'
+import { plainWords } from '../../lib/words'
 import { BacktestForm } from './BacktestForm'
 import Results from './Results'
 import {
@@ -87,10 +88,10 @@ export default function BacktestView() {
   const has = (kind: 'strategies' | 'modes', name: string) => cat[kind].some((x) => x.name === name)
   const quickActions = [
     ...(has('strategies', 'sma_cross') && has('modes', 'walk_forward')
-      ? [{ label: 'Try SPY · SMA cross · walk-forward', icon: Play, onClick: () => quick('sma_cross', 'walk_forward') }]
+      ? [{ label: 'Try SPY with Walk Forward', icon: Play, onClick: () => quick('sma_cross', 'walk_forward') }]
       : []),
     ...(has('strategies', 'sma_cross') && has('modes', 'mc_paths')
-      ? [{ label: 'Try Monte Carlo paths', icon: Dices, variant: 'secondary' as const, onClick: () => quick('sma_cross', 'mc_paths') }]
+      ? [{ label: 'Try Monte Carlo Paths', icon: Dices, variant: 'secondary' as const, onClick: () => quick('sma_cross', 'mc_paths') }]
       : []),
   ]
   return (
@@ -103,7 +104,7 @@ export default function BacktestView() {
       }}
     >
       <PageHeader view="backtest" />
-      <Section id="settings" title="Settings" reveal={false}>
+      <Section id="settings" title="Setup" icon={SlidersHorizontal} reveal={false}>
         <BacktestForm form={form} setForm={setForm} strategies={cat.strategies} modes={cat.modes} scenarios={cat.scenarios} onRun={() => run()} running={busy} estSeconds={estSeconds} />
       </Section>
       {formErrors.length > 0 && <ErrorState title="Check the form" detail={formErrors.join(' ')} />}
@@ -112,7 +113,7 @@ export default function BacktestView() {
           <JobProgress
             label="Backtest"
             pct={job.status === 'running' ? job.progress.pct : null}
-            stage={job.status === 'estimating' ? 'Estimating' : job.progress.stage || 'Running'}
+            stage={job.status === 'estimating' ? 'Estimating' : plainWords(job.progress.stage, false) || 'Running'}
             estSeconds={estSeconds}
             cancelling={job.status === 'cancelling'}
             onCancel={job.cancel}
@@ -126,7 +127,7 @@ export default function BacktestView() {
         <EmptyState
           icon={FlaskConical}
           title="No backtest yet"
-          hint="Pick a strategy and a validation mode, then run. Walk-forward, purged k-fold and CPCV are out-of-sample."
+          hint="Pick a strategy and a validation mode, then run. Walk Forward, Purged Cross Validation and Combinatorial Purged Cross Validation are out of sample."
           actions={quickActions}
         />
       )}

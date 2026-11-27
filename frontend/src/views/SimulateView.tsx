@@ -1,14 +1,18 @@
 import {
-  Activity, ChevronDown, ChevronRight, Clock, Flag, Layers, Mountain, OctagonX, ShieldAlert, TrendingDown, TrendingUp, TriangleAlert,
+  Activity, ChevronDown, ChevronRight, Clock, Flag, Gauge, Layers, Mountain, OctagonX, ShieldAlert, TrendingDown, TrendingUp, TriangleAlert,
   Waypoints, Waves, Network, Link2, Grid3x3, Scale,
 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { PathFan, fanXRange } from '../charts'
 import { TerrainChart, buildTerrain } from '../charts/terrain'
 import { chart } from './chartLookup'
-import { ChartCard, EmptyState, ErrorState, Icon, Section, Segmented, Skeleton, StatGrid, StatTile, useIsMobile, type ChartMode } from '../components'
+import {
+  Advanced, ChartCard, EmptyState, ErrorState, Icon, Plate, Section, Segmented, Skeleton, StatGrid, StatTile, useIsMobile, type ChartMode,
+} from '../components'
 import type { SimResult } from '../api/client'
+import { MISSING, engineName, metricName, plainWords, sourceName } from '../lib/words'
+import { friendlyError } from './simulate/friendlyError'
 import { useSimStore } from '../state/simStore'
 import type { SimRun } from './useSimulate'
 
@@ -31,7 +35,7 @@ const idle = (fn: () => void): (() => void) => {
 type ThreeStyle = 'cloud' | 'terrain'
 
 export const fmtPct = (v: number | null | undefined): string =>
-  v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(1)}%`
+  v == null || !Number.isFinite(v) ? MISSING : `${(v * 100).toFixed(1)}%`
 
 const fade = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2 } }
 
@@ -46,32 +50,32 @@ function statTiles(r: SimResult) {
       help: 'The average return over the whole horizon, taken across all simulated paths. Single paths can end far above or below it.',
     },
     {
-      label: 'P(up)', value: s.p_up, icon: TrendingUp, tone: 'accent' as Tone,
-      help: 'Probability of finishing higher than today: the share of simulated paths that end above the starting price.',
+      label: 'Chance of a gain', value: s.p_up, icon: TrendingUp, tone: 'accent' as Tone,
+      help: 'The chance of finishing higher than today: the share of simulated paths that end above the starting price.',
     },
     {
-      label: 'VaR 95', value: s.var95, icon: ShieldAlert, tone: 'down' as Tone,
+      label: metricName('var95'), value: s.var95, icon: ShieldAlert, tone: 'down' as Tone,
       help: 'Value at Risk: a loss that only 5 in 100 paths do worse than. In the other 95 paths the loss is smaller than this figure.',
     },
     {
-      label: 'CVaR 95', value: s.cvar95, icon: TrendingDown, tone: 'down' as Tone,
-      help: 'Conditional VaR (expected shortfall): the average loss in the worst 5% of paths. It says how bad the bad cases are, not just where they start.',
+      label: metricName('cvar95'), value: s.cvar95, icon: TrendingDown, tone: 'down' as Tone,
+      help: 'Expected Shortfall: the average loss in the worst 5% of paths. It says how bad the bad cases are, not just where they start.',
     },
     {
-      label: 'VaR 99', value: s.var99, icon: ShieldAlert, tone: 'down' as Tone,
-      help: 'Like VaR 95 but stricter: a loss that only 1 in 100 paths do worse than.',
+      label: metricName('var99'), value: s.var99, icon: ShieldAlert, tone: 'down' as Tone,
+      help: 'Like Value at Risk at 95 percent but stricter: a loss that only 1 in 100 paths do worse than.',
     },
     {
-      label: 'Median drawdown (p50)', value: s.max_drawdown_quantiles?.p50, icon: Scale, tone: 'warn' as Tone,
+      label: 'Median drawdown', value: s.max_drawdown_quantiles?.p50, icon: Scale, tone: 'warn' as Tone,
       help: 'Maximum drawdown is the biggest fall from a peak to a later low along one path. This is the middle value: half the paths fall less, half fall more.',
     },
     {
-      label: 'P(touch target)', value: s.p_touch_target, icon: Flag, tone: 'up' as Tone,
-      help: 'Probability that a path reaches your target price at any point before the horizon ends, not only at the end. Empty when no target was set.',
+      label: 'Chance of touching the target', value: s.p_touch_target, icon: Flag, tone: 'up' as Tone,
+      help: 'The chance that a path reaches your target price at any point before the horizon ends, not only at the end. Empty when no target was set.',
     },
     {
-      label: 'P(touch stop)', value: s.p_touch_stop, icon: OctagonX, tone: 'down' as Tone,
-      help: 'Probability that a path falls to your stop price at any point before the horizon ends. Empty when no stop was set.',
+      label: 'Chance of touching the stop', value: s.p_touch_stop, icon: OctagonX, tone: 'down' as Tone,
+      help: 'The chance that a path falls to your stop price at any point before the horizon ends. Empty when no stop was set.',
     },
   ]
 }
@@ -81,14 +85,14 @@ function SimSkeleton() {
     <div data-testid="sim-skeleton" aria-busy="true" aria-label="Running simulation" className="grid gap-3">
       <StatGrid>
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="glass p-4">
+          <div key={i} className="glass lozenge p-4">
             <Skeleton lines={2} height={20} label="Loading metric" />
           </div>
         ))}
       </StatGrid>
-      <div className="glass p-4">
+      <Plate as="div" reveal={false} bodyClassName="!p-4">
         <Skeleton lines={1} height={CHART_H} label="Loading chart" />
-      </div>
+      </Plate>
     </div>
   )
 }
@@ -97,7 +101,7 @@ function Warnings({ items }: { items: string[] }) {
   const [open, setOpen] = useState(false)
   if (items.length === 0) return null
   return (
-    <div className="glass border-warn/40 px-4 py-3 text-sm" data-testid="warnings">
+    <Plate as="div" tone="warn" testId="warnings" ariaLabel="Warnings" reveal={false} bodyClassName="!px-4 !py-3 text-sm">
       <button type="button" className="flex cursor-pointer items-center gap-2 font-semibold text-warn" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon icon={TriangleAlert} size={16} />
         {items.length} warning{items.length > 1 ? 's' : ''}
@@ -106,30 +110,15 @@ function Warnings({ items }: { items: string[] }) {
       {open && (
         <ul className="mt-2 list-disc pl-6 text-muted">
           {items.map((w, i) => (
-            <li key={i}>{w}</li>
+            <li key={i}>{plainWords(w)}</li>
           ))}
         </ul>
       )}
-    </div>
+    </Plate>
   )
 }
 
-function ModelDetails({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <section className="glass px-4 py-3" data-testid="model-details">
-      <button type="button" className="flex w-full cursor-pointer items-center gap-2 text-left text-sm font-semibold" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Icon icon={open ? ChevronDown : ChevronRight} size={16} className="text-muted" />
-        <Icon icon={Network} size={16} className="text-accent" />
-        Model details
-        <span className="ml-auto hidden text-xs font-normal text-muted sm:inline">Fitted parameters</span>
-      </button>
-      {open && <div className="mt-3 min-w-0 overflow-x-auto">{children}</div>}
-    </section>
-  )
-}
-
-const price = (v: number | undefined) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: 2 }))
+const price = (v: number | undefined) => (v == null || !Number.isFinite(v) ? MISSING : v.toLocaleString('en-US', { maximumFractionDigits: 2 }))
 
 function Result({ r }: { r: SimResult }) {
   // Memoised on run_id so the chart's draw-in animation plays once per run, not per re-render.
@@ -185,7 +174,7 @@ function Result({ r }: { r: SimResult }) {
   const AssetFans = chart('AssetFans')
   const CorrelationHeatmap = chart('CorrelationHeatmap')
   const DiagnosticsTable = chart('DiagnosticsTable')
-  // Optional-panel props, memoised on run_id like the fan.
+  // Optional panel props, memoised on run_id like the fan.
   const extra = useMemo(() => {
     const has = (o: Record<string, unknown> | null | undefined) => !!o && Object.keys(o).length > 0
     const reg = r.regimes as Record<string, unknown> | null | undefined
@@ -215,7 +204,7 @@ function Result({ r }: { r: SimResult }) {
           ? { assets: r.assets, portfolio: r.portfolio ?? undefined, futureDates: r.future_dates }
           : null,
       corr: has(corr) ? { names: corr!.names, input: corr!.input, simulated: corr!.simulated } : null,
-      diag: { params: r.params, diagnostics: r.diagnostics ?? {}, periodsPerYear: r.data.periods_per_year },
+      diag: { params: r.params, diagnostics: r.diagnostics ?? {}, periodsPerYear: r.data.periods_per_year, isSample: r.data.is_sample, symbol: r.data.symbol, runLabel: `${engineName(r.engine)}, ${r.n_paths.toLocaleString('en-US')} paths` },
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r.run_id])
@@ -226,21 +215,22 @@ function Result({ r }: { r: SimResult }) {
   const p95 = r.quantiles?.p95?.[last]
   const summary =
     p50 != null && p05 != null && p95 != null
-      ? `${r.data.symbol} ${r.horizon_days}-day fan from ${r.n_paths.toLocaleString('en-US')} simulated paths. Median end price ${price(p50)}; 90% of paths end between ${price(p05)} and ${price(p95)}.`
+      ? `${r.data.symbol} fan over ${r.horizon_days} days from ${r.n_paths.toLocaleString('en-US')} simulated paths. Median end price ${price(p50)}; 90% of paths end between ${price(p05)} and ${price(p95)}.`
       : undefined
-  const sub = `${r.data.symbol} · ${r.horizon_days}-day horizon · ${r.n_paths.toLocaleString('en-US')} simulated paths`
+  const sub = `${r.data.symbol} · ${r.horizon_days} day horizon · ${r.n_paths.toLocaleString('en-US')} simulated paths`
+  const origin = { symbol: r.data.symbol, runLabel: `${engineName(r.engine)}, ${r.n_paths.toLocaleString('en-US')} paths, ${r.horizon_days} days` }
   const cameraRef = style === 'cloud' ? cloudRef : terrainRef
   const showStyle = mode === '3d'
 
   return (
     <motion.div className="grid min-w-0 gap-4" {...fade}>
       {r.data.is_sample && (
-        <div role="alert" data-testid="sample-banner" className="glass flex items-center gap-3 border-warn/40 p-3 text-sm font-semibold text-warn">
+        <div role="alert" data-testid="sample-banner" className="glass lozenge flex items-center gap-3 p-3 text-sm font-semibold text-warn">
           <Icon icon={TriangleAlert} size={18} />
-          SAMPLE DATA — synthetic series, not real market prices
+          SAMPLE DATA: synthetic series, not real market prices
         </div>
       )}
-      <Section id="sim-key" title="Key numbers" reveal={false}>
+      <Section id="sim-key" title="Key numbers" icon={Gauge} reveal={false}>
       <StatGrid min={mobile ? 140 : 230}>
         {statTiles(r).map((c) => (
           <StatTile key={c.label} testId="stat-card" label={c.label} value={c.value} format={fmtPct} icon={c.icon} tone={c.tone} help={c.help} countUp />
@@ -248,13 +238,14 @@ function Result({ r }: { r: SimResult }) {
       </StatGrid>
       </Section>
 
-      <Section id="sim-fan" title="Path fan" reveal={false}>
+      <Section id="sim-fan" title="Price paths" icon={Waypoints} reveal={false}>
       <ChartCard
         title="Path fan"
         subtitle={sub}
         icon={Waypoints}
         info="Each faint line is one simulated price path. The shaded bands show where 50% and 90% of the paths fall and the bright line is the median. Switch to 3D to see where the paths bunch up. In 3D, drag to rotate and scroll to zoom."
         summary={summary}
+        galleryOrigin={origin}
         mode={mode}
         onModeChange={(m) => pick(m)}
         modeLabels={{ '2d': '2D fan', '3d': '3D' }}
@@ -306,27 +297,27 @@ function Result({ r }: { r: SimResult }) {
       </Section>
 
       {(extra.vol || extra.regime || extra.assets || extra.corr) && (
-      <Section id="sim-panels" title="Volatility, regimes, assets" reveal={false} className="grid min-w-0 gap-4">
+      <Section id="sim-panels" title="Volatility, regimes and assets" icon={Waves} reveal={false} className="grid min-w-0 gap-4">
       {extra.vol && (
-        <ChartCard testId="panel-volfan" title="Volatility fan" icon={Waves} fullscreenable={false} isSample={r.data.is_sample}
+        <ChartCard testId="panel-volfan" title="Volatility fan" icon={Waves} fullscreenable={false} isSample={r.data.is_sample} galleryOrigin={origin}
           info="How volatile the model expects the asset to be over time. A rising band means the model sees stormier days ahead.">
           <VolFan {...extra.vol} />
         </ChartCard>
       )}
       {extra.regime && (
-        <ChartCard testId="panel-regime" title="Regimes" icon={Network} fullscreenable={false} isSample={r.data.is_sample}
+        <ChartCard testId="panel-regime" title="Regimes" icon={Network} fullscreenable={false} isSample={r.data.is_sample} galleryOrigin={origin}
           info="The hidden market states the model found (for example calm and stormy), the history coloured by state, and how likely it is to switch.">
           <RegimeChart {...extra.regime} />
         </ChartCard>
       )}
       {extra.assets && (
-        <ChartCard testId="panel-assets" title="Asset fans" icon={Link2} fullscreenable={false} isSample={r.data.is_sample}
+        <ChartCard testId="panel-assets" title="Asset fans" icon={Link2} fullscreenable={false} isSample={r.data.is_sample} galleryOrigin={origin}
           info="One fan per asset plus the weighted portfolio, simulated together so their moves stay linked.">
           <AssetFans {...extra.assets} />
         </ChartCard>
       )}
       {extra.corr && (
-        <ChartCard testId="panel-correlation" title="Correlation" icon={Grid3x3} fullscreenable={false}
+        <ChartCard testId="panel-correlation" title="Correlation" icon={Grid3x3} fullscreenable={false} isSample={r.data.is_sample} galleryOrigin={origin}
           info="Left: how the assets moved together in history. Right: how they move together in the simulation. They should look alike.">
           <CorrelationHeatmap {...extra.corr} />
         </ChartCard>
@@ -335,17 +326,21 @@ function Result({ r }: { r: SimResult }) {
       </Section>
       )}
 
-      <Section id="sim-details" title="Details" reveal={false} className="grid min-w-0 gap-4">
+      <Section id="sim-details" title="Run details" icon={Clock} reveal={false} className="grid min-w-0 gap-4">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted" data-testid="meta-line">
         <Icon icon={Clock} size={13} />
         <span>
-          source {r.data.source} · {r.data.n_bars.toLocaleString('en-US')} bars · engine {r.engine} ·{' '}
-          {r.n_paths.toLocaleString('en-US')} paths · {Math.round(r.runtime_ms)} ms · seed {r.seed}
+          Source {sourceName(r.data.source)} · {r.data.n_bars.toLocaleString('en-US')} bars · engine {engineName(r.engine)} ·{' '}
+          {r.n_paths.toLocaleString('en-US')} paths · {Math.round(r.runtime_ms)} milliseconds · seed {r.seed}
         </span>
       </p>
-      <ModelDetails>
-        <DiagnosticsTable {...extra.diag} />
-      </ModelDetails>
+      <div data-testid="model-details">
+        <Advanced title="Model details" hint="Fitted parameters" persistKey="sim-model-details">
+          <div className="min-w-0 overflow-x-auto">
+            <DiagnosticsTable {...extra.diag} />
+          </div>
+        </Advanced>
+      </div>
       <Warnings items={warnings} />
       </Section>
     </motion.div>
@@ -353,8 +348,8 @@ function Result({ r }: { r: SimResult }) {
 }
 
 const QUICK_STARTS = [
-  { label: 'Try SPY · 1 year', symbol: 'SPY', horizon: 252 },
-  { label: 'Try BTC/USD · 90 days', symbol: 'BTC/USD', horizon: 90 },
+  { label: 'Try SPY over one year', symbol: 'SPY', horizon: 252 },
+  { label: 'Try BTC/USD over 90 days', symbol: 'BTC/USD', horizon: 90 },
 ]
 
 export function SimulateView({ sim }: { sim: SimRun }) {
@@ -362,7 +357,7 @@ export function SimulateView({ sim }: { sim: SimRun }) {
   if (sim.status === 'error') {
     return (
       <motion.div {...fade}>
-        <ErrorState title="Simulation failed" detail={sim.error?.message ?? 'Unknown error'} onRetry={sim.retry} />
+        <ErrorState title="Simulation failed" detail={friendlyError(sim.error?.message)} onRetry={sim.retry} />
       </motion.div>
     )
   }
@@ -372,7 +367,7 @@ export function SimulateView({ sim }: { sim: SimRun }) {
       testId="sim-empty"
       icon={Waypoints}
       title="Pick a symbol and press Run"
-      hint="Or press Ctrl+Enter."
+      hint="Or press Ctrl and Enter together."
       actions={QUICK_STARTS.map((q) => ({
         label: q.label,
         onClick: () => {

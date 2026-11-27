@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('StatTile: a number shows as given, 0 stays 0, null/NaN is an em dash titled undefined', () => {
+test('StatTile: a number shows as given, 0 stays 0, null/NaN reads n/a titled undefined', () => {
   render(
     <StatGrid>
       <StatTile label="Median" value={102.5} unit="USD" tone="up" help="Half above, half below." />
@@ -26,10 +26,12 @@ test('StatTile: a number shows as given, 0 stays 0, null/NaN is an em dash title
   expect(tiles[0]).toHaveTextContent('102.5')
   expect(tiles[0]).toHaveTextContent('USD')
   expect(tiles[1]).toHaveTextContent('0')
-  expect(tiles[1]).not.toHaveTextContent('—')
-  expect(tiles[2]).toHaveTextContent('—')
+  expect(tiles[1]).not.toHaveTextContent('Not available')
+  expect(tiles[2]).toHaveTextContent('Not available')
   expect(tiles[2].querySelector('[title="undefined"]')).not.toBeNull()
-  expect(tiles[3]).toHaveTextContent('—')
+  expect(tiles[3]).toHaveTextContent('Not available')
+  for (const t of tiles) expect(t.textContent).not.toMatch(/[\u2013\u2014]/)
+  expect(tiles[0].querySelector('.coin')).toBeNull() // no icon given, no coin
   expect(tiles[4]).toHaveTextContent('12.3%')
 })
 

@@ -32,7 +32,7 @@ describe('space editor logic', () => {
     const rows = smaRows().map((r) => ({ ...r, lo: '5', hi: '5' }))
     const c = checkSpace(rows, 'random')
     expect(c.ok).toBe(false)
-    expect(c.errors.fast).toMatch(/lo must be less than hi/)
+    expect(c.errors.fast).toMatch(/low value must be less than the high value/)
     const good = checkSpace(rows.map((r) => ({ ...r, hi: '9' })), 'optuna')
     expect(good.ok).toBe(true)
     expect(good.space.fast).toEqual([5, 9])
@@ -159,9 +159,9 @@ describe('3D surface restyle', () => {
   })
   it('scene axes carry the parameter names', () => {
     const f = surface3dFigure(makeResult().surface!, theme)!
-    expect(f.layout.scene.xaxis.title.text).toBe('fast')
-    expect(f.layout.scene.yaxis.title.text).toBe('slow')
-    expect(f.layout.scene.zaxis.title.text).toBe('objective')
+    expect(f.layout.scene.xaxis.title.text).toBe('Fast Window')
+    expect(f.layout.scene.yaxis.title.text).toBe('Slow Window')
+    expect(f.layout.scene.zaxis.title.text).toBe('Objective value')
   })
   it('scaleColor is exact at the stops and halfway between them', () => {
     const scale: [number, string][] = [[0, '#000000'], [1, '#ffffff']]

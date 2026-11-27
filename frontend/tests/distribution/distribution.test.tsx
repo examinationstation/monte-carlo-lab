@@ -101,7 +101,7 @@ describe('DistributionView', () => {
     expect(cards[1]).toContain('15.00%')
     expect(screen.getByTestId('api-reference').textContent).toContain('API reference')
     expect(screen.getByTestId('agree').textContent).toContain('half a bin width')
-    expect(screen.getByTestId('hist-note').textContent).toContain('approx. from histogram')
+    expect(screen.getByTestId('hist-note').textContent).toContain('estimated from the histogram')
   })
 
   it('flags a disagreement beyond bin width and a non-API confidence', () => {
@@ -126,7 +126,7 @@ describe('DistributionView', () => {
     // hist: P(S>=110)=200/1000=20%, P(S<=90)=100/1000=10%... counts 100,400,400,100 -> 10%
     expect(screen.getByTestId('p-target').textContent).toContain('10.0%')
     expect(screen.getByTestId('p-stop').textContent).toContain('10.0%')
-    expect(screen.getByTestId('p-target').textContent).toContain('approx. from histogram')
+    expect(screen.getByTestId('p-target').textContent).toContain('estimated from the histogram')
     expect(screen.getByTestId('api-touch').textContent).toContain('31.0%')
     expect(screen.getByTestId('api-touch').textContent).toContain('27.0%')
   })

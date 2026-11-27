@@ -1,4 +1,5 @@
-﻿import { usePlotly, type PlotSpec } from './usePlotly'
+import { usePlotly, type PlotSpec } from './usePlotly'
+import { plainWords } from '../lib/words'
 import { lerpColor, plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from './plotTheme'
 import { PlotFrame, cellAnnotations, rowsToCsv } from './common'
 
@@ -14,6 +15,15 @@ export interface RegimeChartProps {
   /** transitionMatrix[from][to] */
   transitionMatrix: number[][]
   height?: number
+}
+
+const REGIME_WORDS: Record<string, string> = {
+  'high-vol': 'high volatility', 'low-vol': 'low volatility', high_vol: 'high volatility', low_vol: 'low volatility',
+}
+
+/** Full word display name of a regime label from the API ("high-vol" reads "high volatility"). */
+export function regimeName(label: string): string {
+  return REGIME_WORDS[label.trim().toLowerCase()] ?? plainWords(label, false)
 }
 
 /** Stable label -> colour mapping from palette tokens: crisis red-ish, bear amber, bull green. */
@@ -37,11 +47,12 @@ export function regimeFigure(p: RegimeChartProps): PlotSpec | null {
   const t = readThemeTokens()
   const base = plotBaseLayout(t)
   const colors = p.labels.map((l, i) => regimeColor(l, i, t))
+  const names = p.labels.map(regimeName)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any[] = []
 
   // One price trace per state
-  p.labels.forEach((l, s) => {
+  names.forEach((l, s) => {
     data.push({
       type: 'scatter', mode: 'lines', name: l, legendgroup: l,
       x: p.historyDates, y: stateSegment(p.historyClose, p.historyStates, s),
@@ -50,7 +61,7 @@ export function regimeFigure(p: RegimeChartProps): PlotSpec | null {
     })
   })
   // One stacked area per state
-  p.labels.forEach((l, s) => {
+  names.forEach((l, s) => {
     data.push({
       type: 'scatter', mode: 'lines', name: l, legendgroup: l, showlegend: false,
       x: p.futureDates, y: p.regimeShare[s] ?? [],
@@ -62,7 +73,7 @@ export function regimeFigure(p: RegimeChartProps): PlotSpec | null {
   // Transition matrix heatmap
   data.push({
     type: 'heatmap', name: 'transition', xaxis: 'x3', yaxis: 'y3',
-    x: p.labels, y: p.labels, z: p.transitionMatrix,
+    x: names, y: names, z: p.transitionMatrix,
     zmin: 0, zmax: 1, showscale: false,
     colorscale: [[0, t.bg], [1, t.accent]],
     hovertemplate: 'from %{y} to %{x}: %{z:.3f}<extra></extra>',
@@ -75,12 +86,12 @@ export function regimeFigure(p: RegimeChartProps): PlotSpec | null {
     autosize: true,
     hovermode: 'x unified',
     showlegend: true,
-    annotations: cellAnnotations(p.transitionMatrix, p.labels, p.labels, 'x3', 'y3', (v) => lerpColor(t.bg, t.accent, v), t),
+    annotations: cellAnnotations(p.transitionMatrix, names, names, 'x3', 'y3', (v) => lerpColor(t.bg, t.accent, v), t),
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.08 },
     margin: { l: 56, r: 24, t: 40, b: 36 },
-    xaxis: { ...base.xaxis, domain: [0, 0.64], anchor: 'y', type: 'date' },
+    xaxis: { ...base.xaxis, domain: [0, 0.64], anchor: 'y', type: 'date', hoverformat: '%d %B %Y' },
     yaxis: { ...base.yaxis, domain: [0.5, 1], anchor: 'x', tickformat: ',.0f', gridcolor: grid },
-    xaxis2: { ...base.xaxis, domain: [0, 0.64], anchor: 'y2', type: 'date' },
+    xaxis2: { ...base.xaxis, domain: [0, 0.64], anchor: 'y2', type: 'date', hoverformat: '%d %B %Y' },
     yaxis2: { ...base.yaxis, domain: [0, 0.38], anchor: 'x2', range: [0, 1], tickformat: '.0%', gridcolor: grid, title: { text: 'Regime share', font: { color: t.textDim } } },
     xaxis3: { ...base.xaxis, domain: [0.74, 1], anchor: 'y3', type: 'category', side: 'bottom', title: { text: 'to', font: { color: t.textDim } } },
     yaxis3: { ...base.yaxis, domain: [0.5, 1], anchor: 'x3', type: 'category', autorange: 'reversed', title: { text: 'from', font: { color: t.textDim } } },
@@ -110,7 +121,7 @@ export function regimeShareFigure(p: Pick<RegimeChartProps, 'labels' | 'futureDa
   const base = plotBaseLayout(t)
   const colors = p.labels.map((l, i) => regimeColor(l, i, t))
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any[] = p.labels.map((l, s) => ({
+  const data: any[] = p.labels.map(regimeName).map((l, s) => ({
     type: 'scatter', mode: 'lines', name: l, legendgroup: l,
     x: p.futureDates, y: p.regimeShare[s] ?? [], stackgroup: 'regime',
     line: { color: colors[s], width: 0.5 }, fillcolor: withAlpha(colors[s], 0.65),
@@ -124,7 +135,7 @@ export function regimeShareFigure(p: Pick<RegimeChartProps, 'labels' | 'futureDa
     showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.1 },
     margin: { l: 56, r: 24, t: 40, b: 36 },
-    xaxis: { ...base.xaxis, type: 'date' },
+    xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' },
     yaxis: { ...base.yaxis, range: [0, 1], tickformat: '.0%', gridcolor: grid, title: { text: 'Regime share', font: { color: t.textDim } } },
     uirevision: 'regime-share',
   }
@@ -170,7 +181,7 @@ export function RegimeChart(props: RegimeChartProps) {
       plotRef={ref}
       height={height}
       hasData={fig !== null}
-      emptyText="No regime model fitted (use the HMM engine)"
+      emptyText="No regime model fitted. Use the Hidden Markov Regimes engine."
       testId="regime-chart"
       pngName="regimes"
       csv={() => regimeCsv(props)}

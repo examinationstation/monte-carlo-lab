@@ -76,8 +76,8 @@ test('Home terrain auto-orbits, and the Pause button stops it', async ({ page })
   await expect.poll(eye, { timeout: 20_000 }).not.toBe('null')
   const a = await eye()
   await expect.poll(eye, { timeout: 8_000 }).not.toBe(a) // it turns by itself
-  await home.getByRole('button', { name: 'Pause auto-rotate' }).click()
-  await expect(home.getByRole('button', { name: 'Play auto-rotate' })).toBeVisible()
+  await home.getByRole('button', { name: 'Pause automatic rotation' }).click()
+  await expect(home.getByRole('button', { name: 'Play automatic rotation' })).toBeVisible()
   await page.waitForTimeout(400)
   const frozen = await eye()
   await page.waitForTimeout(1200)
@@ -93,8 +93,9 @@ test('Home terrain: after a drag the orbit resumes from where the user left it (
   await expect(chart).toBeVisible({ timeout: 30_000 })
   const eye = () =>
     page.evaluate(() => {
-      const g = document.querySelector('[data-view="home"] .js-plotly-plot') as (HTMLElement & { layout?: { scene?: { camera?: { eye?: { x: number; y: number; z: number } } } } }) | null
-      return g?.layout?.scene?.camera?.eye ?? null
+      const g = document.querySelector('[data-view="home"] .js-plotly-plot') as (HTMLElement & { _fullLayout?: { scene?: { _scene?: { getCamera?: () => { eye?: { x: number; y: number; z: number } } } } } }) | null
+      // the live camera: a drag moves it without writing layout.scene.camera
+      return g?._fullLayout?.scene?._scene?.getCamera?.()?.eye ?? null
     })
   const az = (e: { x: number; y: number }) => (Math.atan2(e.y, e.x) * 180) / Math.PI
   const diff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
@@ -102,13 +103,19 @@ test('Home terrain: after a drag the orbit resumes from where the user left it (
   const box = (await chart.boundingBox())!
   const cx = box.x + box.width / 2
   const cy = box.y + box.height / 2
+  // Wait until the scene is live (the orbit has turned it at least once) before dragging: a drag during the
+  // first frames, while the view is still entering, is ignored by the scene.
+  const first = JSON.stringify(await eye())
+  await expect.poll(async () => JSON.stringify(await eye()), { timeout: 10_000 }).not.toBe(first)
+  await page.waitForTimeout(400)
+  const before = (await eye())!
   await page.mouse.move(cx, cy)
   await page.mouse.down()
   await page.mouse.move(cx + 220, cy + 20, { steps: 15 })
   await page.mouse.up()
   await page.waitForTimeout(500)
   const dragged = (await eye())!
-  expect(Math.abs(dragged.z - 0.85), 'the drag really moved the camera').toBeGreaterThan(0.1)
+  expect(Math.hypot(dragged.x - before.x, dragged.y - before.y, dragged.z - before.z), 'the drag really moved the camera').toBeGreaterThan(0.1)
   // leave the chart so the orbit resumes, then wait
   await page.mouse.move(box.x - 60, box.y + 10)
   await page.waitForTimeout(2000)

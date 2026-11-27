@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import {
   Advanced, Button, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, Icon, InfoTip, JobProgress, NumberField, Notice, PageHeader, SampleBadge, Section,
-  Skeleton, StatGrid, StatTile, TextField, WarningList, CheckField, type ChartMode,
+  Skeleton, StatGrid, StatTile, TableCard, TextField, WarningList, CheckField, type ChartMode,
 } from '../../components'
 import { ApiError, api, type EngineInfo, type Forecast, type ForecastRequest, type SimRequest, type SimResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
@@ -14,6 +14,8 @@ import { CalibrationMap } from '../../charts/compare/CalibrationMap'
 import { calibrationPoints, calibrationSummary, familyColor, has3d, modelFamily } from '../../charts/compare/calibrationPoints'
 import { detectWebGL } from '../../charts/usePlotly'
 import { useThemeTokens, type ThemeTokens } from '../../charts/plotTheme'
+import { MISSING, engineName, fmtDate, minus, modelName, plainWords } from '../../lib/words'
+import { friendlyError } from '../simulate/friendlyError'
 
 const MIN_ENGINES = 2
 const MAX_ENGINES = 5
@@ -21,30 +23,30 @@ const DISPLAY_PATHS = 200
 
 type RunState = 'pending' | 'running' | 'done' | 'error' | 'cancelled'
 
-const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(d)}%`)
-const px = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '—' : v.toLocaleString(undefined, { maximumFractionDigits: 2 }))
+const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? MISSING : minus(`${(v * 100).toFixed(d)}%`))
+const px = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? MISSING : minus(v.toLocaleString('en-US', { maximumFractionDigits: 2 })))
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
 /** Plain-English explanations of every metric on this page. */
 const HELP = {
   crps: 'Continuous Ranked Probability Score. It grades the whole forecast distribution against what really happened, so a forecast that is both sharp and honest scores best. Lower is better; 0 would be perfect.',
-  coverage: 'The share of real outcomes that landed inside the model’s 90% range. A well-calibrated model scores about 90%. Much lower means it is overconfident; much higher means its range is wider than it needs to be.',
-  se: 'Standard error: how much the coverage number could wobble by pure chance, √(p(1−p)/n). Rolling origins overlap, so the true wobble is larger than this.',
+  coverage: 'The share of real outcomes that landed inside the model’s 90% range. A well calibrated model scores about 90%. Much lower means it is overconfident; much higher means its range is wider than it needs to be.',
+  se: 'Standard error: how much the coverage number could wobble by pure chance, the square root of p times (1 minus p), divided by n. Rolling origins overlap, so the true wobble is larger than this.',
   pit: 'Probability Integral Transform histogram. Each bar counts how often the real outcome fell in that tenth of the model’s forecast distribution. Flat bars mean honest forecasts; a hump in the middle means ranges too wide; tall edges mean too narrow or biased.',
-  dm: 'Diebold-Mariano test: is the gap in CRPS to the random walk bigger than luck? Below 0.05 means the gap is unlikely to be chance.',
-  verdict: 'Better than random walk only when the DM p-value is below 0.05 AND the CRPS is lower. Anything else is reported as not significantly different.',
+  dm: 'Diebold Mariano test: is the gap in the score to the random walk bigger than luck? Below 0.05 means the gap is unlikely to be chance.',
+  verdict: 'Better than random walk only when the Diebold Mariano p value is below 0.05 AND the score is lower. Anything else is reported as not significantly different.',
   var95: 'Value at Risk: the loss (as a share of today’s price) that 95 of 100 simulated paths stay above at the horizon. Positive means a loss.',
-  cvar95: 'Conditional VaR: the average loss in the worst 5 of 100 paths. It says how bad the bad cases are, not just where they start.',
+  cvar95: 'Expected Shortfall: the average loss in the worst 5 of 100 paths. It says how bad the bad cases are, not just where they start.',
   pup: 'The share of simulated paths that end above today’s price.',
-  maxdd: 'Max drawdown: the biggest peak-to-trough fall along a path. This is the median of that number across paths.',
+  maxdd: 'Maximum drawdown: the biggest fall from a peak to a later low along a path. This is the median of that number across paths.',
   p01: 'The price that only 1 in 100 simulated paths ends below, at the horizon.',
   p99: 'The price that only 1 in 100 simulated paths ends above, at the horizon.',
-  vol: `Annualised volatility measured on the ${DISPLAY_PATHS} display paths only, not on every simulated path.`,
+  vol: `Annual volatility measured on the ${DISPLAY_PATHS} display paths only, not on every simulated path.`,
 }
 
 function Th({ children, help }: { children: ReactNode; help?: string }) {
   return (
-    <th className="whitespace-nowrap p-2 text-left text-xs font-semibold text-muted">
+    <th scope="col" className="whitespace-nowrap text-left">
       <span className="inline-flex items-center gap-1">
         {children}
         {help && <InfoTip text={help} />}
@@ -56,7 +58,7 @@ function Th({ children, help }: { children: ReactNode; help?: string }) {
 function PitBars({ hist }: { hist: number[] }) {
   const max = Math.max(1, ...hist)
   return (
-    <div role="img" aria-label={`PIT histogram, ${hist.length} bins: ${hist.join(', ')}`} className="flex items-end gap-px" style={{ height: 28, width: 70 }}>
+    <div role="img" aria-label={`Probability Integral Transform histogram, ${hist.length} bins: ${hist.join(', ')}`} className="flex items-end gap-px" style={{ height: 28, width: 70 }}>
       {hist.map((c, i) => (
         <div key={i} style={{ flex: 1, height: `${Math.max(4, (c / max) * 100)}%`, background: 'var(--grad)', borderRadius: 2, opacity: 0.9 }} />
       ))}
@@ -69,66 +71,98 @@ function bestByCrps(fc: Forecast) {
   return ok.length ? ok.reduce((a, b) => ((b.crps as number) < (a.crps as number) ? b : a)) : undefined
 }
 
-function Leaderboard({ fc, tokens }: { fc: Forecast; tokens: ThemeTokens }) {
+const coverageText = (s: Forecast['scores'][number]) => {
+  const se = coverageSE(s.coverage90, s.n_origins)
+  return s.coverage90 == null ? MISSING : `${(s.coverage90 * 100).toFixed(0)}%${se != null ? ` ± ${(se * 100).toFixed(0)}%` : ''}`
+}
+
+function Leaderboard({ fc, tokens, origin }: { fc: Forecast; tokens: ThemeTokens; origin: { symbol?: string; runLabel?: string } }) {
   const rows = [...fc.scores]
+  const columns = [
+    { key: 'model', label: 'Model' },
+    { key: 'crps', label: 'Continuous Ranked Probability Score', align: 'right' as const },
+    { key: 'coverage', label: 'Coverage of the 90% range, with standard error', align: 'right' as const },
+    { key: 'pit', label: 'Probability Integral Transform bins' },
+    { key: 'dm', label: 'Diebold Mariano p value against the random walk', align: 'right' as const },
+    { key: 'verdict', label: 'Verdict' },
+  ]
+  const ledger = rows.map((s) => ({
+    model: modelName(s.model),
+    crps: s.crps == null ? MISSING : s.crps.toFixed(4),
+    coverage: `${coverageText(s)} (${s.n_origins} forecast origins)`,
+    pit: s.pit_hist.length > 0 ? s.pit_hist.join(', ') : MISSING,
+    dm: s.dm_pvalue == null ? MISSING : s.dm_pvalue.toFixed(3),
+    verdict: VERDICT_TEXT[dmVerdict(s)],
+  }))
   return (
-    <div className="grid min-w-0 gap-2" data-testid="leaderboard">
-      <div className="max-w-full overflow-x-auto">
-        <table className="num w-full text-sm">
-          <thead>
-            <tr className="border-b border-line">
-              <Th>Model</Th>
-              <Th help={HELP.crps}>CRPS</Th>
-              <Th help={`${HELP.coverage} ${HELP.se}`}>cov90 ± SE</Th>
-              <Th help={HELP.pit}>PIT</Th>
-              <Th help={HELP.dm}>DM p vs random walk</Th>
-              <Th help={HELP.verdict}>Verdict</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((s) => {
-              const v = dmVerdict(s)
-              const se = coverageSE(s.coverage90, s.n_origins)
-              return (
-                <tr key={s.model} data-testid="lb-row" data-verdict={v} className="border-t border-line" style={{ background: v === 'better' ? 'color-mix(in srgb, var(--up) 12%, transparent)' : undefined }}>
-                  <td className="p-2 font-semibold">
-                    <span className="inline-flex items-center gap-2">
-                      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: familyColor(modelFamily(s.model), tokens) }} />
-                      {s.model}
-                    </span>
-                  </td>
-                  <td className="p-2">{s.crps == null ? '—' : s.crps.toFixed(4)}</td>
-                  <td className="p-2">
-                    {s.coverage90 == null ? '—' : `${(s.coverage90 * 100).toFixed(0)}%`}
-                    {se != null && ` ± ${(se * 100).toFixed(0)}%`} <span className="text-xs text-muted">(n={s.n_origins})</span>
-                  </td>
-                  <td className="p-2">{s.pit_hist.length > 0 ? <PitBars hist={s.pit_hist} /> : '—'}</td>
-                  <td className="p-2">{s.dm_pvalue == null ? '—' : s.dm_pvalue.toFixed(3)}</td>
-                  <td className="p-2">
-                    {v === 'better' ? (
-                      <strong className="inline-flex items-center gap-1 text-up">
-                        <Icon icon={BadgeCheck} size={14} />
-                        {VERDICT_TEXT[v]}
-                      </strong>
-                    ) : (
-                      VERDICT_TEXT[v]
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+    <TableCard
+      title="Leaderboard"
+      subtitle={`Models scored on a rolling holdout from ${fmtDate(fc.holdout_start)}.`}
+      info="The continuous ranked probability score is the main score (lower is better). The verdict only says better when the difference to a random walk is statistically significant."
+      icon={BadgeCheck}
+      columns={columns}
+      rows={ledger}
+      isSample={fc.data.is_sample}
+      galleryOrigin={origin}
+      note="Coverage is the share of outcomes inside the 90% interval (the target is 90%). The plus or minus figure is the binomial standard error."
+    >
+      <div className="grid min-w-0 gap-2" data-testid="leaderboard">
+        <div className="ledger-wrap" style={{ maxHeight: 480 }}>
+          <table className="ledger num" aria-label="Leaderboard">
+            <thead>
+              <tr>
+                <Th>Model</Th>
+                <Th help={HELP.crps}>Score</Th>
+                <Th help={`${HELP.coverage} ${HELP.se}`}>Coverage of the 90% range</Th>
+                <Th help={HELP.pit}>Probability Integral Transform</Th>
+                <Th help={HELP.dm}>Diebold Mariano p value</Th>
+                <Th help={HELP.verdict}>Verdict</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((s) => {
+                const v = dmVerdict(s)
+                return (
+                  <tr key={s.model} data-testid="lb-row" data-verdict={v} style={{ background: v === 'better' ? 'color-mix(in srgb, var(--up) 12%, transparent)' : undefined }}>
+                    <th scope="row" className="text-left font-semibold">
+                      <span className="inline-flex items-center gap-2">
+                        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: familyColor(modelFamily(s.model), tokens) }} />
+                        {modelName(s.model)}
+                      </span>
+                    </th>
+                    <td className="num-cell">{s.crps == null ? MISSING : s.crps.toFixed(4)}</td>
+                    <td className="num-cell">
+                      {coverageText(s)} <span className="text-xs text-muted">({s.n_origins} forecast origins)</span>
+                    </td>
+                    <td>{s.pit_hist.length > 0 ? <PitBars hist={s.pit_hist} /> : MISSING}</td>
+                    <td className="num-cell">{s.dm_pvalue == null ? MISSING : s.dm_pvalue.toFixed(3)}</td>
+                    <td>
+                      {v === 'better' ? (
+                        <strong className="inline-flex items-center gap-1 text-up">
+                          <Icon icon={BadgeCheck} size={14} />
+                          {VERDICT_TEXT[v]}
+                        </strong>
+                      ) : (
+                        VERDICT_TEXT[v]
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="flex items-center gap-1 text-xs text-muted">
+          Rolling origins overlap, so the true uncertainty is larger than the standard error shown.
+          <InfoTip text="A model is marked better than random walk only when the Diebold Mariano p value is below 0.05 and its score is lower." />
+        </p>
       </div>
-      <p className="flex items-center gap-1 text-xs text-muted">
-        cov90 = share of outcomes inside the 90% interval (target 90%). ± is the binomial SE.
-        <InfoTip text="Rolling origins overlap, so the true uncertainty is larger than the SE shown. A model is marked better than random walk only when the Diebold-Mariano p-value is below 0.05 and its CRPS is lower." />
-      </p>
-    </div>
+    </TableCard>
   )
 }
 
 const STATE_ICON = { pending: CircleDashed, running: LoaderCircle, done: CircleCheck, error: CircleAlert, cancelled: CircleSlash } as const
+const STATE_TEXT: Record<RunState, string> = { pending: 'pending', running: 'running', done: 'done', error: 'failed', cancelled: 'Cancelled' }
 
 export default function CompareView() {
   const [engines, setEngines] = useState<EngineInfo[] | null>(null)
@@ -239,22 +273,38 @@ export default function CompareView() {
   const shown = results.filter((r) => visible[r.engine] !== false)
   const doneCount = Object.values(states).filter((s) => s === 'done' || s === 'error' || s === 'cancelled').length
   const total = Object.keys(states).length
-  const allWarnings = results.flatMap((r) => r.warnings.map((w) => `${r.engine}: ${w}`))
+  const allWarnings = results.flatMap((r) => r.warnings.map((w) => `${engineName(r.engine)}: ${plainWords(w)}`))
   const sampleData = results.some((r) => r.data.is_sample)
   const metrics = results.map(engineMetrics)
   const varList = metrics.map((m) => m.var95).filter((v) => Number.isFinite(v))
   const varMin = varList.length ? Math.min(...varList) : null
   const varMax = varList.length ? Math.max(...varList) : null
+  const runOrigin = { symbol: sym, runLabel: `${results.map((r) => engineName(r.engine)).join(', ')}, ${(nPaths ?? 0).toLocaleString('en-US')} paths, ${horizon ?? 0} days` }
 
   const fc = job.status === 'done' ? job.result : undefined
   const calPoints = useMemo(() => (fc ? calibrationPoints(fc) : []), [fc])
   const disable3d = !webgl ? 'Needs WebGL' : !has3d(calPoints) ? 'Needs the band series from the API' : false
+  const calOrigin = { symbol: sym, runLabel: `Calibration of ${selected.map((e) => engineName(e)).join(', ')} against the random walk` }
+
+  const tailColumns = [
+    { key: 'engine', label: 'Engine' },
+    { key: 'var95', label: 'Value at Risk 95%', align: 'right' as const },
+    { key: 'cvar95', label: 'Expected Shortfall 95%', align: 'right' as const },
+    { key: 'pup', label: 'Chance of a gain', align: 'right' as const },
+    { key: 'maxdd', label: 'Median maximum drawdown', align: 'right' as const },
+    { key: 'p01', label: 'End price at the 1st percentile', align: 'right' as const },
+    { key: 'p99', label: 'End price at the 99th percentile', align: 'right' as const },
+    { key: 'vol', label: `Annual volatility (from ${DISPLAY_PATHS} display paths)`, align: 'right' as const },
+  ]
+  const tailRows = metrics.map((m) => ({
+    engine: engineName(m.engine), var95: pct(m.var95), cvar95: pct(m.cvar95), pup: pct(m.pUp), maxdd: pct(m.maxDdMedian), p01: px(m.p01), p99: px(m.p99), vol: pct(m.annVol),
+  }))
 
   return (
     <section aria-label="Engine compare" className="grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="compare" chips={sampleData ? <SampleBadge /> : undefined} />
 
-      <Section id="compare-setup" title="Setup" reveal={false} className="grid min-w-0 gap-5">
+      <Section id="compare-setup" title="Setup" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-5">
       <ControlCard
         title="Compare engines"
         icon={SlidersHorizontal}
@@ -270,25 +320,25 @@ export default function CompareView() {
         }
       >
         <FormSection title="Data and simulation" icon={Activity} help="Every engine gets exactly these settings, so any difference in the results comes from the model, not the inputs.">
-          <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} help="The ticker to simulate, for example SPY or BTC/USD." />
+          <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} help="The ticker to simulate, for example SPY, Apple or Bitcoin." />
           <NumberField label="Horizon (trading days)" value={horizon} onChange={setHorizon} min={1} max={2520} step={1} help="How many trading days ahead each engine simulates. 63 is about three months." />
           <NumberField label="Paths per engine" value={nPaths} onChange={setNPaths} min={1} max={100000} step="any" help="How many random futures each engine draws. More paths means smoother tail estimates but a longer wait." />
         </FormSection>
 
-        <FormSection title={`Engines (${MIN_ENGINES} to ${MAX_ENGINES}, single-asset only)`} icon={GitCompare} help="Pick two to five models. Multi-asset engines such as the copula are not offered here." min={150}>
+        <FormSection title={`Engines (${MIN_ENGINES} to ${MAX_ENGINES}, one asset only)`} icon={GitCompare} help="Pick two to five models. Engines for several assets, such as the copula, are not offered here." min={150}>
           {enginesErr ? (
-            <ErrorState title="Could not load engines" detail={enginesErr} />
+            <ErrorState title="Could not load engines" detail={friendlyError(enginesErr)} />
           ) : engines == null ? (
             <Skeleton lines={2} label="Loading engines" />
           ) : engines.length === 0 ? (
-            <EmptyState title="No engines available" hint="The backend reported no single-asset engines." icon={CircleSlash} />
+            <EmptyState title="No engines available" hint="The backend reported no engines for a single asset." icon={CircleSlash} />
           ) : (
             engines.map((e) => {
               const on = selected.includes(e.name)
               return (
-                <div key={e.name} className="glass lift flex min-w-0 items-center gap-2 overflow-hidden rounded-control px-2.5 py-2 [&>div:last-child]:min-w-0 [&_label]:truncate" style={{ background: on ? 'var(--hover)' : undefined }}>
+                <div key={e.name} className="glass lift flex min-w-0 items-center gap-2 overflow-hidden px-2.5 py-2 [&>div:last-child]:min-w-0 [&_label]:truncate" style={{ background: on ? 'var(--hover)' : undefined }}>
                   <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: familyColor(modelFamily(e.name), tokens) }} />
-                  <CheckField label={e.name} checked={on} disabled={!on && selected.length >= MAX_ENGINES} onChange={() => toggle(e.name)} title={e.description} />
+                  <CheckField label={engineName(e.name)} checked={on} disabled={!on && selected.length >= MAX_ENGINES} onChange={() => toggle(e.name)} title={e.description ? plainWords(e.description) : undefined} />
                 </div>
               )
             })
@@ -299,30 +349,30 @@ export default function CompareView() {
         </FormSection>
         <Advanced persistKey="compare-form" hint="Seed">
           <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
-            <NumberField label="Seed" value={seed} onChange={setSeed} min={0} step={1} help="The random-number starting point. The same seed gives the same result every time." />
+            <NumberField label="Seed" value={seed} onChange={setSeed} min={0} step={1} help="The random number starting point. The same seed gives the same result every time." />
           </div>
         </Advanced>
       </ControlCard>
       </Section>
 
-      <Section id="compare-results" title="Engine results" reveal={false} className="grid min-w-0 gap-5">
+      <Section id="compare-results" title="Engine results" icon={Scale} reveal={false} className="grid min-w-0 gap-5">
       {running && (
         <div data-testid="run-progress">
           <JobProgress label="Comparison" pct={total > 0 ? (doneCount / total) * 100 : null} stage={`Engine ${Math.min(doneCount + 1, total)} of ${total}`} onCancel={cancel} />
         </div>
       )}
       {total > 0 && (
-        <ul className="flex flex-wrap gap-2 text-sm" data-testid="engine-status" aria-label="Per-engine progress">
+        <ul className="flex flex-wrap gap-2 text-sm" data-testid="engine-status" aria-label="Progress for each engine">
           {Object.entries(states).map(([e, s]) => (
-            <li key={e} className="glass inline-flex items-center gap-2 px-3 py-1.5" data-state={s}>
+            <li key={e} className="glass lozenge inline-flex items-center gap-2 px-3 py-1.5" data-state={s}>
               <Icon icon={STATE_ICON[s]} size={14} className={s === 'running' ? 'animate-spin text-accent' : s === 'done' ? 'text-up' : s === 'error' ? 'text-down' : 'text-muted'} />
-              {e}: {s === 'running' ? 'running…' : s === 'cancelled' ? 'Cancelled' : s === 'error' ? 'failed' : s}
+              {engineName(e)}: {STATE_TEXT[s]}
             </li>
           ))}
         </ul>
       )}
       {Object.entries(errors).map(([e, m]) => (
-        <ErrorState key={e} title={`${e} failed`} detail={m} />
+        <ErrorState key={e} title={`${engineName(e)} failed`} detail={friendlyError(m)} />
       ))}
 
       {results.length === 0 && !running && total === 0 && (
@@ -338,16 +388,16 @@ export default function CompareView() {
           <StatGrid>
             <StatTile label="Engines compared" value={results.length} icon={GitCompare} tone="accent" help="How many engines finished a simulation on the same data and seed." />
             <StatTile
-              label="VaR 95% range"
+              label="Value at Risk 95% range"
               value={varMin == null || varMax == null ? null : `${pct(varMin)} to ${pct(varMax)}`}
               icon={Gauge}
               tone="warn"
               help={HELP.var95}
             />
             <StatTile
-              label="Engine disagreement on VaR 95%"
+              label="Engine disagreement on Value at Risk 95%"
               value={varMin == null || varMax == null ? null : (varMax - varMin) * 100}
-              format={(n) => `${n.toFixed(1)} pts`}
+              format={(n) => `${n.toFixed(1)} points`}
               icon={Scale}
               tone={varMin != null && varMax != null && varMax - varMin > 0.05 ? 'down' : 'up'}
               help="The gap between the most and least pessimistic engine, in percentage points of the starting price. A small gap means the models agree about the tail risk."
@@ -355,12 +405,13 @@ export default function CompareView() {
           </StatGrid>
 
           <ChartCard
-            title="Median and 5%-95% band by engine"
+            title="Median and 90% band by engine"
             subtitle="Median line; shaded band holds 90% of paths."
             info="Where the lines and bands separate, the engines disagree. Click a legend entry or untick an engine to hide it. The solid line is the median path; the shaded band holds 90 of 100 simulated paths."
             icon={Activity}
             isSample={sampleData}
-            summary={`Fan overlay of ${shown.length} engines: ${shown.map((r) => r.engine).join(', ')}.`}
+            galleryOrigin={runOrigin}
+            summary={`Fan overlay of ${shown.length} engines: ${shown.map((r) => engineName(r.engine)).join(', ')}.`}
             testId="fan-card"
           >
             {({ height }) => (
@@ -369,7 +420,7 @@ export default function CompareView() {
                   {results.map((r, i) => (
                     <div key={r.engine} className="flex items-center gap-1.5">
                       <span aria-hidden="true" className="size-3 rounded" style={{ background: engineColor(tokens, i) }} />
-                      <CheckField label={r.engine} checked={visible[r.engine] !== false} onChange={(v) => setVisible((s) => ({ ...s, [r.engine]: v }))} />
+                      <CheckField label={engineName(r.engine)} checked={visible[r.engine] !== false} onChange={(v) => setVisible((s) => ({ ...s, [r.engine]: v }))} />
                     </div>
                   ))}
                 </div>
@@ -380,59 +431,61 @@ export default function CompareView() {
             )}
           </ChartCard>
 
-          <ChartCard
+          <TableCard
             title="Tail risk by engine"
-            subtitle="Loss as a share of the starting price (positive = loss)."
+            subtitle="Loss as a share of the starting price (positive means a loss)."
             info="Compare rows to see which engine is most worried about the bad cases."
             icon={Target}
-            fullscreenable={false}
+            columns={tailColumns}
+            rows={tailRows}
             isSample={sampleData}
+            galleryOrigin={runOrigin}
           >
-            <div className="max-w-full overflow-x-auto">
-              <table className="num w-full text-sm" data-testid="tail-table">
+            <div className="ledger-wrap" style={{ maxHeight: 420 }}>
+              <table className="ledger num" data-testid="tail-table" aria-label="Tail risk by engine">
                 <caption className="sr-only">
-                  VaR/CVaR are loss fractions of S0 at the horizon (positive = loss). Max drawdown is the median across paths. Vol is realised on the displayed paths.
+                  Value at Risk and Expected Shortfall are loss fractions of the starting price at the horizon (positive means a loss). Maximum drawdown is the median across paths. Volatility is realised on the displayed paths.
                 </caption>
                 <thead>
-                  <tr className="border-b border-line">
+                  <tr>
                     <Th>Engine</Th>
-                    <Th help={HELP.var95}>VaR95</Th>
-                    <Th help={HELP.cvar95}>CVaR95</Th>
-                    <Th help={HELP.pup}>P(up)</Th>
-                    <Th help={HELP.maxdd}>Max DD (median)</Th>
-                    <Th help={HELP.p01}>Terminal p01</Th>
-                    <Th help={HELP.p99}>Terminal p99</Th>
-                    <Th help={HELP.vol}>Ann. vol (from {DISPLAY_PATHS} display paths)</Th>
+                    <Th help={HELP.var95}>Value at Risk 95%</Th>
+                    <Th help={HELP.cvar95}>Expected Shortfall 95%</Th>
+                    <Th help={HELP.pup}>Chance of a gain</Th>
+                    <Th help={HELP.maxdd}>Median maximum drawdown</Th>
+                    <Th help={HELP.p01}>End price at the 1st percentile</Th>
+                    <Th help={HELP.p99}>End price at the 99th percentile</Th>
+                    <Th help={HELP.vol}>Annual volatility (from {DISPLAY_PATHS} display paths)</Th>
                   </tr>
                 </thead>
                 <tbody>
                   {metrics.map((m, i) => (
-                    <tr key={m.engine} data-testid="tail-row" className="border-t border-line">
-                      <td className="p-2 font-semibold">
+                    <tr key={m.engine} data-testid="tail-row">
+                      <th scope="row" className="text-left font-semibold">
                         <span className="inline-flex items-center gap-2">
                           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: engineColor(tokens, i) }} />
-                          {m.engine}
+                          {engineName(m.engine)}
                         </span>
-                      </td>
-                      <td className="p-2">{pct(m.var95)}</td>
-                      <td className="p-2">{pct(m.cvar95)}</td>
-                      <td className="p-2">{pct(m.pUp)}</td>
-                      <td className="p-2">{pct(m.maxDdMedian)}</td>
-                      <td className="p-2">{px(m.p01)}</td>
-                      <td className="p-2">{px(m.p99)}</td>
-                      <td className="p-2">{pct(m.annVol)}</td>
+                      </th>
+                      <td className="num-cell">{pct(m.var95)}</td>
+                      <td className="num-cell">{pct(m.cvar95)}</td>
+                      <td className="num-cell">{pct(m.pUp)}</td>
+                      <td className="num-cell">{pct(m.maxDdMedian)}</td>
+                      <td className="num-cell">{px(m.p01)}</td>
+                      <td className="num-cell">{px(m.p99)}</td>
+                      <td className="num-cell">{pct(m.annVol)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </ChartCard>
+          </TableCard>
           <WarningList warnings={allWarnings} />
         </>
       )}
       </Section>
 
-      <Section id="compare-calibration" title="Calibration" reveal={false} className="grid min-w-0 gap-5">
+      <Section id="compare-calibration" title="Calibration" icon={History} reveal={false} className="grid min-w-0 gap-5">
       <ControlCard
         title="Calibration on history"
         icon={History}
@@ -446,27 +499,27 @@ export default function CompareView() {
         }
       >
         <p className="flex items-center gap-1 text-sm text-muted">
-          Does a model&apos;s 90% range hold about 90% of the time? Lower CRPS is better.
-          <InfoTip text="Engines are scored as mc:<engine> against a random walk, using the default holdout and horizon. When a model says 90% of outcomes will land in a range, calibration checks whether that really happens about 90% of the time." />
+          Does a model&apos;s 90% range hold about 90% of the time? A lower score is better.
+          <InfoTip text="Engines are scored as Monte Carlo models against a random walk, using the default holdout and horizon. When a model says 90% of outcomes will land in a range, calibration checks whether that really happens about 90% of the time." />
         </p>
       </ControlCard>
 
-      {busy && <JobProgress label="Calibration" pct={job.status === 'running' ? job.progress.pct : null} stage={job.progress.stage || 'Calibrating'} onCancel={job.cancel} cancelling={job.status === 'cancelling'} />}
+      {busy && <JobProgress label="Calibration" pct={job.status === 'running' ? job.progress.pct : null} stage={plainWords(job.progress.stage) || 'Calibrating'} onCancel={job.cancel} cancelling={job.status === 'cancelling'} />}
       {job.status === 'cancelled' && <Notice icon={CircleSlash}>Cancelled</Notice>}
-      {job.status === 'error' && job.error && <ErrorState title="Calibration failed" detail={job.error.message} onRetry={calibrate} />}
+      {job.status === 'error' && job.error && <ErrorState title="Calibration failed" detail={friendlyError(job.error.message)} onRetry={calibrate} />}
       {fc && (
         <>
           <StatGrid>
-            <StatTile label="Origins (lowest-CRPS model)" value={bestByCrps(fc)?.n_origins} icon={History} tone="accent" countUp help="How many rolling forecast start dates were scored for the best model. More origins make every score steadier." />
-            <StatTile label="Holdout start" value={fc.holdout_start} icon={Target} help="The first date the models were tested on. Everything they predict after this date was hidden from them when they were fitted." />
-            <StatTile label="Best model by CRPS" value={bestByCrps(fc)?.model} icon={BadgeCheck} tone="up" help={HELP.crps} />
-            <StatTile label="Models scored" value={fc.scores.length} icon={Scale} countUp help="Models scored on the same holdout, including the random-walk baseline." />
+            <StatTile label="Forecast origins for the best model" value={bestByCrps(fc)?.n_origins} icon={History} tone="accent" countUp help="How many rolling forecast start dates were scored for the best model. More origins make every score steadier." />
+            <StatTile label="Holdout start" value={fmtDate(fc.holdout_start)} icon={Target} help="The first date the models were tested on. Everything they predict after this date was hidden from them when they were fitted." />
+            <StatTile label="Best model by score" value={bestByCrps(fc) ? modelName(bestByCrps(fc)!.model) : null} icon={BadgeCheck} tone="up" help={HELP.crps} />
+            <StatTile label="Models scored" value={fc.scores.length} icon={Scale} countUp help="Models scored on the same holdout, including the random walk baseline." />
           </StatGrid>
 
           <ChartCard
             title="Calibration map"
             subtitle="One point per model; nearer the origin is better."
-            info="Left is a sharper forecast (lower CRPS). Down is better calibration (the 90% range really holds about 90% of outcomes). In 3D the height is how wide the model's 90% band is, as a share of its forecast. Colour is the engine family."
+            info="Left is a sharper forecast (lower score). Down is better calibration (the 90% range really holds about 90% of outcomes). In 3D the height is how wide the model's 90% band is, as a share of its forecast. Colour is the engine family."
             icon={Scale}
             mode={calMode}
             onModeChange={setCalMode}
@@ -475,23 +528,15 @@ export default function CompareView() {
             cameraRef={calCamera}
             cameraPresets
             isSample={fc.data.is_sample}
+            galleryOrigin={calOrigin}
             summary={calibrationSummary(calPoints)}
             testId="calibration-card"
           >
             {({ height }) => <CalibrationMap key={calMode} points={calPoints} mode={calMode} height={height} cameraRef={calCamera} />}
           </ChartCard>
 
-          <ChartCard
-            title="Leaderboard"
-            subtitle={`Models scored on a rolling holdout from ${fc.holdout_start}.`}
-            info="CRPS is the main score (lower is better). The verdict only says better when the difference to a random walk is statistically significant."
-            icon={BadgeCheck}
-            fullscreenable={false}
-            isSample={fc.data.is_sample}
-          >
-            <Leaderboard fc={fc} tokens={tokens} />
-          </ChartCard>
-          <WarningList warnings={fc.warnings} />
+          <Leaderboard fc={fc} tokens={tokens} origin={calOrigin} />
+          <WarningList warnings={(fc.warnings ?? []).map((w) => plainWords(w))} />
         </>
       )}
       </Section>

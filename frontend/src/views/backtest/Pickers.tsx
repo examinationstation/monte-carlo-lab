@@ -1,12 +1,12 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { Badge, Icon, type LucideIcon } from '../../components'
+import { modeName, plainWords, strategyName } from '../../lib/words'
 import { MODE_GROUPS, modeMeta, strategyMeta } from './catalog'
 import type { ModeInfo } from './formModel'
 
 interface CardProps {
   icon: LucideIcon
   title: string
-  mono?: boolean
   blurb: string
   selected: boolean
   tabbable: boolean
@@ -17,7 +17,7 @@ interface CardProps {
   testId?: string
 }
 
-function PickCard({ icon, title, mono, blurb, selected, tabbable, badge, onSelect, onKeyDown, buttonRef, testId }: CardProps) {
+function PickCard({ icon, title, blurb, selected, tabbable, badge, onSelect, onKeyDown, buttonRef, testId }: CardProps) {
   return (
     <button
       ref={buttonRef}
@@ -28,23 +28,23 @@ function PickCard({ icon, title, mono, blurb, selected, tabbable, badge, onSelec
       data-testid={testId}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className={`glass lift group flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-control border p-3 text-left transition-colors ${
-        selected ? 'border-cyan/60 bg-cyan/10 shadow-lift' : 'border-line bg-hover/40 hover:border-line-strong'
+      className={`glass lift group flex min-w-0 cursor-pointer flex-col gap-1.5 p-3 text-left transition-colors ${
+        selected ? 'bg-[color-mix(in_srgb,var(--accent-1)_16%,var(--glass))] shadow-lift' : ''
       }`}
     >
       <span className="flex items-center gap-2">
-        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${selected ? 'text-white' : 'bg-hover text-accent'}`} style={selected ? { background: 'var(--btn-grad)' } : undefined} aria-hidden="true">
+        <span className="coin !size-9 shrink-0" style={selected ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
           <Icon icon={icon} size={16} />
         </span>
-        <span className={`min-w-0 text-sm font-semibold [overflow-wrap:anywhere] ${mono ? 'font-mono' : ''}`}>{title}</span>
+        <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{title}</span>
         {badge}
       </span>
-      <span className="line-clamp-2 text-xs text-muted" title={blurb}>{blurb}</span>
+      <span className="line-clamp-3 text-xs text-muted" title={blurb}>{blurb}</span>
     </button>
   )
 }
 
-/** Roving-tabindex arrow-key handling shared by both pickers: arrows move and select. */
+/** Roving tabindex arrow key handling shared by both pickers: arrows move and select. */
 function useRoving(values: string[], current: string, onChange: (v: string) => void) {
   const refs = useRef(new Map<string, HTMLButtonElement | null>())
   const tabbable = values.includes(current) ? current : values[0]
@@ -61,7 +61,7 @@ function useRoving(values: string[], current: string, onChange: (v: string) => v
 
 const GRID = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))' } as const
 
-/** Strategy cards with an icon and a one-line explanation. The native select next to it stays the keyboard/automation fallback. */
+/** Strategy cards with an icon and a one line explanation. The native select next to it stays the keyboard and automation fallback. */
 export function StrategyPicker({ strategies, value, onChange }: { strategies: { name: string }[]; value: string; onChange: (name: string) => void }) {
   const names = strategies.map((s) => s.name)
   const r = useRoving(names, value, onChange)
@@ -73,8 +73,7 @@ export function StrategyPicker({ strategies, value, onChange }: { strategies: { 
           <PickCard
             key={s.name}
             icon={m.icon}
-            title={s.name}
-            mono
+            title={strategyName(s.name)}
             blurb={m.blurb}
             selected={s.name === value}
             tabbable={s.name === r.tabbable}
@@ -89,7 +88,7 @@ export function StrategyPicker({ strategies, value, onChange }: { strategies: { 
   )
 }
 
-/** Validation-mode cards, grouped by what they answer. */
+/** Validation mode cards, grouped by what they answer. */
 export function ModePicker({ modes, value, onChange }: { modes: ModeInfo[]; value: string; onChange: (name: string) => void }) {
   const known = new Set(MODE_GROUPS.map((g) => g.id))
   const groups = MODE_GROUPS.map((g) => ({ ...g, modes: modes.filter((m) => modeMeta(m.name).group === g.id) })).filter((g) => g.modes.length > 0)
@@ -111,13 +110,13 @@ export function ModePicker({ modes, value, onChange }: { modes: ModeInfo[]; valu
           </div>
           <div className="grid min-w-0 gap-2" style={GRID}>
             {g.modes.map((m) => {
-              const meta = modeMeta(m.name, m.description)
+              const meta = modeMeta(m.name, plainWords(m.description, false))
               return (
                 <PickCard
                   key={m.name}
                   icon={meta.icon}
-                  title={meta.title || m.name}
-                  blurb={meta.blurb || m.description}
+                  title={modeName(m.name)}
+                  blurb={meta.blurb || plainWords(m.description, false)}
                   selected={m.name === value}
                   tabbable={m.name === r.tabbable}
                   badge={m.name === 'split' ? <Badge tone="warn">Weakest</Badge> : undefined}

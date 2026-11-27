@@ -1,10 +1,11 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { Icon, TextField } from '../../components'
+import { paramLabel } from '../backtest/catalog'
 import { MAX_GRID_CELLS, MAX_SPACE_PARAMS, checkSpace, type Method, type ParamRow } from './space'
 
 /**
- * Search space editor. Grid: each searched parameter takes a comma-separated list; random / optuna: lo and hi.
- * Parameters that are not searched keep a base value that is sent as `strategy_params`.
+ * Search space editor. Grid Search: each searched parameter takes a comma separated list; Random and Adaptive Search:
+ * a low and a high value. Parameters that are not searched keep a base value that is sent as `strategy_params`.
  */
 export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; method: Method; onChange: (rows: ParamRow[]) => void }) {
   const check = checkSpace(rows, method)
@@ -19,8 +20,8 @@ export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; meth
       </legend>
       <p className="text-xs text-muted">
         {method === 'grid'
-          ? 'Grid: list the values to try for each searched parameter, separated by commas.'
-          : 'Random / Optuna: give a [lo, hi] range for each searched parameter.'}{' '}
+          ? 'Grid Search: list the values to try for each searched parameter, separated by commas.'
+          : 'Random and Adaptive Search: give a range from a low value to a high value for each searched parameter.'}{' '}
         Parameters that are not searched use the base value below.
       </p>
       {rows.length === 0 && <p className="text-sm text-muted">No parameters for this strategy.</p>}
@@ -28,33 +29,34 @@ export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; meth
         {rows.map((r) => {
           const err = check.errors[r.name]
           const invalid = err ? ({ 'aria-invalid': true } as const) : {}
+          const label = paramLabel(r.name)
           return (
             <div
               key={r.name}
-              className="grid min-w-0 items-end gap-x-3 gap-y-2 rounded-control border border-line bg-hover/40 p-3"
+              className="glass grid min-w-0 items-end gap-x-3 gap-y-2 p-3"
               style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' }}
               data-testid={`space-row-${r.name}`}
             >
               <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold">
                 <input
                   type="checkbox"
-                  className="size-4 cursor-pointer accent-cyan disabled:cursor-not-allowed"
+                  className="size-4 cursor-pointer accent-[var(--accent-1)] disabled:cursor-not-allowed"
                   checked={r.search}
                   disabled={!r.search && searched >= MAX_SPACE_PARAMS}
                   onChange={(e) => patch(r.name, { search: e.target.checked })}
-                  aria-label={`Search ${r.name}`}
+                  aria-label={`Search ${label}`}
                 />
-                <span className="font-mono">{r.name}</span>
+                <span>{label}</span>
                 <span className="text-xs font-normal text-muted">{r.search ? 'searched' : 'fixed'}</span>
               </label>
               {!r.search ? (
-                <TextField label={`${r.name} base value`} value={r.base} onChange={(e) => patch(r.name, { base: e.target.value })} placeholder="strategy default" />
+                <TextField label={`${label} base value`} value={r.base} onChange={(e) => patch(r.name, { base: e.target.value })} placeholder="The strategy default" />
               ) : method === 'grid' ? (
-                <TextField label={`${r.name} values`} value={r.list} onChange={(e) => patch(r.name, { list: e.target.value })} placeholder="10, 20, 50" {...invalid} />
+                <TextField label={`${label} values`} value={r.list} onChange={(e) => patch(r.name, { list: e.target.value })} placeholder="For example 10, 20, 50" {...invalid} />
               ) : (
                 <>
-                  <TextField label={`${r.name} lo`} value={r.lo} onChange={(e) => patch(r.name, { lo: e.target.value })} {...invalid} />
-                  <TextField label={`${r.name} hi`} value={r.hi} onChange={(e) => patch(r.name, { hi: e.target.value })} {...invalid} />
+                  <TextField label={`${label} low`} value={r.lo} onChange={(e) => patch(r.name, { lo: e.target.value })} {...invalid} />
+                  <TextField label={`${label} high`} value={r.hi} onChange={(e) => patch(r.name, { hi: e.target.value })} {...invalid} />
                 </>
               )}
               {err && (

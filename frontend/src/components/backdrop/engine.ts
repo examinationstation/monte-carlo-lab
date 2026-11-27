@@ -206,7 +206,7 @@ export class BackdropEngine {
       const y = (((s.y * h - inp.scrollY * 0.12 * s.z - (inp.py - 0.5) * 22 * s.z) % h) + h) % h
       const tw = 0.55 + 0.45 * Math.sin(t * (0.6 + s.z) + s.ph)
       const a = (dust ? 0.22 : 0.75) * s.z * tw
-      ctx.fillStyle = dust ? `rgba(15,23,42,${a.toFixed(3)})` : `rgba(226,236,255,${a.toFixed(3)})`
+      ctx.fillStyle = dust ? `rgba(110,60,25,${a.toFixed(3)})` : `rgba(255,236,214,${a.toFixed(3)})`
       const sz = s.s * (0.6 + s.z * 0.6)
       ctx.fillRect(x, y, sz, sz)
     }

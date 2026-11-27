@@ -87,11 +87,14 @@ test('every nav group has its own palette, and the group of every view resolves'
   const key = (g: (typeof VIEW_GROUPS)[number]) => JSON.stringify(GROUP_PALETTE[g])
   expect(new Set(VIEW_GROUPS.map(key)).size).toBe(VIEW_GROUPS.length)
   for (const v of VIEWS) expect(paletteForGroup(v.group)).toBe(GROUP_PALETTE[v.group])
-  // hue families from the brief: Overview cyan, Strategy teal-amber (green to yellow), Predict violet-magenta
+  // warm hue families: Overview sunrise amber, Simulate amber to rose, Strategy teal then amber, Predict violet-magenta, Workspace dusk blue
   const [r, g, b] = GROUP_PALETTE.Overview[0]
-  expect(b).toBeGreaterThan(r)
-  expect(g).toBeGreaterThan(r)
+  expect(r).toBeGreaterThan(b) // amber leads
+  expect(r).toBeGreaterThan(g)
+  expect(GROUP_PALETTE.Simulate[0][0]).toBeGreaterThan(200)
+  expect(GROUP_PALETTE.Strategy[0][1]).toBeGreaterThan(GROUP_PALETTE.Strategy[0][0]) // teal
   expect(GROUP_PALETTE.Strategy[2][0]).toBeGreaterThan(200) // amber has a strong red channel
+  expect(GROUP_PALETTE.Workspace[1][2]).toBeGreaterThan(GROUP_PALETTE.Workspace[1][0]) // dusk blue
   expect(GROUP_PALETTE.Predict[1][0]).toBeGreaterThan(200) // magenta
   expect(GROUP_PALETTE.Predict[1][2]).toBeGreaterThan(200)
 })
@@ -137,10 +140,15 @@ test('hero art is deterministic per view id, decorative, and different between v
   expect(art.textContent).toBe('') // no labels, no numbers
 })
 
-test('PageHeader sits on the artwork with a scrim, and keeps its title, question and advice chip', () => {
+test('PageHeader sits on its group art scene with a scrim, an eyebrow, and keeps its title, question and advice chip', () => {
   render(<PageHeader view="simulate" />)
   const header = screen.getByTestId('page-header')
-  expect(header.querySelector('[data-testid="hero-art"]')).not.toBeNull()
+  const art = header.querySelector('[data-testid="group-art"]')
+  expect(art).not.toBeNull()
+  expect(art).toHaveAttribute('data-group', 'Simulate')
+  expect(art).toHaveAttribute('aria-hidden', 'true')
+  expect(art!.textContent).toBe('') // decorative: no labels, no numbers
+  expect(header).toHaveTextContent('Simulate')
   expect(header.querySelector('[data-testid="hero-scrim"]')).not.toBeNull()
   expect(screen.getByRole('heading', { level: 1, name: 'Path Fan' })).toBeInTheDocument()
   expect(screen.getByText('Research only · not investment advice')).toBeInTheDocument()

@@ -1,7 +1,8 @@
 import { AlertTriangle, Boxes, Check, Clock, Database, Hourglass, Layers, Lock, Play, Ruler, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { api, type EngineInfo, type Estimate, type ForecastRequest } from '../../api/client'
-import { Advanced, Badge, Button, CheckField, Chip, ControlCard, FormSection, Icon, InfoTip, NumberField, TextField } from '../../components'
+import { Advanced, Badge, Button, CheckField, Chip, ControlCard, FormSection, Icon, InfoTip, Notice, NumberField, TextField } from '../../components'
+import { engineName, modelName, plainWords } from '../../lib/words'
 import { expectedOrigins, formWarnings, validateForm } from '../../charts/forecast/helpers'
 import { DEEP_HINT, groupModels, isDeepModel, modelBlurb, modelIcon } from '../../charts/forecast/models'
 
@@ -30,7 +31,7 @@ export interface ForecastFormProps {
   onEstimate?: (seconds: number | null) => void
 }
 
-/** One selectable card that is a real checkbox (accessible name = `name`, description via aria-describedby). */
+/** One selectable glass card that is a real checkbox (accessible name = `name`, description via aria-describedby). */
 function PickCard({
   name, ariaName, checked, disabled, onChange, icon, title, tags, note, tone, info,
 }: {
@@ -52,35 +53,35 @@ function PickCard({
   const noteId = `${id}-d`
   return (
     <div className="relative min-w-0">
-    <label className={`relative block h-full min-w-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`} title={title}>
-      <input
-        id={id} type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={onChange}
-        {...(ariaName ? { 'aria-label': ariaName } : { 'aria-labelledby': nameId })} aria-describedby={note ? noteId : undefined}
-      />
-      <span
-        className={`glass lift flex h-full min-w-0 items-start gap-2.5 rounded-control border p-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
-          checked ? 'border-cyan/60 bg-cyan/10' : 'border-line-strong bg-transparent hover:border-cyan/40 hover:bg-hover'
-        } ${tone === 'off' ? 'opacity-60' : ''}`}
-      >
-        <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-hover ${checked ? 'text-accent' : 'text-muted'}`} aria-hidden="true">
-          <Icon icon={tone === 'locked' ? Lock : icon} size={16} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span id={nameId} className="num whitespace-nowrap text-sm font-semibold" title={name}>{name}</span>
-            {tags}
-          </span>
-          {note && <span id={noteId} className="mt-0.5 block text-xs text-muted [overflow-wrap:anywhere]">{note}</span>}
-        </span>
+      <label className={`relative block h-full min-w-0 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`} title={title}>
+        <input
+          id={id} type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={onChange}
+          {...(ariaName ? { 'aria-label': ariaName } : { 'aria-labelledby': nameId })} aria-describedby={note ? noteId : undefined}
+        />
         <span
-          aria-hidden="true"
-          className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${checked ? 'border-cyan bg-cyan text-[#04121a]' : 'border-line-strong text-transparent'}`}
+          className={`glass lift flex h-full min-w-0 items-start gap-2.5 p-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
+            checked ? 'bg-[color-mix(in_srgb,var(--accent-1)_16%,var(--glass))]' : ''
+          } ${tone === 'off' ? 'opacity-60' : ''}`}
         >
-          <Icon icon={Check} size={12} />
+          <span className="coin !size-9 shrink-0" style={checked ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
+            <Icon icon={tone === 'locked' ? Lock : icon} size={16} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span id={nameId} className="text-sm font-semibold" title={name}>{name}</span>
+              {tags}
+            </span>
+            {note && <span id={noteId} className="mt-0.5 block text-xs text-muted [overflow-wrap:anywhere]">{note}</span>}
+          </span>
+          <span
+            aria-hidden="true"
+            className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${checked ? 'border-[var(--accent-1)] bg-[var(--accent-1)] text-[#1a0d02]' : 'border-line-strong text-transparent'}`}
+          >
+            <Icon icon={Check} size={12} />
+          </span>
         </span>
-      </span>
-    </label>
-    {info && <span className={`absolute ${note ? 'bottom-2 right-2' : 'right-9 top-3.5'}`}><InfoTip text={info} label={`About ${name}`} /></span>}
+      </label>
+      {info && <span className={`absolute ${note ? 'bottom-2 right-2' : 'right-9 top-3.5'}`}><InfoTip text={info} label={`About ${name}`} /></span>}
     </div>
   )
 }
@@ -180,7 +181,7 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
       title="Forecast settings"
       ariaLabel="Forecast settings"
       icon={SlidersHorizontal}
-      description="Pick a ticker and models. Random walk always runs."
+      description="Pick a ticker and models. Random Walk always runs."
       onSubmit={() => {
         if (request && !busy) onRun(request)
       }}
@@ -189,13 +190,13 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
           <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!request || busy}>Run forecast</Button>
           <div className="min-w-0 flex-1 basis-60 text-sm text-muted" data-testid="estimate-box" aria-live="polite">
             <Icon icon={Clock} size={14} className="mr-1.5 inline align-[-2px] text-accent" />
-            {est.kind === 'loading' && 'Estimating cost...'}
+            {est.kind === 'loading' && 'Estimating the cost'}
             {est.kind === 'idle' && errors.length === 0 && 'Cost estimate pending.'}
             {est.kind === 'idle' && errors.length > 0 && 'Fix the settings above to see a cost estimate.'}
             {est.kind === 'error' && <span role="alert" className="text-down">Estimate failed: {est.message}</span>}
             {est.kind === 'ok' && (
               <span data-testid="estimate-text" className="num">
-                {`Estimated ${est.est.est_seconds.toFixed(1)} s`}
+                {`Estimated ${est.est.est_seconds.toFixed(1)} seconds`}
                 {typeof est.est.origins === 'number' && ` · ${est.est.origins} origins per model`}
                 {typeof est.est.fits === 'number' && ` · ${est.est.fits} fits`}
                 {est.est.est_seconds > 20 && ' · runs in the background'}
@@ -207,13 +208,13 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
       }
     >
       <FormSection title="Data" icon={Database} help="Which price history to forecast.">
-        <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="SPY or BTC/USD" />
+        <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="For example SPY, Apple or Bitcoin" />
         <div className="col-span-full flex flex-wrap gap-1.5" role="group" aria-label="Quick tickers">
           {TICKERS.map((t) => <Chip key={t} mono selected={symbol.trim().toUpperCase() === t} onClick={() => setSymbol(t)}>{t}</Chip>)}
         </div>
       </FormSection>
 
-      <FormSection title="Models" icon={Layers} min={230} help="Same holdout for every model. Random walk (today's price) is the yardstick; most models do not beat it.">
+      <FormSection title="Models" icon={Layers} min={230} help="Same holdout for every model. Random Walk (today's price) is the yardstick; most models do not beat it.">
         {modelErr && <p role="alert" className="col-span-full text-sm text-down">Could not load models: {modelErr}</p>}
         {!modelList && !modelErr && <span className="col-span-full text-sm text-muted">Loading models...</span>}
         <div className="col-span-full grid min-w-0 gap-5">
@@ -230,12 +231,12 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
                   return (
                     <PickCard
                       key={m.name}
-                      name={m.name}
+                      name={modelName(m.name)}
                       icon={modelIcon(m.name)}
                       checked={base || models.includes(m.name)}
                       disabled={!m.available || base}
                       tone={base ? 'locked' : m.available ? undefined : 'off'}
-                      info={m.description}
+                      info={plainWords(m.description, false)}
                       onChange={() => toggle(models, m.name, setModels)}
                       tags={
                         <>
@@ -245,10 +246,10 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
                       }
                       note={
                         !m.available ? (
-                          <>unavailable: {m.description || 'not installed'}</>
+                          <>unavailable: {plainWords(m.description, false) || 'not installed'}</>
                         ) : (
                           <>
-                            {modelBlurb(m.name, m.description)}
+                            {modelBlurb(m.name, plainWords(m.description, false))}
                             {deep && <span className="mt-0.5 block text-warn">{DEEP_HINT}</span>}
                             {m.name === 'ensemble' && <span className="mt-0.5 block text-warn">slower: refits every member at each origin</span>}
                           </>
@@ -269,12 +270,12 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
           <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </FormSection>
         {(singleAsset.length > 0 || engineErr) && (
-          <FormSection title="Monte Carlo engines (optional)" icon={Boxes} min={240} help="Score single-asset MC engines as forecasters on the same holdout.">
+          <FormSection title="Monte Carlo engines (optional)" icon={Boxes} min={240} help="Score single asset Monte Carlo engines as forecasters on the same holdout.">
             {engineErr && <p className="col-span-full text-sm text-muted">Engines unavailable: {engineErr}</p>}
             {singleAsset.map((e) => (
               <PickCard
-                key={e.name} name={e.name} ariaName={`MC engine: ${e.name}`} icon={Boxes} checked={engines.includes(e.name)} disabled={!e.available}
-                tone={e.available ? undefined : 'off'} info={e.description} onChange={() => toggle(engines, e.name, setEngines)}
+                key={e.name} name={engineName(e.name)} ariaName={`Monte Carlo engine ${engineName(e.name)}`} icon={Boxes} checked={engines.includes(e.name)} disabled={!e.available}
+                tone={e.available ? undefined : 'off'} info={plainWords(e.description, false)} onChange={() => toggle(engines, e.name, setEngines)}
                 note={e.available ? undefined : 'unavailable'}
               />
             ))}
@@ -284,7 +285,7 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
         <FormSection title="Backtest design" icon={Ruler} min={140} help="Models forecast from many past dates and are scored on what happened next.">
           <NumberField label="Horizon (days)" value={horizon} onChange={setHorizon} min={1} max={252} step={1} help="How many trading days ahead each forecast looks." />
           <NumberField label="Holdout (days)" value={holdout} onChange={setHoldout} min={20} max={2000} step={1} help="The most recent days kept out for scoring." />
-          <NumberField label="Step (days)" value={step} onChange={setStep} min={1} max={252} step={1} hint="Rolling-origin step" help="Days between forecast origins inside the holdout." />
+          <NumberField label="Step (days)" value={step} onChange={setStep} min={1} max={252} step={1} hint="Rolling origin step" help="Days between forecast origins inside the holdout." />
           <NumberField label="Samples" value={nSamples} onChange={setNSamples} min={100} max={5000} step={100} hint="Per forecast" help="Simulated outcomes per forecast, used to build the quantiles." />
           <NumberField label="Max origins" value={maxOrigins} onChange={setMaxOrigins} min={1} max={500} step={1} help="Upper cap on forecast origins, to keep the run short." />
           <div className="self-end pb-1.5">
@@ -299,16 +300,14 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
         </ul>
       )}
       {deepPicked.length > 0 && (
-        <p role="status" data-testid="deep-note" className="flex items-start gap-2 rounded-control border border-warn/35 bg-warn/10 px-3 py-2 text-sm text-warn">
-          <Icon icon={Hourglass} size={16} className="mt-0.5 shrink-0" />
-          <span>{`${deepPicked.join(', ')}: ${DEEP_HINT}. Expect a long run; it goes to the background.`}</span>
-        </p>
+        <Notice icon={Hourglass} testId="deep-note">
+          <span className="text-warn">{`${deepPicked.map(modelName).join(', ')}: ${DEEP_HINT}. Expect a long run; it goes to the background.`}</span>
+        </Notice>
       )}
       {warns.map((w) => (
-        <p key={w} role="status" className="flex items-start gap-2 rounded-control border border-warn/35 bg-warn/10 px-3 py-2 text-sm text-warn">
-          <Icon icon={AlertTriangle} size={16} className="mt-0.5 shrink-0" />
-          <span>{w}</span>
-        </p>
+        <Notice key={w} icon={AlertTriangle}>
+          <span className="text-warn">{w}</span>
+        </Notice>
       ))}
     </ControlCard>
   )

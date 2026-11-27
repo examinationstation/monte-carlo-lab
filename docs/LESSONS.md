@@ -8,6 +8,13 @@ General lessons found during the build. Proposed skill/agent updates go to the u
 - **A fresh verifier on the contracts caught 15 issues** (path traversal via symbol in the cache key, inf/nan in JSON, undefined units) that would have cost a wave each later. Keep this step. *Proposed for omega-agent-orchestration:* "Verify contracts with a fresh agent before Wave 1."
 - PowerShell 5.1 `Out-File` writes a UTF-8 BOM.
 
+## Wave 10
+- **A word rule needs a dictionary and a scanner, not a reminder.** "No underscores or dashes" touched every view, Plotly text and docs. One shared `words.ts` plus an e2e scan of all visible text (options, tooltips, aria labels, SVG text) made it enforceable; a builder-run grep would have missed tooltips and Plotly hovers.
+- **Portals escape scoped CSS variables.** The gallery lightbox, portalled to `body`, lost the variables defined on the view root and rendered transparent in the light theme. Define tokens that portalled overlays use on `:root`.
+- **Stored figures carry their theme.** Anything saved and redrawn later (gallery) must be re-themed at draw time, or a chart made in one theme is unreadable in the other.
+- **A flaky-looking test can be a real bug.** The terrain drag test passed alone and failed in sequence; the cause was real: Plotly moves the live gl3d camera on a drag without writing `layout.scene.camera`, so the orbit snapped the view back. Read the live state (`_scene.getCamera()`), not the layout.
+- **Rename labels, then grep the e2e helpers.** Full-word labels broke fifteen e2e selectors in shared helpers that no view builder owned. Plan a helper-update step owned by one task, and import display names (`engineName`) into e2e instead of hard-coding them.
+
 ## Wave 9
 - **Test with motion ON.** The layout tests emulated reduced motion for stable screenshots, which also switched off the very animation causing two bugs. `animation-fill-mode: both` kept `filter`/`transform` on the view wrapper, which trapped `position: fixed` descendants (the rail and fullscreen charts). Rule: run at least one layout pass with animations enabled, and render overlays through a portal.
 - **Contrast tests must model the real backdrop.** A token test with a guessed "worst case" passed while real pixels under glass measured 3.4:1. Derive the worst case from the code that paints the background (its palette and strength caps), and keep one real-pixel screenshot measurement.

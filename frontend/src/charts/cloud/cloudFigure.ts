@@ -1,13 +1,14 @@
 import type { MutableRefObject } from 'react'
 import { CAMERA_PRESETS, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import { rowsToCsv } from '../common'
+import { fmtDate } from '../../lib/words'
 import type { PlotSpec } from '../usePlotly'
 import { CLOUD_MAX_PATHS, computeDensity, overlayPaths, type DensityGrid } from './density'
 
 /** Skip t=0 (all paths at S0) and scale each step so its most likely price band = 1. */
 export const CLOUD_DENSITY_OPTS = { startStep: 1, normalise: 'peak' } as const
 
-export const CLOUD_SUBTITLE = 'Density per step, scaled so the most likely price band of each step = 1 (t=0 omitted: every path starts at S0)'
+export const CLOUD_SUBTITLE = "Density per step, scaled so the most likely price band of each step is 1 (the first step is left out because every path starts at today's price)"
 
 export function sourceNote(p: Pick<PathCloudProps, 'paths' | 'nSimulated'>): string {
   const n = Math.min(p.paths.length, CLOUD_MAX_PATHS)
@@ -35,7 +36,7 @@ export function dateTicks(steps: number[], dates: string[], n = 6): { vals: numb
   const vals: number[] = []
   for (let i = 0; i < k; i++) vals.push(steps[Math.round((i * (steps.length - 1)) / Math.max(1, k - 1))])
   const uniq = [...new Set(vals)]
-  return { vals: uniq, text: uniq.map((s) => dates[s] ?? String(s)) }
+  return { vals: uniq, text: uniq.map((s) => (dates[s] != null ? fmtDate(dates[s], 'short') : String(s))) }
 }
 
 export function cloudFigure(p: PathCloudProps, grid: DensityGrid | null = computeDensity(p.paths, CLOUD_DENSITY_OPTS), t: ThemeTokens = readThemeTokens()): PlotSpec | null {
@@ -45,12 +46,12 @@ export function cloudFigure(p: PathCloudProps, grid: DensityGrid | null = comput
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any[] = [
     {
-      type: 'surface', name: 'density', x: grid.steps, y: grid.prices, z: grid.z,
+      type: 'surface', name: 'Density', x: grid.steps, y: grid.prices, z: grid.z,
       colorscale: sequentialScale(t),
       ...surfaceLighting(t),
       showscale: true,
-      colorbar: { title: { text: 'relative density', font: { color: t.textDim, size: 11 } }, tickfont: { color: t.textDim, size: 10 }, thickness: 10, len: 0.55 },
-      hovertemplate: 'step %{x}<br>price %{y:,.2f}<br>density %{z:.3f}<extra></extra>',
+      colorbar: { title: { text: 'Relative density', font: { color: t.textDim, size: 11 } }, tickfont: { color: t.textDim, size: 10 }, thickness: 10, len: 0.55 },
+      hovertemplate: 'Step %{x}<br>Price %{y:,.2f}<br>Density %{z:.3f}<extra></extra>',
       contours: { z: { show: false } },
     },
   ]
@@ -58,7 +59,7 @@ export function cloudFigure(p: PathCloudProps, grid: DensityGrid | null = comput
     const ov = overlayPaths(p.paths)
     ov.ys.forEach((y, i) => {
       data.push({
-        type: 'scatter3d', mode: 'lines', name: i === 0 ? 'sample paths (on the z = 0 floor)' : `path ${i}`,
+        type: 'scatter3d', mode: 'lines', name: i === 0 ? 'Sample paths on the floor of the plot' : `Path ${i}`,
         showlegend: i === 0, legendgroup: 'paths',
         x: ov.steps, y, z: ov.steps.map(() => 0),
         line: { color: withAlpha(t.text, 0.25), width: 1 },

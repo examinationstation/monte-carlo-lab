@@ -1,8 +1,9 @@
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { engineName } from '../../src/lib/words'
 
 export const VIEW_IDS = [
   'simulate', 'distribution', 'compare', 'forecast', 'backtest',
-  'optimiser', 'regime', 'convergence', 'history', 'console',
+  'optimiser', 'regime', 'convergence', 'gallery', 'history', 'console',
 ] as const
 export type ViewId = (typeof VIEW_IDS)[number]
 
@@ -29,6 +30,29 @@ export const test = base.extend<{ consoleErrors: string[] }>({
   ],
 })
 export { expect }
+
+/** Which top bar dropdown holds a view (Home and Gallery are direct links in the bar). */
+export const NAV_GROUP: Record<ViewId | 'home', string | null> = {
+  home: null, gallery: null,
+  simulate: 'Simulate', distribution: 'Simulate', compare: 'Simulate', convergence: 'Simulate', regime: 'Simulate',
+  forecast: 'Predict', backtest: 'Strategy', optimiser: 'Strategy', history: 'Workspace', console: 'Workspace',
+}
+
+/** Go to a view the way a person does: Home and Gallery are links in the top bar, the rest are cards in a mega menu. (Wave 10: no sidebar.) */
+export async function navTo(page: Page, id: ViewId | 'home', label: string) {
+  const nav = page.getByRole('navigation', { name: 'Views' })
+  const group = NAV_GROUP[id]
+  if (!group) {
+    await nav.getByRole('link', { name: label, exact: true }).click()
+  } else {
+    await nav.getByRole('button', { name: group, exact: true }).click()
+    await page.getByTestId('mega-menu').getByRole('link', { name: new RegExp(label) }).first().click()
+    await expect(page.getByTestId('mega-menu')).toHaveCount(0)
+  }
+}
+
+/** The highlighted top level item of the bar: a link (Home, Gallery) or a group button. */
+export const activeNav = (page: Page): Locator => page.getByRole('navigation', { name: 'Views' }).locator('[data-active="true"]')
 
 /** Wait until the backend answers through the Vite proxy. */
 export async function backendReady(page: Page) {
@@ -103,7 +127,7 @@ export async function runSimulate(page: Page, opts: { engine?: string; seed?: nu
     sim.getByRole('button', { name: 'Run', exact: true }).click(),
   ])
   expect(resp.status()).toBe(200)
-  await expect(sim.getByTestId('meta-line')).toContainText(`engine ${opts.engine ?? 'gbm'}`, { timeout: 30_000 })
+  await expect(sim.getByTestId('meta-line')).toContainText(engineName(opts.engine ?? 'gbm'), { timeout: 30_000 })
   await expect(sim.getByTestId('stat-card')).toHaveCount(8)
 }
 
@@ -113,7 +137,7 @@ export async function runForecast(page: Page) {
   await openAdvanced(f)
   await f.getByLabel('Start date (optional)').fill('2016-01-01')
   await f.getByLabel('End date (optional)').fill('2026-01-01')
-  for (const m of ['arima', 'lightgbm']) {
+  for (const m of ['ARIMA', 'Gradient Boosted Trees']) {
     const cb = f.getByRole('checkbox', { name: m, exact: true })
     if (await cb.count()) await cb.setChecked(false, { force: true })
   }
@@ -132,9 +156,9 @@ export async function runOptimiser(page: Page) {
   await openAdvanced(o)
   await o.getByLabel('Start date (optional)').fill('2016-01-01')
   await o.getByLabel('End date (optional)').fill('2026-01-01')
-  await expect(o.getByLabel('fast values')).toBeVisible()
-  await o.getByLabel('fast values').fill('10, 20')
-  await o.getByLabel('slow values').fill('100, 200')
+  await expect(o.getByLabel('Fast Window values')).toBeVisible()
+  await o.getByLabel('Fast Window values').fill('10, 20')
+  await o.getByLabel('Slow Window values').fill('100, 200')
   await expect(o.getByTestId('cell-count')).toContainText('4 grid cells')
   await o.getByRole('button', { name: 'Run optimiser' }).click()
   await expect(o.getByTestId('optimise-results')).toBeVisible({ timeout: 90_000 })
@@ -144,8 +168,8 @@ export async function runOptimiser(page: Page) {
 export async function runCompare(page: Page) {
   const c = view(page, 'compare')
   await c.getByLabel('Paths per engine').fill('1000')
-  await expect(c.getByRole('checkbox', { name: 'gbm', exact: true })).toBeChecked()
-  await expect(c.getByRole('checkbox', { name: 'merton', exact: true })).toBeChecked()
+  await expect(c.getByRole('checkbox', { name: engineName('gbm'), exact: true })).toBeChecked()
+  await expect(c.getByRole('checkbox', { name: engineName('merton'), exact: true })).toBeChecked()
   await c.getByRole('button', { name: 'Run comparison' }).click()
   await expect(c.getByTestId('tail-row')).toHaveCount(2, { timeout: 60_000 })
 }
@@ -163,9 +187,20 @@ export async function backtestSetup(
   if (o.strategy) await b.getByLabel('Strategy', { exact: true }).selectOption(o.strategy)
   await b.getByLabel('Mode', { exact: true }).selectOption(o.mode)
   for (const [k, v] of Object.entries(o.modeParams ?? {})) {
-    const jsonField = b.getByLabel(`${k} (JSON)`)
+    const jsonField = b.getByLabel(`${k} as JSON text`)
     if (await jsonField.count()) await jsonField.fill(v)
     else await b.getByTestId('mode-params').getByLabel(k, { exact: true }).fill(v)
   }
   return b
+}
+
+/** Backtest Studio: fill the structured parameter grid (add each value with the box and Enter). */
+export async function fillGrid(b: Locator, grid: Record<string, number[]>) {
+  for (const [param, label] of [['fast', 'Fast Window'], ['slow', 'Slow Window']] as const) {
+    const box = b.getByTestId(`grid-row-${param}`).getByLabel(`Add a value for ${label}`)
+    for (const v of grid[param] ?? []) {
+      await box.fill(String(v))
+      await box.press('Enter')
+    }
+  }
 }

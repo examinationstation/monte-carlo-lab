@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Skeleton } from '../components/Feedback'
 import { SectionScope } from '../components/motion/Section'
+import { ViewIdContext } from '../components/viewContext'
 import SimulateRoute from './simulate/index'
 import { VIEWS, type ViewId } from './meta'
 
-export { VIEWS, VIEW_BY_ID, VIEW_GROUPS, viewForShortcut, viewShortcut } from './meta'
+export { VIEWS, VIEW_BY_ID, VIEW_GROUPS, GROUP_INFO, viewForShortcut, viewShortcut } from './meta'
+export { useCurrentViewId } from '../components/viewContext'
 export type { ViewId, ViewMeta, ViewGroup } from './meta'
 /** Home is the landing view. `#/simulate` etc. keep working. */
 export const DEFAULT_VIEW: ViewId = 'home'
@@ -19,6 +21,7 @@ const loaders: Record<Exclude<ViewId, 'simulate'>, () => Promise<{ default: Comp
   forecast: () => import('./forecast/index'),
   backtest: () => import('./backtest/index'),
   optimiser: () => import('./optimiser/index'),
+  gallery: () => import('./gallery/index'),
   regime: () => import('./regime/index'),
   convergence: () => import('./convergence/index'),
   history: () => import('./history/index'),
@@ -48,12 +51,14 @@ function ViewSlot({ id, active }: { id: ViewId; active: boolean }) {
       style={active ? undefined : { display: 'none' }}
       className={`view-enter flex min-w-0 flex-col gap-4`}
     >
-      {/* One section scope per view: <Section> blocks register here and the "on this page" rail shows for the active view. */}
-      <SectionScope active={active}>
-        <Suspense fallback={<Skeleton lines={4} height={48} label="Loading view" />}>
-          <View />
-        </Suspense>
-      </SectionScope>
+      {/* One section scope per view: <Section> blocks register here and the page header lists them in its Jump to menu. */}
+      <ViewIdContext.Provider value={id}>
+        <SectionScope active={active}>
+          <Suspense fallback={<Skeleton lines={4} height={48} label="Loading view" />}>
+            <View />
+          </Suspense>
+        </SectionScope>
+      </ViewIdContext.Provider>
     </div>
   )
 }

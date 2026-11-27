@@ -1,4 +1,5 @@
 import { createElement, Fragment, type ReactNode } from 'react'
+import { expandAbbreviations, plainWords } from '../../lib/words'
 
 /*
  * A small, safe Markdown renderer for docs/ reports. It builds React elements only:
@@ -6,7 +7,20 @@ import { createElement, Fragment, type ReactNode } from 'react'
  * is shown as text and never parsed. Supported: headings, paragraphs, bullet and
  * numbered lists, fenced code, pipe tables, **bold**, *italic* and `code`.
  * Links and images are shown as their literal text (no href is ever produced).
+ * Every piece of displayed text passes through plainWords (no underscores or dashes, long dates), keeping its edge spaces.
  */
+
+/** plainWords for one fragment of a line: spaces at either edge are kept so neighbouring bold or code still reads right. */
+export function plainText(text: string): string {
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)
+  if (!m || m[2] === '') return text
+  return m[1] + expandAbbreviations(plainWords(m[2], false)) + m[3]
+}
+
+/** Sanitise a block of code line by line, keeping its indentation. */
+function plainCode(body: string): string {
+  return body.split('\n').map(plainText).join('\n')
+}
 
 type Heading = 'h3' | 'h4' | 'h5' | 'h6'
 const HEADINGS: Heading[] = ['h3', 'h4', 'h5', 'h6']
@@ -18,12 +32,12 @@ export function renderInline(text: string): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (part === '') return null
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2)
-      return <code key={i} className="rounded bg-hover px-1 font-mono text-[0.9em]">{part.slice(1, -1)}</code>
+      return <code key={i} className="rounded bg-hover px-1 font-mono text-[0.9em]">{plainText(part.slice(1, -1))}</code>
     if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__')))
-      return <strong key={i}>{part.slice(2, -2)}</strong>
+      return <strong key={i}>{plainText(part.slice(2, -2))}</strong>
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2)
-      return <em key={i}>{part.slice(1, -1)}</em>
-    return <Fragment key={i}>{part}</Fragment>
+      return <em key={i}>{plainText(part.slice(1, -1))}</em>
+    return <Fragment key={i}>{plainText(part)}</Fragment>
   })
 }
 
@@ -74,8 +88,8 @@ export function renderMarkdown(source: string): ReactNode {
       }
       i++ // closing fence (or end of input)
       out.push(
-        <pre key={k} className="overflow-x-auto rounded-control border border-line bg-hover p-3 font-mono text-xs">
-          <code>{body.join('\n')}</code>
+        <pre key={k} className="overflow-x-auto rounded-[16px_4px_16px_4px] bg-hover p-3 font-mono text-xs shadow-[inset_0_2px_6px_rgb(0_0_0/0.25)]">
+          <code>{plainCode(body.join('\n'))}</code>
         </pre>,
       )
       continue
@@ -98,12 +112,12 @@ export function renderMarkdown(source: string): ReactNode {
         i++
       }
       out.push(
-        <div key={k} className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-xs" style={{ wordBreak: "normal", overflowWrap: "break-word" }}>
+        <div key={k} className="ledger-wrap">
+          <table className="ledger" style={{ minWidth: 640, wordBreak: 'normal', overflowWrap: 'break-word' }}>
             <thead>
               <tr>
                 {header.map((c, j) => (
-                  <th key={j} scope="col" className="min-w-[5rem] border-b border-line p-1.5 font-semibold text-muted">
+                  <th key={j} scope="col" style={{ minWidth: "5rem" }}>
                     {renderInline(c)}
                   </th>
                 ))}
@@ -113,7 +127,7 @@ export function renderMarkdown(source: string): ReactNode {
               {body.map((r, ri) => (
                 <tr key={ri}>
                   {header.map((_, j) => (
-                    <td key={j} className="min-w-[5rem] border-b border-line p-1.5 align-top">
+                    <td key={j} style={{ minWidth: "5rem" }}>
                       {renderInline(r[j] ?? '')}
                     </td>
                   ))}

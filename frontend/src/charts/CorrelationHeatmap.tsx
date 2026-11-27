@@ -1,4 +1,4 @@
-﻿import { usePlotly, type PlotSpec } from './usePlotly'
+import { usePlotly, type PlotSpec } from './usePlotly'
 import { lerpColor, plotBaseLayout, readThemeTokens, useThemeVersion } from './plotTheme'
 import { PlotFrame, cellAnnotations, rowsToCsv } from './common'
 
@@ -14,7 +14,7 @@ export function correlationFigure(p: CorrelationHeatmapProps): PlotSpec | null {
   if (n === 0 || p.input.length === 0 || p.simulated.length === 0) return null
   const t = readThemeTokens()
   const base = plotBaseLayout(t)
-  // Diverging palette from tokens: c6 (red-orange) - bg - c5 (blue).
+  // Diverging palette from tokens: c6 (red orange) to bg to c5 (blue).
   const colorscale = [[0, t.c[5]], [0.5, t.bg], [1, t.c[4]]]
   // Same piecewise-linear scale as colorscale, used to pick readable text per cell.
   const fillAt = (v: number) => (v < 0 ? lerpColor(t.bg, t.c[5], -v) : lerpColor(t.bg, t.c[4], v))
@@ -23,7 +23,7 @@ export function correlationFigure(p: CorrelationHeatmapProps): PlotSpec | null {
     zmin: -1, zmax: 1, colorscale, showscale,
     ...(showscale ? { colorbar: { thickness: 10, len: 0.9, tickfont: { color: t.textDim }, outlinewidth: 0 } } : {}),
     xgap: 2, ygap: 2,
-    hovertemplate: `${name}: %{y} / %{x} = %{z:.3f}<extra></extra>`,
+    hovertemplate: `${name === 'input' ? 'Input' : 'Simulated'}: %{y} and %{x}, correlation %{z:.3f}<extra></extra>`,
   })
   const ax = (domain: [number, number], anchor: string, reverse = false) => ({
     ...base.xaxis, domain, anchor, type: 'category', ...(reverse ? { autorange: 'reversed' } : {}),
@@ -67,7 +67,7 @@ export function CorrelationHeatmap(props: CorrelationHeatmapProps) {
       plotRef={ref}
       height={height}
       hasData={fig !== null}
-      emptyText="No correlation data (multi-asset copula only)"
+      emptyText="No correlation data. Only the copula engine for several assets produces it."
       testId="correlation-heatmap"
       pngName="correlation"
       csv={() => correlationCsv(props)}

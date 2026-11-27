@@ -14,7 +14,7 @@ vi.mock('plotly.js-dist-min', () => {
 })
 
 import type { SimResult } from '../../src/api/client'
-import HomeView from '../../src/views/home'
+import HomeView, { greetingFor } from '../../src/views/home'
 import { HERO_REQUEST, matchesHero, resetHeroCache } from '../../src/views/home/useTerrain'
 
 /** Deterministic GBM-like fan: n paths, `h`+1 steps, started at 100. */
@@ -111,14 +111,15 @@ describe('Home view', () => {
     setup()
     mount()
     const card = await screen.findByTestId('home-terrain')
-    await waitFor(() => expect(within(card).getByText(/Source: yfinance · SPY · data through 2026-11-20/)).toBeInTheDocument())
+    await waitFor(() => expect(within(card).getByText(/Source: Yahoo Finance. SPY. Data through 20 November 2026./)).toBeInTheDocument())
     expect(within(card).getByText(/120 display paths from 2,000 simulated/)).toBeInTheDocument()
     expect(within(card).queryByText('SAMPLE')).toBeNull()
     const stats = screen.getAllByTestId('home-stat')
     expect(stats).toHaveLength(3)
     expect(stats[0]).toHaveTextContent('$104.50')
     expect(stats[0]).toHaveTextContent('+4.5%')
-    expect(stats[1]).toHaveTextContent('$82.00 – $131.00')
+    expect(stats[1]).toHaveTextContent('$82.00 to $131.00')
+    expect(stats[1].textContent).not.toMatch(/[–—]/)
     expect(stats[2]).toHaveTextContent('63.4%')
     // accessible summary of the terrain
     expect(screen.getByRole('img', { name: /density of 120 simulated paths over 126 trading days/ })).toBeInTheDocument()
@@ -129,7 +130,7 @@ describe('Home view', () => {
     mount()
     const card = await screen.findByTestId('home-terrain')
     await waitFor(() => expect(within(card).getByText('SAMPLE')).toBeInTheDocument())
-    expect(within(card).getByText(/Source: sample/)).toBeInTheDocument()
+    expect(within(card).getByText(/Source: Sample Data./)).toBeInTheDocument()
   })
 
   it('simulates once per session: a remount reuses the result and it is cached in sessionStorage', async () => {
@@ -177,17 +178,43 @@ describe('Home view', () => {
     expect(fetchMock.mock.calls.filter((c) => String(c[0]) === '/api/simulate')).toHaveLength(1)
   })
 
-  it('offers a card for every other view, each linking to its hash route', async () => {
+  it('offers three tall Start here journeys, each linking to its hash route', async () => {
     setup()
     mount()
-    const cards = await screen.findAllByTestId('quick-card')
-    expect(cards.map((c) => c.getAttribute('href'))).toEqual([
-      '#/simulate', '#/distribution', '#/compare', '#/convergence', '#/regime', '#/forecast', '#/backtest', '#/optimiser', '#/history', '#/console',
-    ])
-    // Home is condensed: the three "how it works" steps live in an info tooltip next to the heading
-    const how = screen.getByRole('button', { name: 'How it works' })
-    expect(document.getElementById(how.getAttribute('aria-describedby')!)).toHaveTextContent('Test it honestly')
-    expect(screen.getAllByRole('listitem').length).toBeGreaterThanOrEqual(12)
+    const cards = await screen.findAllByTestId('journey-card')
+    expect(cards.map((c) => c.getAttribute('href'))).toEqual(['#/forecast', '#/backtest', '#/compare'])
+    expect(cards[0]).toHaveTextContent('Explore a forecast')
+    expect(cards[1]).toHaveTextContent('Test a strategy')
+    expect(cards[2]).toHaveTextContent('Compare models')
+    for (const c of cards) expect(c.querySelector('[data-testid="group-art"]')).not.toBeNull() // each one is illustrated
+  })
+
+  it('greets by time of day without a name', async () => {
+    expect(greetingFor(6)).toBe('Good morning')
+    expect(greetingFor(12)).toBe('Good afternoon')
+    expect(greetingFor(17)).toBe('Good afternoon')
+    expect(greetingFor(18)).toBe('Good evening')
+    expect(greetingFor(2)).toBe('Good evening')
+    setup()
+    mount()
+    const g = await screen.findByTestId('greeting')
+    expect(g.textContent).toMatch(/^Good (morning|afternoon|evening)$/)
+  })
+
+  it('has a Your gallery strip: a friendly line when empty, linking to the gallery', async () => {
+    setup()
+    mount()
+    const strip = await screen.findByTestId('gallery-strip')
+    expect(strip).toHaveTextContent('Nothing here yet')
+    expect(within(strip).getByRole('link', { name: /Open the gallery/ })).toHaveAttribute('href', '#/gallery')
+  })
+
+  it('draws the product shot as an aria-hidden canvas with no text', async () => {
+    setup()
+    mount()
+    const art = await screen.findByTestId('hero-art')
+    expect(art.textContent).toBe('')
+    expect(art.querySelector('canvas')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('shows the three stat tiles at once (skeleton values) while the simulation is still running, then real numbers', async () => {
@@ -195,7 +222,7 @@ describe('Home view', () => {
     mount()
     const pending = await screen.findAllByTestId('home-stat-pending')
     expect(pending).toHaveLength(3)
-    expect(pending[0]).toHaveTextContent('Median after 126 days')
+    expect(pending[0]).toHaveTextContent('Middle price after 126 trading days')
     expect(within(pending[0]).getByRole('status', { name: 'Loading value' })).toBeInTheDocument()
     expect(screen.queryAllByTestId('home-stat')).toHaveLength(0)
   })
@@ -210,20 +237,18 @@ describe('Home view', () => {
     expect(link).toHaveAttribute('data-ripple')
   })
 
-  it('has a visible Pause / Play auto-rotate button on the terrain card, and Home is condensed (3 numbers, quick cards, runs)', async () => {
+  it('has a visible Pause / Play automatic rotation button on the terrain card, and Home shows 3 numbers', async () => {
     setup()
     mount()
     const card = await screen.findByTestId('home-terrain')
-    const pause = await within(card).findByRole('button', { name: 'Pause auto-rotate' })
+    const pause = await within(card).findByRole('button', { name: 'Pause automatic rotation' })
     expect(pause).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(pause)
-    const play = within(card).getByRole('button', { name: 'Play auto-rotate' })
+    const play = within(card).getByRole('button', { name: 'Play automatic rotation' })
     expect(play).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(play)
-    expect(within(card).getByRole('button', { name: 'Pause auto-rotate' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Pause automatic rotation' })).toBeInTheDocument()
     expect(screen.getAllByTestId('home-stat')).toHaveLength(3)
-    // no prose paragraph about how it works any more (it is a tooltip)
-    expect(screen.queryByRole('region', { name: 'How it works' })).toBeNull()
     // the disclaimer chip stays
     expect(screen.getAllByText('Research only · not investment advice').length).toBeGreaterThan(0)
   })
@@ -234,9 +259,12 @@ describe('Home view', () => {
     const rows = await screen.findAllByTestId('recent-run')
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('SPY')
-    expect(rows[0]).toHaveTextContent('done')
+    expect(rows[0]).toHaveTextContent('Forecast')
+    expect(rows[0]).toHaveTextContent('Done')
+    expect(rows[0]).toHaveTextContent('Random Walk, Drift')
     expect(rows[1]).toHaveTextContent('BTC/USD')
-    expect(rows[1]).toHaveTextContent('error')
+    expect(rows[1]).toHaveTextContent('Error')
+    expect(rows[1].textContent).not.toMatch(/_/)
     first.unmount()
 
     setup((url) => (url.startsWith('/api/runs') ? json([]) : json(result())))

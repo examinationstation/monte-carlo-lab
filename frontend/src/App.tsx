@@ -1,11 +1,11 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Keyboard, Moon, Sun, Tag } from 'lucide-react'
-import { Backdrop, CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, PointerSheen, ScrollProgress, ShortcutHelp, TopBar, useIsMobile, type PaletteItem } from './components'
+import { Backdrop, CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, PointerSheen, ShortcutHelp, ToastHost, TopBar, type PaletteItem } from './components'
 import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
 import { useSimStore } from './state/simStore'
-import { Sidebar, useHashView } from './views/Nav'
+import { useHashView } from './views/Nav'
 import { VIEWS, VIEW_BY_ID, ViewHost, viewForShortcut, viewShortcut } from './views/registry'
 import { SimContext } from './views/simulate/SimContext'
 import { useSimulate } from './views/useSimulate'
@@ -26,8 +26,6 @@ function Shell() {
   const [view, go] = useHashView()
   const [help, setHelp] = useState(false)
   const [palette, setPalette] = useState(false)
-  const [drawer, setDrawer] = useState(false)
-  const isMobile = useIsMobile()
   const mainRef = useRef<HTMLElement>(null)
   const sim = useSimulate()
   const activeJob = useResultStore((s) => s.activeJob)
@@ -45,11 +43,7 @@ function Shell() {
     setPalette(false)
     setHelp(false)
     document.title = view === 'home' ? 'Omega Monte Carlo Lab' : `${current.label} · Omega Monte Carlo Lab`
-    setDrawer(false)
   }, [view, current.label])
-  useEffect(() => {
-    if (!isMobile) setDrawer(false)
-  }, [isMobile])
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -68,9 +62,8 @@ function Shell() {
         }
         return
       }
-      if (e.key === 'Escape') {
-        setDrawer(false) // dialogs close themselves (Dialog)
-      } else if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
+      // Escape: dialogs, menus and the sheet close themselves.
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
         e.preventDefault()
         setHelp((v) => !v)
       }
@@ -102,12 +95,11 @@ function Shell() {
   const indicator = activeJob ?? (simRunning ? { label: 'Simulating', pct: null as number | null } : null)
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <div className="app-bg" aria-hidden="true" />
       <Backdrop group={current.group} />
       <PointerSheen />
-      <ScrollProgress />
-      <Sidebar current={view} isMobile={isMobile} open={drawer} onClose={() => setDrawer(false)} />
+      <ToastHost />
       <div className="flex min-w-0 flex-1 flex-col">
         <button
           type="button"
@@ -117,9 +109,7 @@ function Shell() {
           Skip to content
         </button>
         <TopBar
-          isMobile={isMobile}
-          drawerOpen={drawer}
-          onMenu={() => setDrawer((d) => !d)}
+          current={view}
           onHelp={() => setHelp(true)}
           onPalette={() => setPalette(true)}
           symbol={symbol}

@@ -39,7 +39,22 @@ export function orbitBlocked(g: OrbitGate): boolean {
   return g.userPaused || g.hovering || g.dragging || g.tabHidden || g.reduced
 }
 
-type PlotEl = HTMLDivElement & { layout?: { scene?: { camera?: { eye?: Eye } & Record<string, unknown> } }; _fullLayout?: { scene?: unknown } }
+type PlotEl = HTMLDivElement & {
+  layout?: { scene?: { camera?: { eye?: Eye } & Record<string, unknown> } }
+  _fullLayout?: { scene?: { _scene?: { getCamera?: () => { eye?: Eye } } } }
+}
+
+/** The camera the user sees now. A mouse drag moves the live scene camera but does not write it back to
+ * `layout.scene.camera`, so reading only the layout would snap the view back when the orbit resumes. */
+export function liveEye(el: PlotEl): Eye | undefined {
+  try {
+    const e = el._fullLayout?.scene?._scene?.getCamera?.()?.eye
+    if (e && Number.isFinite(e.x) && Number.isFinite(e.y) && Number.isFinite(e.z)) return { x: e.x, y: e.y, z: e.z }
+  } catch {
+    /* fall back to the layout */
+  }
+  return el.layout?.scene?.camera?.eye
+}
 
 /**
  * Slowly orbits a gl3d scene's camera. It only ever calls `setSceneCamera` (Plotly's guarded relayout path) and
@@ -83,7 +98,7 @@ export function useAutoOrbit(plotRef: RefObject<HTMLDivElement | null>, enabled:
       const el = plotRef.current as PlotEl | null
       if (!el || isHiddenForGl(el) || !el._fullLayout?.scene) return // not drawn, hidden view, or the 2D fallback
       const cam = el.layout?.scene?.camera
-      const cur = eye.current ?? cam?.eye ?? CAMERA_PRESETS.iso.eye
+      const cur = eye.current ?? liveEye(el) ?? CAMERA_PRESETS.iso.eye
       const next = rotateEye(cur, step)
       eye.current = next
       setSceneCamera(el, { ...CAMERA_PRESETS.iso, ...(cam ?? {}), eye: next })

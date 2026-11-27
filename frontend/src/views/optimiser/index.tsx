@@ -1,4 +1,4 @@
-import { BarChart3, Coins, Database, Grid3x3, Play, Rocket, Search, Target } from 'lucide-react'
+import { BarChart3, Coins, Database, Grid3x3, Play, Rocket, Search, SlidersHorizontal, Target } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { api, type OptimiseRequest, type OptimiseResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
@@ -7,6 +7,8 @@ import {
   Section, SelectField, Segmented, Skeleton, TextField,
 } from '../../components'
 import { useResultStore } from '../../state/resultStore'
+import { methodName, objectiveName, plainWords, strategyName } from '../../lib/words'
+import { STRATEGY_META, paramLabel } from '../backtest/catalog'
 import { Disclosure } from '../backtest/Disclosure'
 import { StrategyPicker } from '../backtest/Pickers'
 import { OptimiseResults } from './Results'
@@ -25,7 +27,7 @@ const OBJECTIVE_HELP: Record<(typeof OBJECTIVES)[number], string> = {
 }
 const METHOD_HELP: Record<Method, string> = {
   grid: 'Try every combination of the values you list. Thorough, and the heatmap is complete.',
-  random: 'Sample settings at random inside a [lo, hi] range. Good when there are many parameters.',
+  random: 'Sample settings at random between a low and a high value. Good when there are many parameters.',
   optuna: 'A smart search that learns where the good values are and spends more trials there.',
 }
 
@@ -123,10 +125,10 @@ export default function OptimiserView() {
   const stratInfo = strategies.find((s) => s.name === strategy)
   const axisSelect = (label: string, value: string, onChange: (v: string) => void, help: string) => (
     <SelectField label={label} help={help} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">auto</option>
+      <option value="">Automatic</option>
       {searched.map((n) => (
         <option key={n} value={n}>
-          {n}
+          {paramLabel(n)}
         </option>
       ))}
     </SelectField>
@@ -143,7 +145,7 @@ export default function OptimiserView() {
   return (
     <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimiser-view">
       <PageHeader view="optimiser" />
-      <Section id="settings" title="Settings" reveal={false}>
+      <Section id="settings" title="Setup" icon={SlidersHorizontal} reveal={false}>
       <ControlCard
         title="Optimiser settings"
         icon={Search}
@@ -155,13 +157,13 @@ export default function OptimiserView() {
               Run optimiser
             </Button>
             <span className="max-w-prose text-xs text-muted">
-              Research and education only, not investment advice. Searching inflates in-sample results; read plateau, OOS, DSR and PBO.
+              Research and education only, not investment advice. Searching inflates results on the tuning data; read the plateau, the out of sample result, the Deflated Sharpe Ratio and the Probability of Backtest Overfitting.
             </span>
           </>
         }
       >
         <FormSection title="Data" icon={Database} help="Prices to optimise on.">
-          <TextField label="Symbol" help="The ticker to optimise, for example SPY, BRK-B or BTC/USD." value={symbol} onChange={(e) => setSymbol(e.target.value)} />
+          <TextField label="Symbol" help="The ticker to optimise, for example SPY, Apple or Bitcoin." value={symbol} onChange={(e) => setSymbol(e.target.value)} />
           <div className="flex flex-wrap gap-1.5" style={{ gridColumn: '1 / -1' }} role="group" aria-label="Quick tickers">
             {POPULAR_SYMBOLS.map((s) => (
               <Chip key={s} mono selected={symbol.trim().toUpperCase() === s} onClick={() => setSymbol(s)}>
@@ -175,10 +177,10 @@ export default function OptimiserView() {
           <div className="grid min-w-0 gap-3" style={{ gridColumn: '1 / -1' }}>
             <StrategyPicker strategies={names.map((n) => ({ name: n }))} value={strategy} onChange={setStrategy} />
           </div>
-          <SelectField label="Strategy" help="The trading rule whose settings will be searched." value={strategy} onChange={(e) => setStrategy(e.target.value)} hint={stratInfo?.description}>
+          <SelectField label="Strategy" help="The trading rule whose settings will be searched." value={strategy} onChange={(e) => setStrategy(e.target.value)} hint={STRATEGY_META[strategy]?.blurb ?? (stratInfo?.description ? plainWords(stratInfo.description, false) : undefined)}>
             {names.map((n) => (
               <option key={n} value={n}>
-                {n}
+                {strategyName(n)}
               </option>
             ))}
           </SelectField>
@@ -196,18 +198,18 @@ export default function OptimiserView() {
               value={method}
               onChange={(v) => setMethod(v as Method)}
               options={[
-                { value: 'grid', label: 'Grid' },
-                { value: 'random', label: 'Random' },
-                { value: 'optuna', label: 'Optuna' },
+                { value: 'grid', label: methodName('grid') },
+                { value: 'random', label: methodName('random') },
+                { value: 'optuna', label: methodName('optuna') },
               ]}
             />
             <p className="text-xs text-muted">{METHOD_HELP[method]}</p>
           </div>
           {method !== 'grid' && (
-            <NumberField label="Iterations (n_iter)" help="How many settings to try. More is slower and counts as more trials." value={nIter} onChange={setNIter} min={1} max={2000} step={1} />
+            <NumberField label="Iterations" help="How many settings to try. More is slower and counts as more trials." value={nIter} onChange={setNIter} min={1} max={2000} step={1} />
           )}
           <div className="grid min-w-0 content-start gap-1.5" style={{ gridColumn: '1 / -1' }}>
-            <Segmented label="Objective" value={objective} onChange={(v) => setObjective(v as typeof objective)} options={OBJECTIVES.map((o) => ({ value: o, label: o }))} />
+            <Segmented label="Objective" value={objective} onChange={(v) => setObjective(v as typeof objective)} options={OBJECTIVES.map((o) => ({ value: o, label: objectiveName(o) }))} />
             <p className="text-xs text-muted">{OBJECTIVE_HELP[objective]}</p>
           </div>
           <div className="grid min-w-0" style={{ gridColumn: '1 / -1' }}>
@@ -222,21 +224,21 @@ export default function OptimiserView() {
           </FormSection>
 
           <FormSection title="Validation" icon={Grid3x3} help="How the result is checked, and the heatmap axes.">
-            {axisSelect('Heatmap x axis', xParam, setXParam, 'Which searched parameter runs along the horizontal axis. auto picks the first.')}
-            {axisSelect('Heatmap y axis', yParam, setYParam, 'Which searched parameter runs along the vertical axis. auto picks the second.')}
+            {axisSelect('Heatmap x axis', xParam, setXParam, 'Which searched parameter runs along the horizontal axis. Automatic picks the first.')}
+            {axisSelect('Heatmap y axis', yParam, setYParam, 'Which searched parameter runs along the vertical axis. Automatic picks the second.')}
             <NumberField
-              label="Held-out fraction (OOS)"
-              help="The share of the most recent history kept aside and never used for tuning. The best settings are re-scored on it as an honest check."
+              label="Held out fraction"
+              help="The share of the most recent history kept aside and never used for tuning. The best settings are scored again on it as an honest check."
               value={oos}
               onChange={setOos}
               min={0}
               max={0.7}
               step={0.05}
-              hint="0 disables the out-of-sample score"
+              hint="0 turns off the out of sample score"
             />
             <NumberField
-              label="Trials tried elsewhere (n_trials, for DSR)"
-              help="How many other ideas or settings you tried before this search. The deflated Sharpe uses it to penalise cherry-picking."
+              label="Trials tried elsewhere (for the Deflated Sharpe Ratio)"
+              help="How many other ideas or settings you tried before this search. The deflated Sharpe uses it to penalise cherry picking."
               value={nTrials}
               onChange={setNTrials}
               min={1}
@@ -247,17 +249,17 @@ export default function OptimiserView() {
           <Disclosure
             title="Trading costs"
             icon={Coins}
-            summary={`${commission ?? '—'} bps commission · ${slippage ?? '—'} slippage · ${spread ?? '—'} spread`}
+            summary={`${commission ?? 'not set'} basis points commission · ${slippage ?? 'not set'} slippage · ${spread ?? 'not set'} spread`}
             help="Every cost below is subtracted from returns while searching, so settings that only work without costs do not win."
             testId="opt-costs"
           >
             <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
-              <NumberField label="Commission (bps)" value={commission} onChange={setCommission} min={0} step={0.5} help="Fee per trade, in basis points." />
-              <NumberField label="Slippage (bps)" value={slippage} onChange={setSlippage} min={0} step={0.5} help="Assumed price slip per trade." />
-              <NumberField label="Spread (bps)" value={spread} onChange={setSpread} min={0} step={0.5} help="Half-spread paid on each trade." />
-              <NumberField label="Impact coefficient" value={impact} onChange={setImpact} min={0} max={1000} step={0.5} help="Impact bps = coef x |dpos| x sqrt(|dpos| x notional / ADV)." />
-              <NumberField label="Borrow (bps / year)" value={borrow} onChange={setBorrow} min={0} max={10000} step={10} help="Annual cost charged on short positions." />
-              <NumberField label="Funding (bps / day)" value={funding} onChange={setFunding} min={0} max={1000} step={0.5} help="Daily funding cost (crypto perpetuals)." />
+              <NumberField label="Commission (basis points)" value={commission} onChange={setCommission} min={0} step={0.5} help="Fee per trade, in basis points." />
+              <NumberField label="Slippage (basis points)" value={slippage} onChange={setSlippage} min={0} step={0.5} help="Assumed price slip per trade." />
+              <NumberField label="Spread (basis points)" value={spread} onChange={setSpread} min={0} step={0.5} help="Half the gap between the buying and selling price, paid on each trade." />
+              <NumberField label="Market impact coefficient" value={impact} onChange={setImpact} min={0} max={1000} step={0.5} help="Impact in basis points is this coefficient times the size of the position change times the square root of that change times the notional divided by the average daily volume." />
+              <NumberField label="Borrow cost (basis points per year)" value={borrow} onChange={setBorrow} min={0} max={10000} step={10} help="Annual cost charged on short positions." />
+              <NumberField label="Funding cost (basis points per day)" value={funding} onChange={setFunding} min={0} max={1000} step={0.5} help="Daily funding cost (crypto perpetual contracts)." />
               <NumberField label="Notional (account size)" value={notional} onChange={setNotional} min={1} step="any" help="Account size, used by market impact only." />
             </div>
           </Disclosure>
@@ -270,7 +272,7 @@ export default function OptimiserView() {
           <JobProgress
             label="Optimise"
             pct={job.status === 'running' && job.runId ? job.progress.pct : null}
-            stage={job.status === 'estimating' ? 'Estimating' : job.progress.stage || 'Optimising'}
+            stage={job.status === 'estimating' ? 'Estimating' : plainWords(job.progress.stage, false) || 'Optimising'}
             estSeconds={estSeconds}
             cancelling={job.status === 'cancelling'}
             onCancel={job.cancel}
@@ -288,8 +290,8 @@ export default function OptimiserView() {
         <EmptyState
           icon={BarChart3}
           title="No optimisation yet"
-          hint="Pick a strategy and search space, then run. Surface, plateau, OOS, DSR and PBO appear here."
-          actions={[{ label: 'Reset to SPY · SMA cross · grid', icon: Play, variant: 'secondary', onClick: quick }]}
+          hint="Pick a strategy and search space, then run. The surface, the plateau, the out of sample result, the Deflated Sharpe Ratio and the Probability of Backtest Overfitting appear here."
+          actions={[{ label: 'Reset to SPY and Grid Search', icon: Play, variant: 'secondary', onClick: quick }]}
         />
       )}
       {job.status === 'done' && job.result && <OptimiseResults r={job.result} />}

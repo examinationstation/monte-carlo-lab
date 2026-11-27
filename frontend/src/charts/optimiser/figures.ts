@@ -1,6 +1,7 @@
 import { lerpColor, plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import { cellAnnotations, rowsToCsv } from '../common'
 import type { PlotSpec } from '../usePlotly'
+import { paramLabel } from '../../views/backtest/catalog'
 
 export interface SurfaceData {
   x_param: string
@@ -54,6 +55,8 @@ export function surfaceHeatmapFigure(s: SurfaceData | null | undefined, theme?: 
   const base = plotBaseLayout(t)
   const xs = s.xs.map(label)
   const ys = s.ys.map(label)
+  const xName = paramLabel(s.x_param)
+  const yName = paramLabel(s.y_param)
   const finite = s.z.flat().filter(fin)
   const zmin = Math.min(...finite)
   const zmax = Math.max(...finite)
@@ -76,15 +79,15 @@ export function surfaceHeatmapFigure(s: SurfaceData | null | undefined, theme?: 
         xgap: 2,
         ygap: 2,
         colorbar: { thickness: 10, len: 0.9, tickfont: { color: t.textDim }, outlinewidth: 0 },
-        hovertemplate: `${s.x_param}=%{x}<br>${s.y_param}=%{y}<br>value=%{z:.3f}<extra></extra>`,
+        hovertemplate: `${xName} %{x}<br>${yName} %{y}<br>Value %{z:.3f}<extra></extra>`,
       },
     ],
     layout: {
       ...base,
       autosize: true,
       margin: { l: 70, r: 24, t: 24, b: 56 },
-      xaxis: { ...base.xaxis, type: 'category', title: { text: s.x_param, font: { color: t.textDim } } },
-      yaxis: { ...base.yaxis, type: 'category', title: { text: s.y_param, font: { color: t.textDim } } },
+      xaxis: { ...base.xaxis, type: 'category', title: { text: xName, font: { color: t.textDim } } },
+      yaxis: { ...base.yaxis, type: 'category', title: { text: yName, font: { color: t.textDim } } },
       annotations: [
         ...annotations.map((a) =>
           a.x === best.ix && a.y === best.iy ? { ...a, text: `${a.text} (best)`, font: { ...a.font, size: 13 } } : a,
@@ -120,7 +123,7 @@ export function surface3dFigure(s: SurfaceData | null | undefined, theme?: Theme
   const data: any[] = [
     {
       type: 'surface',
-      name: 'objective',
+      name: 'Objective',
       x: s.xs,
       y: s.ys,
       z: s.z,
@@ -128,8 +131,8 @@ export function surface3dFigure(s: SurfaceData | null | undefined, theme?: Theme
       connectgaps: false,
       ...surfaceLighting(t),
       contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } },
-      colorbar: { thickness: 10, len: 0.6, tickfont: { color: t.textDim, size: 10 }, outlinewidth: 0, title: { text: 'objective', font: { color: t.textDim, size: 11 } } },
-      hovertemplate: `${s.x_param}=%{x}<br>${s.y_param}=%{y}<br>value=%{z:.3f}<extra></extra>`,
+      colorbar: { thickness: 10, len: 0.6, tickfont: { color: t.textDim, size: 10 }, outlinewidth: 0, title: { text: 'Objective', font: { color: t.textDim, size: 11 } } },
+      hovertemplate: `${paramLabel(s.x_param)} %{x}<br>${paramLabel(s.y_param)} %{y}<br>Value %{z:.3f}<extra></extra>`,
     },
   ]
   if (best) {
@@ -137,7 +140,7 @@ export function surface3dFigure(s: SurfaceData | null | undefined, theme?: Theme
       type: 'scatter3d', mode: 'markers+text', name: 'best', x: [s.xs[best.ix]], y: [s.ys[best.iy]], z: [best.value],
       text: ['best'], textposition: 'top center', textfont: { color: t.text, size: 12 },
       marker: { size: 6, color: t.text, symbol: 'diamond', line: { color: t.accent, width: 2 } },
-      hovertemplate: `best<br>${s.x_param}=%{x}<br>${s.y_param}=%{y}<br>value=%{z:.3f}<extra></extra>`,
+      hovertemplate: `Best<br>${paramLabel(s.x_param)} %{x}<br>${paramLabel(s.y_param)} %{y}<br>Value %{z:.3f}<extra></extra>`,
     })
   }
   return {
@@ -151,9 +154,9 @@ export function surface3dFigure(s: SurfaceData | null | undefined, theme?: Theme
         ...scene,
         aspectmode: 'manual',
         aspectratio: { x: 1.2, y: 1.2, z: 0.7 },
-        xaxis: { ...scene.xaxis, title: title(s.x_param) },
-        yaxis: { ...scene.yaxis, title: title(s.y_param) },
-        zaxis: { ...scene.zaxis, title: title('objective') },
+        xaxis: { ...scene.xaxis, title: title(paramLabel(s.x_param)) },
+        yaxis: { ...scene.yaxis, title: title(paramLabel(s.y_param)) },
+        zaxis: { ...scene.zaxis, title: title('Objective value') },
       },
       uirevision: 'surface3d',
     },
@@ -172,7 +175,7 @@ export function logitHistogramFigure(logits: number[] | null | undefined, theme?
         type: 'histogram',
         x: v,
         marker: { color: withAlpha(t.accent, 0.7), line: { color: t.accent, width: 1 } },
-        hovertemplate: 'logit %{x}<br>count %{y}<extra></extra>',
+        hovertemplate: 'Logit %{x}<br>Count %{y}<extra></extra>',
       },
     ],
     layout: {
@@ -180,12 +183,12 @@ export function logitHistogramFigure(logits: number[] | null | undefined, theme?
       autosize: true,
       margin: { l: 44, r: 12, t: 12, b: 40 },
       bargap: 0.05,
-      xaxis: { ...base.xaxis, title: { text: 'PBO logit (<= 0: IS winner below OOS median)', font: { color: t.textDim } } },
-      yaxis: { ...base.yaxis, title: { text: 'count', font: { color: t.textDim } } },
+      xaxis: { ...base.xaxis, title: { text: 'Logit (at or below zero means the tuning winner ranked below the out of sample median)', font: { color: t.textDim } } },
+      yaxis: { ...base.yaxis, title: { text: 'Count', font: { color: t.textDim } } },
       shapes: [
         { type: 'line', xref: 'x', yref: 'paper', x0: 0, x1: 0, y0: 0, y1: 1, line: { color: t.text, width: 2, dash: 'dash' } },
       ],
-      annotations: [{ x: 0, y: 1, xref: 'x', yref: 'paper', text: 'logit = 0', showarrow: false, yanchor: 'bottom', font: { color: t.textDim, size: 11 } }],
+      annotations: [{ x: 0, y: 1, xref: 'x', yref: 'paper', text: 'Logit of zero', showarrow: false, yanchor: 'bottom', font: { color: t.textDim, size: 11 } }],
       uirevision: 'logit',
     },
   }

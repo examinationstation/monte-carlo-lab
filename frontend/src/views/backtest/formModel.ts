@@ -1,4 +1,5 @@
 import type { BacktestRequest } from '../../api/client'
+import { paramLabel } from './catalog'
 
 /** Narrowed shapes of GET /backtest/strategies, /modes, /scenarios (the client returns `unknown`). */
 export interface PropSchema {
@@ -109,13 +110,13 @@ export function paramsToRequest(state: Record<string, unknown>, defaults: Record
     const v = state[k]
     const kind = fieldKind(def, undefined, k)
     if (kind === 'number') {
-      if (v == null || v === '' || !Number.isFinite(Number(v))) errors.push(`${where}: ${k} needs a number.`)
+      if (v == null || v === '' || !Number.isFinite(Number(v))) errors.push(`${where}: ${paramLabel(k)} needs a number.`)
       else out[k] = Number(v)
     } else if (kind === 'json') {
       try {
         out[k] = typeof v === 'string' && v.trim() !== '' ? JSON.parse(v) : def
       } catch {
-        errors.push(`${where}: ${k} is not valid JSON.`)
+        errors.push(`${where}: ${paramLabel(k)} is not valid JSON.`)
       }
     } else out[k] = v ?? def
   }
@@ -123,13 +124,13 @@ export function paramsToRequest(state: Record<string, unknown>, defaults: Record
 }
 
 export const COST_FIELDS = [
-  { key: 'commission_bps', label: 'Commission (bps)', def: 1, step: 0.1, help: 'Broker fee per trade, in basis points of traded value.' },
-  { key: 'slippage_bps', label: 'Slippage (bps)', def: 2, step: 0.1, help: 'Price moved against you between signal and fill, in bps of traded value.' },
-  { key: 'spread_bps', label: 'Spread (bps)', def: 1, step: 0.1, help: 'Half the bid-ask spread paid on each trade, in bps.' },
-  { key: 'impact_coef', label: 'Market impact coef', def: 0, step: 0.1, help: 'Square-root impact coefficient. Impact depends on notional versus the asset’s average daily volume (ADV): a bigger notional moves the price more.' },
-  { key: 'borrow_bps_annual', label: 'Borrow (bps / year)', def: 0, step: 1, help: 'Annual cost of borrowing shares for short positions, in bps.' },
-  { key: 'funding_bps_daily', label: 'Funding (bps / day)', def: 0, step: 0.1, help: 'Daily funding or financing charge on open positions (crypto perpetuals), in bps.' },
-  { key: 'notional', label: 'Notional (account size)', def: 100000, step: 1000, help: 'Account size in currency units. Used only for market impact: impact depends on notional versus ADV, so with impact coef 0 it changes nothing.' },
+  { key: 'commission_bps', label: 'Commission (basis points)', def: 1, step: 0.1, help: 'Broker fee per trade, in basis points of traded value.' },
+  { key: 'slippage_bps', label: 'Slippage (basis points)', def: 2, step: 0.1, help: 'Price moved against you between signal and fill, in basis points of traded value.' },
+  { key: 'spread_bps', label: 'Spread (basis points)', def: 1, step: 0.1, help: 'Half the gap between the buying and selling price, paid on each trade, in basis points.' },
+  { key: 'impact_coef', label: 'Market impact coefficient', def: 0, step: 0.1, help: 'Square root impact coefficient. Impact depends on notional versus the asset’s average daily volume: a bigger notional moves the price more.' },
+  { key: 'borrow_bps_annual', label: 'Borrow cost (basis points per year)', def: 0, step: 1, help: 'Annual cost of borrowing shares for short positions, in basis points.' },
+  { key: 'funding_bps_daily', label: 'Funding cost (basis points per day)', def: 0, step: 0.1, help: 'Daily funding or financing charge on open positions (crypto perpetual contracts), in basis points.' },
+  { key: 'notional', label: 'Notional (account size)', def: 100000, step: 1000, help: 'Account size in currency units. Used only for market impact: impact depends on notional versus average daily volume, so with a market impact coefficient of 0 it changes nothing.' },
 ] as const
 export type CostKey = (typeof COST_FIELDS)[number]['key']
 
@@ -145,7 +146,7 @@ export const SIZING_PARAMS: Record<Sizing, { key: string; label: string; def: nu
     { key: 'cap', label: 'Leverage cap', def: 1, help: 'Maximum position size as a multiple of equity.' },
   ],
   vol_target: [
-    { key: 'target_vol', label: 'Target vol (annual)', def: 0.15, help: 'Annual volatility the position size aims for (0.15 = 15%).' },
+    { key: 'target_vol', label: 'Target volatility (annual)', def: 0.15, help: 'Annual volatility the position size aims for (0.15 = 15%).' },
     { key: 'lookback', label: 'Lookback (bars)', def: 63, help: 'Bars used to measure realised volatility.' },
   ],
 }
@@ -212,8 +213,8 @@ export function buildRequest(
     if (v == null || !Number.isFinite(v)) errors.push(`${c.label} needs a number.`)
     else costs[c.key] = v
   }
-  if (f.riskFree == null) errors.push('Risk-free rate needs a number.')
-  if (f.nTrials == null || !Number.isInteger(f.nTrials) || f.nTrials < 1) errors.push('n_trials must be a whole number of at least 1.')
+  if (f.riskFree == null) errors.push('Risk free rate needs a number.')
+  if (f.nTrials == null || !Number.isInteger(f.nTrials) || f.nTrials < 1) errors.push('Number of trials must be a whole number of at least 1.')
   if (f.seed == null || !Number.isInteger(f.seed) || f.seed < 0) errors.push('Seed must be a whole number of at least 0.')
   if (errors.length > 0) return { req: null, errors }
   const bm = f.benchmark.trim()

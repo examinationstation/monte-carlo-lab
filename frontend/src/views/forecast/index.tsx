@@ -1,13 +1,14 @@
-import { CircleSlash, Rocket, TrendingUp } from 'lucide-react'
+import { CircleSlash, Rocket, SlidersHorizontal, TrendingUp } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, type Forecast, type ForecastRequest } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import { useResultStore } from '../../state/resultStore'
 import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Section, Skeleton } from '../../components'
+import { plainWords } from '../../lib/words'
 import { ForecastForm } from './ForecastForm'
 import { Results } from './Results'
 
-/** A small real run for the empty-state quick start: random walk + drift on SPY, 6 origins. */
+/** A small real run for the empty state quick start: Random Walk and Drift on SPY, 6 origins. */
 export const QUICK_REQUEST: ForecastRequest = {
   data: { symbol: 'SPY' },
   models: ['random_walk', 'drift'],
@@ -20,7 +21,7 @@ export const QUICK_REQUEST: ForecastRequest = {
   max_origins: 6,
 }
 
-/** Forecast Lab (#/forecast): rolling-origin model comparison with honest significance wording. */
+/** Forecast Lab (#/forecast): rolling origin model comparison with honest significance wording. */
 export default function ForecastView() {
   const job = useJob<ForecastRequest, Forecast>({
     estimate: api.forecastEstimate,
@@ -40,7 +41,7 @@ export default function ForecastView() {
   return (
     <div className="grid min-w-0 gap-5" data-testid="forecast-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
       <PageHeader view="forecast" />
-      <Section id="settings" title="Settings" reveal={false}>
+      <Section id="settings" title="Setup" icon={SlidersHorizontal} reveal={false}>
         <ForecastForm busy={busy} onRun={(r) => void job.start(r)} onEstimate={onEstimate} />
       </Section>
       {busy && (
@@ -48,7 +49,7 @@ export default function ForecastView() {
           <JobProgress
             label="Forecast"
             pct={job.runId ? job.progress.pct : null}
-            stage={job.progress.stage || (job.status === 'estimating' ? 'Estimating' : 'Running forecast')}
+            stage={plainWords(job.progress.stage, false) || (job.status === 'estimating' ? 'Estimating' : 'Running forecast')}
             estSeconds={estSeconds ?? undefined}
             cancelling={job.status === 'cancelling'}
             onCancel={job.cancel}
@@ -66,8 +67,8 @@ export default function ForecastView() {
         <EmptyState
           icon={TrendingUp}
           title="No forecast yet"
-          hint="Pick a symbol and models, then run. Random walk is the baseline most models fail to beat."
-          actions={[{ label: 'Try SPY · random walk vs drift · 6 origins', icon: Rocket, onClick: () => void job.start(QUICK_REQUEST) }]}
+          hint="Pick a ticker and models, then run. Random Walk is the baseline most models fail to beat."
+          actions={[{ label: 'Try SPY, Random Walk and Drift', icon: Rocket, onClick: () => void job.start(QUICK_REQUEST) }]}
         />
       )}
       {job.status === 'done' && job.result && <Results f={job.result} />}

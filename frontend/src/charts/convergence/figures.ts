@@ -49,26 +49,26 @@ export function spread(values: number[]): { n: number; mean: number; sd: number;
 
 const usable = (pts: ConvPoint[]) => pts.filter((p) => p.n > 0 && Number.isFinite(p.std_error) && p.std_error > 0)
 
-/** Log-log: std error vs n_paths with the 1/sqrt(n) reference. */
+/** Log scales on both axes: standard error against the number of paths, with the one over square root of n reference. */
 export function seFigure(points: ConvPoint[], t: ThemeTokens = readThemeTokens()): PlotSpec | null {
   const pts = usable(points)
   if (pts.length === 0) return null
   const base = plotBaseLayout(t)
   const data = [
     {
-      type: 'scatter', mode: 'lines+markers', name: 'std error', x: pts.map((p) => p.n), y: pts.map((p) => p.std_error),
-      line: { color: t.accent, width: 2.5 }, marker: { size: 8, color: t.accent, line: { color: t.bg, width: 1.5 } }, hovertemplate: 'n=%{x:,}<br>SE %{y:.4g}<extra></extra>',
+      type: 'scatter', mode: 'lines+markers', name: 'Standard error', x: pts.map((p) => p.n), y: pts.map((p) => p.std_error),
+      line: { color: t.accent, width: 2.5 }, marker: { size: 8, color: t.accent, line: { color: t.bg, width: 1.5 } }, hovertemplate: 'Paths %{x:,}<br>Standard error %{y:.4g}<extra></extra>',
     },
     {
-      type: 'scatter', mode: 'lines', name: '1/√n reference (anchored at first point)', x: pts.map((p) => p.n), y: referenceSE(pts),
-      line: { color: t.c[0], width: 1.5, dash: 'dash' }, hovertemplate: 'n=%{x:,}<br>ref %{y:.4g}<extra></extra>',
+      type: 'scatter', mode: 'lines', name: 'Reference slope, one over the square root of n, anchored at the first point', x: pts.map((p) => p.n), y: referenceSE(pts),
+      line: { color: t.c[0], width: 1.5, dash: 'dash' }, hovertemplate: 'Paths %{x:,}<br>Reference %{y:.4g}<extra></extra>',
     },
   ]
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'n_paths', font: { color: t.textDim } } },
-    yaxis: { ...base.yaxis, type: 'log', dtick: 'D2', tickformat: '.2~g', exponentformat: 'none', title: { text: 'std error of mean terminal price', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'Number of paths', font: { color: t.textDim } } },
+    yaxis: { ...base.yaxis, type: 'log', dtick: 'D2', tickformat: '.2~g', exponentformat: 'none', title: { text: 'Standard error of the mean end price', font: { color: t.textDim } } },
     uirevision: 'conv-se',
   }
   return { data, layout }
@@ -81,15 +81,15 @@ export function meanBandFigure(points: ConvPoint[], t: ThemeTokens = readThemeTo
   const base = plotBaseLayout(t)
   const x = pts.map((p) => p.n)
   const data = [
-    { type: 'scatter', mode: 'lines', name: 'mean + 2 SE', x, y: pts.map((p) => p.mean + 2 * p.std_error), line: { color: withAlpha(t.accent, 0.6), width: 1 }, hovertemplate: 'n=%{x:,}<br>upper %{y:,.2f}<extra></extra>' },
-    { type: 'scatter', mode: 'lines', name: 'mean − 2 SE', x, y: pts.map((p) => p.mean - 2 * p.std_error), line: { color: withAlpha(t.accent, 0.6), width: 1 }, fill: 'tonexty', fillcolor: withAlpha(t.accent, 0.2), hovertemplate: 'n=%{x:,}<br>lower %{y:,.2f}<extra></extra>' },
-    { type: 'scatter', mode: 'lines+markers', name: 'mean', x, y: pts.map((p) => p.mean), line: { color: t.text, width: 2.5 }, marker: { size: 7, color: t.accent, line: { color: t.bg, width: 1.5 } }, hovertemplate: 'n=%{x:,}<br>mean %{y:,.2f}<extra></extra>' },
+    { type: 'scatter', mode: 'lines', name: 'Mean plus two standard errors', x, y: pts.map((p) => p.mean + 2 * p.std_error), line: { color: withAlpha(t.accent, 0.6), width: 1 }, hovertemplate: 'Paths %{x:,}<br>Upper edge %{y:,.2f}<extra></extra>' },
+    { type: 'scatter', mode: 'lines', name: 'Mean minus two standard errors', x, y: pts.map((p) => p.mean - 2 * p.std_error), line: { color: withAlpha(t.accent, 0.6), width: 1 }, fill: 'tonexty', fillcolor: withAlpha(t.accent, 0.2), hovertemplate: 'Paths %{x:,}<br>Lower edge %{y:,.2f}<extra></extra>' },
+    { type: 'scatter', mode: 'lines+markers', name: 'Mean', x, y: pts.map((p) => p.mean), line: { color: t.text, width: 2.5 }, marker: { size: 7, color: t.accent, line: { color: t.bg, width: 1.5 } }, hovertemplate: 'Paths %{x:,}<br>Mean %{y:,.2f}<extra></extra>' },
   ]
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'n_paths', font: { color: t.textDim } } },
-    yaxis: { ...base.yaxis, tickformat: ',.2f', title: { text: 'mean terminal price', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'Number of paths', font: { color: t.textDim } } },
+    yaxis: { ...base.yaxis, tickformat: ',.2f', title: { text: 'Mean end price', font: { color: t.textDim } } },
     uirevision: 'conv-mean',
   }
   return { data, layout }
@@ -110,13 +110,13 @@ export function compareFigure(series: NamedSeries[], t: ThemeTokens = readThemeT
   const data = withData.map((s, i) => ({
     type: 'scatter', mode: 'lines+markers', name: s.name, x: s.points.map((p) => p.n), y: s.points.map((p) => p.std_error),
     line: { color: colors[i % colors.length], width: 2, dash: dashes[i % dashes.length] }, marker: { size: 5 },
-    hovertemplate: `${s.name}: n=%{x:,}, SE %{y:.4g}<extra></extra>`,
+    hovertemplate: `${s.name}: paths %{x:,}, standard error %{y:.4g}<extra></extra>`,
   }))
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'n_paths', font: { color: t.textDim } } },
-    yaxis: { ...base.yaxis, type: 'log', dtick: 'D2', tickformat: '.2~g', exponentformat: 'none', title: { text: 'std error of mean terminal price', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'Number of paths', font: { color: t.textDim } } },
+    yaxis: { ...base.yaxis, type: 'log', dtick: 'D2', tickformat: '.2~g', exponentformat: 'none', title: { text: 'Standard error of the mean end price', font: { color: t.textDim } } },
     uirevision: 'conv-compare',
   }
   return { data, layout }

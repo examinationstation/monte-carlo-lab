@@ -21,11 +21,11 @@ export function densitySurfaceFigure(s: DensitySurface, tokens: ThemeTokens = re
   if (opts.webgl === false) {
     const data: PlotSpec['data'] = [
       {
-        type: 'heatmap', x: s.returns, y: s.horizons, z: s.z, colorscale: scale, zmin: 0, name: 'density', showscale: showScale,
+        type: 'heatmap', x: s.returns, y: s.horizons, z: s.z, colorscale: scale, zmin: 0, name: 'Density', showscale: showScale,
         colorbar: { thickness: 12, len: 0.7, tickfont: { color: t.textDim }, title: { text: 'density', font: { color: t.textDim } } },
         hovertemplate: tpl,
       },
-      { type: 'scatter', mode: 'lines', x: s.p50, y: s.horizons, name: 'median', line: { color: t.text, width: 2 } },
+      { type: 'scatter', mode: 'lines', x: s.p50, y: s.horizons, name: 'Median', line: { color: t.text, width: 2 } },
       { type: 'scatter', mode: 'lines', x: s.p05, y: s.horizons, name: '5th percentile', line: { color: withAlpha(t.text, 0.6), width: 1, dash: 'dot' } },
       { type: 'scatter', mode: 'lines', x: s.p95, y: s.horizons, name: '95th percentile', line: { color: withAlpha(t.text, 0.6), width: 1, dash: 'dot' } },
     ]
@@ -43,14 +43,14 @@ export function densitySurfaceFigure(s: DensitySurface, tokens: ThemeTokens = re
   }
   const data: PlotSpec['data'] = [
     {
-      type: 'surface', name: 'density', x: s.returns, y: s.horizons, z: s.z, colorscale: scale, cmin: 0, cmax: s.zMax, showscale: showScale,
+      type: 'surface', name: 'Density', x: s.returns, y: s.horizons, z: s.z, colorscale: scale, cmin: 0, cmax: s.zMax, showscale: showScale,
       colorbar: { thickness: 10, len: 0.55, x: 1.0, tickfont: { color: t.textDim, size: 10 }, title: { text: 'density', font: { color: t.textDim, size: 11 } } },
       ...surfaceLighting(t),
       contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } },
       hovertemplate: tpl,
     },
     {
-      type: 'scatter3d', mode: 'lines', name: 'median return', x: s.p50, y: s.horizons, z: s.z50, line: { color: t.text, width: 5 },
+      type: 'scatter3d', mode: 'lines', name: 'Median return', x: s.p50, y: s.horizons, z: s.z50, line: { color: t.text, width: 5 },
       hovertemplate: 'median %{x:+.1f}%<br>horizon %{y} days<extra></extra>',
     },
     ...([['p05', '5th percentile (floor)'], ['p95', '95th percentile (floor)']] as const).map(([k, name]) => ({

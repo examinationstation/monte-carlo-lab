@@ -2,6 +2,7 @@ import { CalendarRange, Dices, Play, Search, SlidersHorizontal, Target } from 'l
 import { useEffect, useId, useRef, useState } from 'react'
 import { api, type DataSource, type EngineName, type SymbolHit } from '../../api/client'
 import { Advanced, Badge, Chip, ControlCard, Field, FormSection, Icon, IconButton, InfoTip, Button } from '../../components'
+import { copulaFamilyName, plainWords, sourceName } from '../../lib/words'
 import {
   COPULA_MAX_EXTRA, HORIZON_MAX, MAX_CELLS, MULTI_ASSET_ENGINE, N_PATHS_MAX, N_PATHS_MIN, useSimStore, type CopulaFamily,
 } from '../../state/simStore'
@@ -139,14 +140,14 @@ function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, 
         </div>
       </Field>
       {showList && (
-        <ul id={listId} role="listbox" aria-label="Suggestions" className="panel absolute z-30 mt-1 max-h-64 w-72 max-w-[calc(100vw-2rem)] overflow-auto p-1">
+        <ul id={listId} role="listbox" aria-label="Suggestions" className="glass absolute z-30 mt-1 max-h-64 w-72 max-w-[calc(100vw-2rem)] overflow-auto p-1">
           {hits.map((h, i) => (
             <li
               key={`${h.symbol}-${i}`}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${i === active ? 'bg-hover' : 'hover:bg-hover'}`}
+              className={`flex cursor-pointer items-center justify-between gap-2 rounded-[10px_3px_10px_3px] px-2 py-1.5 text-sm ${i === active ? 'bg-hover' : 'hover:bg-hover'}`}
               onMouseDown={(e) => {
                 e.preventDefault()
                 pick(h)
@@ -156,7 +157,7 @@ function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, 
                 <strong className="font-mono">{h.symbol}</strong>
                 {h.name ? <span className="text-muted"> {h.name}</span> : null}
               </span>
-              {h.asset_class ? <span className="shrink-0 rounded border border-line-strong px-1.5 text-xs text-accent">{h.asset_class}</span> : null}
+              {h.asset_class ? <Badge tone="accent">{h.asset_class}</Badge> : null}
             </li>
           ))}
         </ul>
@@ -170,7 +171,7 @@ function Toggle({ label, help, checked, disabled, title, onChange }: { label: st
   return (
     <div className="flex items-center gap-2" style={{ opacity: disabled ? 0.55 : 1 }}>
       <label className="flex items-center gap-2 text-sm" style={{ cursor: disabled ? 'not-allowed' : 'pointer' }} title={title}>
-        <input type="checkbox" className="size-4 cursor-pointer accent-cyan disabled:cursor-not-allowed" disabled={disabled} checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <input type="checkbox" className="size-4 cursor-pointer accent-[var(--accent-1)] disabled:cursor-not-allowed" disabled={disabled} checked={checked} onChange={(e) => onChange(e.target.checked)} />
         {label}
       </label>
       <InfoTip text={help} />
@@ -225,31 +226,31 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
       actions={
         <>
           <Button type="submit" variant="primary" icon={Play} loading={running} disabled={!canRun}>
-            {running ? 'Running…' : 'Run'}
+            {running ? 'Running' : 'Run'}
           </Button>
           <span className="text-xs text-muted">
             or press <kbd className="kbd">Ctrl</kbd> + <kbd className="kbd">Enter</kbd>
           </span>
           {tooBig && (
             <p role="alert" data-testid="size-hint" className="w-full text-xs text-warn">
-              Paths × horizon = {(s.n_paths * s.horizon).toLocaleString('en-US')} exceeds the {MAX_CELLS.toLocaleString('en-US')} limit. Reduce paths or horizon.
+              Paths times horizon is {(s.n_paths * s.horizon).toLocaleString('en-US')}, which is over the limit of {MAX_CELLS.toLocaleString('en-US')}. Reduce the paths or the horizon.
             </p>
           )}
         </>
       }
     >
-      <FormSection title="Setup" icon={SlidersHorizontal} help="What to simulate and how many paths. More paths are smoother but slower; the horizon is in trading days." min={200}>
-        <SymbolInput id="cb-symbol" label="Symbol" value={s.symbol} onChange={s.setSymbol} help="Ticker of the asset, for example SPY, AAPL or BTC/USD." />
-        <Field label="Engine" htmlFor="cb-engine" help="The simulation model. The card below explains what the selected one assumes.">
+      <FormSection title="Setup" icon={SlidersHorizontal} help="What to simulate and how many paths. More paths are smoother but slower. The horizon is in trading days." min={200}>
+        <SymbolInput id="cb-symbol" label="Symbol" value={s.symbol} onChange={s.setSymbol} help="Ticker of the asset, for example SPY, Apple or Bitcoin." />
+        <Field className="lg:col-span-2" label="Engine" htmlFor="cb-engine" help="The simulation model. The card below explains what the selected one assumes.">
           <select
             id="cb-engine"
             className="field"
             value={s.engine}
-            title={info?.description}
+            title={info?.description ? plainWords(info.description) : undefined}
             onChange={(e) => s.setEngine(e.target.value as EngineName)}
           >
             {options.map((x) => (
-              <option key={x.name} value={x.name} disabled={!x.available} title={x.description}>
+              <option key={x.name} value={x.name} disabled={!x.available} title={x.description ? plainWords(x.description) : undefined}>
                 {engineLabel(x.name)}
                 {x.available ? '' : ' (unavailable)'}
               </option>
@@ -266,7 +267,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
             value={nToPos(s.n_paths)}
             aria-label="Number of paths"
             aria-valuetext={`${s.n_paths} paths`}
-            className="h-9 w-full cursor-pointer accent-cyan"
+            className="h-9 w-full cursor-pointer accent-[var(--accent-1)]"
             onChange={(e) => s.setNPaths(posToN(Number(e.target.value)))}
           />
         </Field>
@@ -286,10 +287,10 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
         </Field>
         <div
           data-testid="engine-info"
-          className="flex min-w-0 items-start gap-3 rounded-control border border-line bg-hover p-3"
+          className="glass lozenge flex min-w-0 items-start gap-3 p-3"
           style={{ gridColumn: '1 / -1' }}
         >
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: 'var(--btn-grad)' }} aria-hidden="true">
+          <span className="coin" aria-hidden="true">
             <Icon icon={meta.icon} size={20} />
           </span>
           <div className="min-w-0">
@@ -297,10 +298,10 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
               <strong className="text-sm">{engineLabel(s.engine)}</strong>
               <Badge tone="accent">{meta.family}</Badge>
               {info && <Badge tone={CAP_TONE(antiOk)} title="Supports antithetic variates">Antithetic {antiOk ? 'yes' : 'no'}</Badge>}
-              {info && <Badge tone={CAP_TONE(qmcOk)} title="Supports quasi-Monte Carlo (Sobol)">QMC {qmcOk ? 'yes' : 'no'}</Badge>}
-              {multi && <Badge tone="info">Multi-asset</Badge>}
+              {info && <Badge tone={CAP_TONE(qmcOk)} title="Supports quasi Monte Carlo with Sobol sequences">Quasi Monte Carlo {qmcOk ? 'yes' : 'no'}</Badge>}
+              {multi && <Badge tone="info">Several assets</Badge>}
             </div>
-            <p className="mt-1 text-sm text-muted">{meta.plain || info?.description}</p>
+            <p className="mt-1 text-sm text-muted">{meta.plain || plainWords(info?.description)}</p>
           </div>
         </div>
 
@@ -310,7 +311,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
               <div className="min-w-[200px] flex-1">
                 <SymbolInput
                   id="cb-copula"
-                  label={`Copula symbols (1–${COPULA_MAX_EXTRA} extra)`}
+                  label={`Copula symbols (1 to ${COPULA_MAX_EXTRA} extra)`}
                   help="Other assets to simulate together with the main one, so their joint moves are kept. Type a ticker and press Enter."
                   value={draft}
                   onChange={setDraft}
@@ -318,10 +319,10 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
                 />
               </div>
               <div className="w-44">
-                <Field label="Family" htmlFor="cb-family" help="Gaussian: joint moves are normal. Student-t: assets crash together more often.">
+                <Field label="Family" htmlFor="cb-family" help="Gaussian: joint moves are normal. Student T: assets crash together more often.">
                   <select id="cb-family" className="field" value={s.copulaFamily} onChange={(e) => s.setCopulaFamily(e.target.value as CopulaFamily)}>
-                    <option value="gaussian">gaussian</option>
-                    <option value="student_t">student_t</option>
+                    <option value="gaussian">{copulaFamilyName('gaussian')}</option>
+                    <option value="student_t">{copulaFamilyName('student_t')}</option>
                   </select>
                 </Field>
               </div>
@@ -337,14 +338,14 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
             </ul>
             {needsSymbols && (
               <p data-testid="copula-hint" className="text-xs text-warn">
-                Add at least one extra symbol (press Enter) to run a multi-asset simulation.
+                Add at least one extra symbol (press Enter) to run a simulation of several assets.
               </p>
             )}
           </div>
         )}
       </FormSection>
 
-      <Advanced persistKey="simulate-form" hint="Dates, source, seed, price levels">
+      <Advanced persistKey="simulate-form" hint="Dates, source, seed and price levels">
         <div className="grid min-w-0 gap-5">
           <FormSection title="Market data" icon={CalendarRange} help="Which price history the model learns from. Leave the dates empty to use everything available.">
         <Field label="Start" htmlFor="cb-start" help="First day of history to learn from (optional).">
@@ -353,15 +354,15 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
         <Field label="End" htmlFor="cb-end" help="Last day of history to learn from (optional).">
           <input id="cb-end" type="date" className="field" value={s.end ?? ''} onChange={(e) => s.setEnd(e.target.value || null)} />
         </Field>
-        <Field label="Source" htmlFor="cb-source" help="Where prices come from. Auto picks the best available one; sample is synthetic data and is always labelled SAMPLE.">
+        <Field label="Source" htmlFor="cb-source" help="Where prices come from. Automatic picks the best available one. Sample data is synthetic and is always labelled SAMPLE.">
           <select id="cb-source" className="field" value={s.source} onChange={(e) => s.setSource(e.target.value as DataSource)}>
             {SOURCES.map((x) => (
-              <option key={x} value={x}>{x}</option>
+              <option key={x} value={x}>{sourceName(x)}</option>
             ))}
           </select>
         </Field>
           </FormSection>
-          <FormSection title="Variance and seed" icon={Dices} help="Antithetic and QMC reduce noise for the same number of paths. The same seed and settings always give the same paths.">
+          <FormSection title="Variance and seed" icon={Dices} help="Antithetic and quasi Monte Carlo draws reduce noise for the same number of paths. The same seed and settings always give the same paths.">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2 pb-1">
           <Toggle
             label="Antithetic"
@@ -372,11 +373,11 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
             onChange={s.setAntithetic}
           />
           <Toggle
-            label="QMC"
-            help="Quasi-Monte Carlo (Sobol): evenly spread instead of purely random draws. Often converges faster, works only for some engines."
+            label="Quasi Monte Carlo"
+            help="Evenly spread draws (a Sobol sequence) instead of purely random ones. Often converges faster, works only for some engines."
             checked={s.qmc}
             disabled={!qmcOk}
-            title={qmcOk ? undefined : `${engineLabel(s.engine)} does not support quasi-Monte Carlo (Sobol)`}
+            title={qmcOk ? undefined : `${engineLabel(s.engine)} does not support quasi Monte Carlo draws`}
             onChange={s.setQmc}
           />
         </div>
@@ -397,7 +398,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
           </div>
         </Field>
           </FormSection>
-          <FormSection title="Price levels (optional)" icon={Target} help="Add a target and a stop to learn how likely the price is to touch them on the way.">
+          <FormSection title="Price levels, optional" icon={Target} help="Add a target and a stop to learn how likely the price is to touch them on the way.">
         <Field label="Target price (optional)" htmlFor="cb-target" help="A price you hope to reach. The result shows the chance the path touches it at any point.">
           <input id="cb-target" type="number" min={0} step="any" className="field num" value={s.target ?? ''} onChange={(e) => s.setTarget(parseOptNumber(e.target.value))} />
         </Field>

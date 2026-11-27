@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-/** Opens the form's Advanced disclosure (dates, source, seed, QMC, price levels) when it is closed. */
+/** Opens the form's Advanced disclosure (dates, source, seed, quasi Monte Carlo, price levels) when it is closed. */
 async function openAdvanced(page: Page) {
   const b = page.getByRole('button', { name: /Advanced/ })
   if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
@@ -38,13 +38,13 @@ test('SPY GBM fan renders from real data', async ({ page }) => {
 
   // Paths slider and symbol are left at their defaults.
   const warm = await runAndTimeFirstChart(page)
-  await expect(page.getByText('VaR 95', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Value at Risk, 95 Percent', { exact: true })).toBeVisible({ timeout: 30_000 })
   console.log(`[e2e] warm-up first-chart ms: ${warm}`)
 
   const second = await runAndTimeFirstChart(page)
   console.log(`[e2e] measured first-chart ms: ${second}`)
 
-  const varCard = page.getByTestId('stat-card').filter({ hasText: /^VaR 95/ })
+  const varCard = page.getByTestId('stat-card').filter({ hasText: /^Value at Risk, 95 Percent/ })
   await expect(varCard).toBeVisible()
   await expect(varCard).toContainText(/-?\d+(\.\d+)?%/)
 
@@ -58,7 +58,7 @@ test('SPY GBM fan renders from real data', async ({ page }) => {
   expect(st.canvases).toBeGreaterThan(0)
 
   await expect(page.getByTestId('sample-banner')).toHaveCount(0)
-  await expect(page.getByText('SAMPLE DATA')).toHaveCount(0)
+  await expect(page.getByText('SAMPLE DATA: synthetic series')).toHaveCount(0)
 
   await page.screenshot({ path: 'test-results/e2e-fan.png', fullPage: true })
 
@@ -91,5 +91,5 @@ test('sample source shows SAMPLE banner', async ({ page }) => {
   await page.getByLabel('Source').selectOption('sample')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('SAMPLE DATA')).toBeVisible()
+  await expect(page.getByText('SAMPLE DATA: synthetic series')).toBeVisible()
 })

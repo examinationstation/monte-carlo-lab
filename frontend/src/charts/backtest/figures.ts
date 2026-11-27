@@ -1,6 +1,7 @@
 import type { BacktestResult } from '../../api/client'
 import { lerpColor, plotBaseLayout, readableOn, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import { bandTraces } from '../common'
+import { minus } from '../../lib/words'
 import type { PlotSpec } from '../usePlotly'
 
 type SharpeKind = BacktestResult['sharpe_distribution_kind']
@@ -8,8 +9,8 @@ type Series = { dates: string[]; values: number[] }
 
 /** Title for the Sharpe distribution chart, by what the API says the values are. */
 export const DISTRIBUTION_TITLES: Record<Exclude<SharpeKind, ''>, string> = {
-  cpcv_paths: 'CPCV path Sharpes',
-  mc_paths: 'Synthetic-path Sharpes',
+  cpcv_paths: 'Cross validation path Sharpes',
+  mc_paths: 'Synthetic path Sharpes',
   bootstrap: 'Bootstrap Sharpes',
   permutation_null: 'Null distribution (shuffled)',
 }
@@ -31,9 +32,9 @@ export function pboZone(pbo: number | null | undefined): PboZone | null {
   return { key: 'overfit', label: 'Likely overfit' }
 }
 export const PBO_ZONES: { key: PboZoneKey; label: string; range: string; from: number; to: number }[] = [
-  { key: 'low', label: 'Low', range: '< 0.2', from: 0, to: 0.2 },
-  { key: 'moderate', label: 'Moderate', range: '0.2 – 0.5', from: 0.2, to: 0.5 },
-  { key: 'overfit', label: 'Likely overfit', range: '> 0.5', from: 0.5, to: 1 },
+  { key: 'low', label: 'Low', range: 'under 0.2', from: 0, to: 0.2 },
+  { key: 'moderate', label: 'Moderate', range: '0.2 to 0.5', from: 0.2, to: 0.5 },
+  { key: 'overfit', label: 'Likely overfit', range: 'over 0.5', from: 0.5, to: 1 },
 ]
 
 /** Which period the headline metrics and equity curve describe. */
@@ -41,11 +42,11 @@ export function headlineLabel(mode: string, nPaths?: number | null): string {
   switch (mode) {
     case 'walk_forward':
     case 'purged_kfold':
-      return 'OOS-stitched (out-of-sample folds joined end to end)'
+      return 'Out of sample folds joined end to end'
     case 'cpcv':
-      return `Path 0 of CPCV (one of ${nPaths && nPaths > 0 ? nPaths : 'N'} paths)`
+      return `Path 0 of Combinatorial Purged Cross Validation (one of ${nPaths && nPaths > 0 ? nPaths : 'several'} paths)`
     case 'split':
-      return 'Test segment only (after the train/test cut)'
+      return 'Test segment only (after the train and test cut)'
     default:
       return 'Full sample'
   }
@@ -82,7 +83,7 @@ export function equityFigure(
       hovermode: 'x unified',
       title: { text: title, font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
       legend: { ...base.legend, orientation: 'h', y: 1.08 },
-      xaxis: { ...base.xaxis, type: 'date', anchor: 'y2' },
+      xaxis: { ...base.xaxis, type: 'date', anchor: 'y2', hoverformat: '%d %B %Y' },
       yaxis: { ...base.yaxis, domain: [0.32, 1], title: { text: 'Equity (start = 1)', font: { color: t.textDim } } },
       yaxis2: { ...base.yaxis, domain: [0, 0.26], ticksuffix: '%', title: { text: 'Drawdown', font: { color: t.textDim } }, rangemode: 'tozero' },
       uirevision: 'bt-equity',
@@ -124,7 +125,7 @@ export function candleFigure(
       ...base,
       autosize: true,
       title: { text: 'Price and trades (hollow candle = up, filled = down)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
-      xaxis: { ...base.xaxis, type: 'date', rangeslider: { visible: false } },
+      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y', rangeslider: { visible: false } },
       yaxis: { ...base.yaxis, title: { text: 'Adjusted price', font: { color: t.textDim } } },
       legend: { ...base.legend, orientation: 'h', x: 1, xanchor: 'right', y: -0.12, yanchor: 'top' },
       margin: { ...base.margin, b: 70 },
@@ -194,7 +195,7 @@ export function rollingSharpeFigure(s: Series, t: ThemeTokens, webgl = false): P
     layout: {
       ...base, autosize: true, showlegend: false,
       title: { text: 'Rolling Sharpe (annualised)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
-      xaxis: { ...base.xaxis, type: 'date' }, yaxis: { ...base.yaxis, zeroline: true },
+      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' }, yaxis: { ...base.yaxis, zeroline: true },
       shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: 0, y1: 0, line: { color: withAlpha(t.text, 0.4), dash: 'dot', width: 1 } }],
       uirevision: 'bt-rolling',
     },
@@ -241,15 +242,15 @@ export function pboHistogramFigure(logits: number[], t: ThemeTokens): PlotSpec |
         color: over.map((o) => (o ? t.c[5] : t.c[4])),
         pattern: { shape: over.map((o) => (o ? '/' : '')), fgcolor: t.text, size: 6, solidity: 0.3 },
       },
-      hovertemplate: 'logit %{x:.2f}: %{y} splits<extra></extra>',
+      hovertemplate: 'Logit %{x:.2f}: %{y} splits<extra></extra>',
     }],
     layout: {
       ...base, autosize: true, showlegend: false,
-      title: { text: 'PBO logits (hatched, logit <= 0 = overfit side)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
-      xaxis: { ...base.xaxis, title: { text: 'logit of OOS rank', font: { color: t.textDim } } },
-      yaxis: { ...base.yaxis, title: { text: 'splits', font: { color: t.textDim } } },
+      title: { text: 'Probability of Backtest Overfitting logits (hatched: at or below zero is the overfit side)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
+      xaxis: { ...base.xaxis, title: { text: 'Logit of the out of sample rank', font: { color: t.textDim } } },
+      yaxis: { ...base.yaxis, title: { text: 'Splits', font: { color: t.textDim } } },
       shapes: [{ type: 'line', xref: 'x', x0: 0, x1: 0, yref: 'paper', y0: 0, y1: 1, line: { color: t.text, width: 1.5, dash: 'dash' } }],
-      annotations: [{ xref: 'x', yref: 'paper', x: 0, y: 1, text: '← overfit | ok →', showarrow: false, font: { color: t.textDim, size: 11 }, yanchor: 'bottom' }],
+      annotations: [{ xref: 'x', yref: 'paper', x: 0, y: 1, text: '← overfit side | healthy side →', showarrow: false, font: { color: t.textDim, size: 11 }, yanchor: 'bottom' }],
       uirevision: 'bt-pbo',
     },
   }
@@ -266,7 +267,7 @@ export function sharpeDistributionFigure(
   const annotations: unknown[] = []
   if (isNull && observed != null && Number.isFinite(observed)) {
     shapes.push({ type: 'line', xref: 'x', x0: observed, x1: observed, yref: 'paper', y0: 0, y1: 1, line: { color: t.c[0], width: 3 } })
-    annotations.push({ xref: 'x', yref: 'paper', x: observed, y: 1, text: `Observed ${observed.toFixed(2)}`, showarrow: false, yanchor: 'bottom', font: { color: t.c[0], size: 12 } })
+    annotations.push({ xref: 'x', yref: 'paper', x: observed, y: 1, text: `Observed ${minus(observed.toFixed(2))}`, showarrow: false, yanchor: 'bottom', font: { color: t.c[0], size: 12 } })
   }
   return {
     data: [
@@ -299,7 +300,7 @@ export function bandsFigure(bands: Record<string, number[]>, x: number[], t: The
     data: bandTraces(x as unknown as string[], bands, t, 1, '.3f'),
     layout: {
       ...base, autosize: true, hovermode: 'x unified', showlegend: false,
-      title: { text: 'Equity bands p05 to p95 (start = 1)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
+      title: { text: 'Equity bands from the 5th to the 95th percentile (start = 1)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
       xaxis: { ...base.xaxis, type: 'linear', title: { text: 'bars from start', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, title: { text: 'Equity', font: { color: t.textDim } } },
       uirevision: 'bt-bands',
@@ -357,10 +358,11 @@ export function bandsTerrainSummary(b: BandsTerrain): string {
     return v == null ? 'undefined' : v.toFixed(2)
   }
   const mid = b.levels.indexOf(50)
+  const nth = (k: string) => `the ${Number(k.slice(1))}th percentile`
   return (
-    `Equity-band terrain over ${b.x[last]} bars. At the last bar, ${b.keys[0]} equity is ${at(0)}` +
-    (mid >= 0 ? `, ${b.keys[mid]} is ${at(mid)}` : '') +
-    ` and ${b.keys[b.keys.length - 1]} is ${at(b.keys.length - 1)}.`
+    `Equity band terrain over ${b.x[last]} bars. At the last bar, equity at ${nth(b.keys[0])} is ${at(0)}` +
+    (mid >= 0 ? `, at ${nth(b.keys[mid])} ${at(mid)}` : '') +
+    ` and at ${nth(b.keys[b.keys.length - 1])} ${at(b.keys.length - 1)}.`
   )
 }
 

@@ -1,5 +1,6 @@
 import { fullTokens, plotBaseLayout, readThemeTokens, sceneLayout, withAlpha, type ThemeTokens } from '../plotTheme'
-import { regimeColor } from '../RegimeChart'
+import { regimeColor, regimeName } from '../RegimeChart'
+import { fmtDate, fmtRange } from '../../lib/words'
 import type { PlotSpec } from '../usePlotly'
 import type { AlignedHistory } from './figures'
 
@@ -65,9 +66,9 @@ export function expectedDuration(matrix: number[][], state: number): number | nu
 
 export function cloudSummary(points: CloudPoint[], labels: string[]): string {
   if (points.length === 0) return 'No bars with a full volatility window.'
-  const counts = labels.map((l, s) => `${l} ${points.filter((p) => p.state === s).length}`).join(', ')
+  const counts = labels.map((l, s) => `${regimeName(l)} ${points.filter((p) => p.state === s).length}`).join(', ')
   const vols = points.map((p) => p.volPct)
-  return `${points.length} bars from ${points[0].date} to ${points[points.length - 1].date}; annualised rolling volatility from ${Math.min(...vols).toFixed(1)}% to ${Math.max(...vols).toFixed(1)}%. Bars per state: ${counts}.`
+  return `${points.length} bars from ${fmtRange(points[0].date, points[points.length - 1].date)}; annualised rolling volatility from ${Math.min(...vols).toFixed(1)}% to ${Math.max(...vols).toFixed(1)}%. Bars per state: ${counts}.`
 }
 
 /** 3D: time (x), daily return (y), rolling volatility (z), coloured by the API's most likely state. 2D fallback without WebGL: volatility against return. */
@@ -76,7 +77,7 @@ export function regimeCloudFigure(points: CloudPoint[], labels: string[], opts: 
   const t = fullTokens(tokens)
   const base = plotBaseLayout(t)
   const colors = labels.map((l, i) => regimeColor(l, i, t))
-  const sets = labels.map((l, s) => ({ l, s, ps: points.filter((p) => p.state === s) })).filter((x) => x.ps.length > 0)
+  const sets = labels.map((l, s) => ({ l: regimeName(l), s, ps: points.filter((p) => p.state === s) })).filter((x) => x.ps.length > 0)
 
   if (opts.webgl) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -103,7 +104,7 @@ export function regimeCloudFigure(points: CloudPoint[], labels: string[], opts: 
         margin: { l: 0, r: 0, t: 8, b: 0 },
         scene: {
           ...sc,
-          xaxis: { ...ax(sc.xaxis, 'Date'), type: 'date' },
+          xaxis: { ...ax(sc.xaxis, 'Date'), type: 'date', hoverformat: '%d %B %Y' },
           yaxis: ax(sc.yaxis, 'Return per bar (%)'),
           zaxis: ax(sc.zaxis, 'Rolling volatility (% a year)'),
           aspectmode: 'manual', aspectratio: { x: 1.6, y: 1, z: 0.9 },
@@ -115,7 +116,7 @@ export function regimeCloudFigure(points: CloudPoint[], labels: string[], opts: 
   return {
     data: sets.map(({ l, s, ps }) => ({
       type: 'scatter', mode: 'markers', name: l, legendgroup: l,
-      x: ps.map((p) => p.volPct), y: ps.map((p) => p.retPct), text: ps.map((p) => p.date),
+      x: ps.map((p) => p.volPct), y: ps.map((p) => p.retPct), text: ps.map((p) => fmtDate(p.date)),
       marker: { size: 6, color: colors[s], opacity: 0.8 },
       hovertemplate: `<b>${l}</b><br>%{text}<br>volatility %{x:.1f}% a year<br>return %{y:.2f}%<extra></extra>`,
     })),

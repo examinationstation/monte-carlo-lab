@@ -67,19 +67,38 @@ for (const [name, theme] of [['dark', dark], ['light', light]] as const) {
   })
 }
 
-test('brief palette values are used as specified', () => {
-  expect(dark['--bg']).toBe('#070b14')
-  expect(dark['--surface']).toBe('#0d1322')
-  expect(dark['--elevated']).toBe('#131b2f')
-  expect(dark['--text']).toBe('#e6eaf2')
-  expect(dark['--text-dim']).toBe('#a9b3c6') // raised from #8b95a9 in Wave 9 (real-pixel contrast on glass)
-  expect(dark['--accent-1']).toBe('#22d3ee')
-  expect(dark['--accent-2']).toBe('#8b5cf6')
-  expect(light['--bg']).toBe('#f5f7fb')
-  expect(light['--text']).toBe('#0f172a')
-  expect(light['--text-dim']).toBe('#4b5567') // darkened from #5b6577 in Wave 9
-  expect(light['--accent-1']).toBe('#0891b2')
-  expect(light['--accent-2']).toBe('#7c3aed')
+test('Atrium palette values are used as specified (night sky indigo with sunrise accents, warm porcelain)', () => {
+  expect(dark['--bg']).toBe('#0b0a1f')
+  expect(dark['--surface']).toBe('#14122c')
+  expect(dark['--elevated']).toBe('#1d1a3b')
+  expect(dark['--text']).toBe('#f6f1fb')
+  expect(dark['--accent-1']).toBe('#ffb066') // amber
+  expect(dark['--accent-2']).toBe('#ff6f8e') // coral rose
+  expect(dark['--accent-3']).toBe('#a78bfa') // violet
+  expect(dark['--up']).toBe('#2dd4bf') // teal for gains
+  expect(light['--bg']).toBe('#fbf3ea') // porcelain
+  expect(light['--text']).toBe('#2a1b13')
+  expect(light['--accent-1']).toBe('#e07a1f')
+  expect(light['--accent-2']).toBe('#d6336c')
+  // warm, not the cold cyan and blue of Waves 8 and 9
+  for (const theme of [dark, light]) {
+    expect(theme['--accent-1']).not.toMatch(/^#(22d3ee|0891b2)$/i)
+    expect(theme['--accent-2']).not.toMatch(/^#(8b5cf6|7c3aed)$/i)
+  }
+})
+
+test('the glass material has a bevel (light top left, dark bottom right), a contact shadow and a chamfered label tab plate', () => {
+  expect(css).toMatch(/--glass-edge-dark:/)
+  expect(css).toMatch(/linear-gradient\(145deg, var\(--glass-edge-hi\)[^;]*var\(--glass-edge-dark\)\)/)
+  expect(css).toMatch(/--shadow-1:[^;]*rgb\(0 0 0 \/ 0\.4\)[^;]*,[^;]*,/) // tight contact shadow plus a wide ambient one
+  expect(css).toMatch(/\.plate-face\.glass\s*\{[\s\S]*?clip-path: polygon\(/) // the chamfered corner
+  expect(css).toMatch(/\.plate-tab\s*\{/) // the raised label tab
+  expect(css).toMatch(/\.btn-primary\s*\{[\s\S]*?conic-gradient/) // brushed metal
+  expect(css).toMatch(/\.btn:active:not\(:disabled\)\s*\{[\s\S]*?translateY\(1px\)/) // tactile press
+})
+
+test('no CSS file carries an animation fill mode of both or forwards on a view or section wrapper', () => {
+  expect(css).not.toMatch(/animation:[^;]*\b(both|forwards)\b[^;]*;/)
 })
 
 test('legacy variable names that old views and the Plotly theme read still exist in both themes', () => {

@@ -39,7 +39,7 @@ test('ProgressBar while cancelling shows Cancelling and disables the button', ()
   expect(cancel).not.toHaveBeenCalled()
 })
 
-test('MetricCard: null is an em dash titled undefined; 0 stays 0', () => {
+test('MetricCard: null reads n/a titled undefined (never an em dash); 0 stays 0', () => {
   render(
     <>
       <MetricCard label="Sharpe" value={null} help="annualised" />
@@ -48,11 +48,12 @@ test('MetricCard: null is an em dash titled undefined; 0 stays 0', () => {
     </>,
   )
   const cards = screen.getAllByTestId('metric-card')
-  expect(cards[0]).toHaveTextContent('—')
+  expect(cards[0]).toHaveTextContent('Not available')
+  expect(cards[0].textContent).not.toMatch(/[\u2013\u2014]/)
   expect(cards[0].querySelector('[title="undefined"]')).not.toBeNull()
   expect(cards[1]).toHaveTextContent('0')
-  expect(cards[1]).not.toHaveTextContent('—')
-  expect(cards[2]).toHaveTextContent('—')
+  expect(cards[1]).not.toHaveTextContent('Not available')
+  expect(cards[2]).toHaveTextContent('Not available')
 })
 
 test('WarningList is collapsible and hidden when empty', () => {

@@ -62,8 +62,8 @@ describe('metrics helpers', () => {
 describe('CompareView', () => {
   it('lists single-asset engines only and shows the empty state', async () => {
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
-    expect(screen.queryByLabelText('copula')).toBeNull()
+    await screen.findByLabelText('Geometric Brownian Motion')
+    expect(screen.queryByLabelText('Copula for Several Assets')).toBeNull()
     expect(screen.getByTestId('empty-state')).toBeInTheDocument()
   })
 
@@ -75,8 +75,8 @@ describe('CompareView', () => {
 
   it('requires 2 engines', async () => {
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
-    fireEvent.click(screen.getByLabelText('garch'))
+    await screen.findByLabelText('Geometric Brownian Motion')
+    fireEvent.click(screen.getByLabelText('GARCH'))
     expect(screen.getByRole('alert').textContent).toContain('between 2 and 5')
     expect((screen.getByText('Run comparison') as HTMLButtonElement).disabled).toBe(true)
   })
@@ -94,7 +94,7 @@ describe('CompareView', () => {
       return makeSim({ warnings: [`w-${req.engine}`] }, req.engine)
     })
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
+    await screen.findByLabelText('Geometric Brownian Motion')
     fireEvent.click(screen.getByText('Run comparison'))
     await waitFor(() => expect(screen.getAllByTestId('tail-row')).toHaveLength(2))
     expect(sim).toHaveBeenCalledTimes(2)
@@ -105,7 +105,7 @@ describe('CompareView', () => {
     expect(row).toContain('5.0%') // median max DD
     expect(screen.getByTestId('fan-overlay')).toBeInTheDocument()
     await waitFor(() => expect(mocks.react).toHaveBeenCalled())
-    expect(screen.getByText('gbm: w-gbm')).toBeInTheDocument()
+    expect(screen.getByText('Geometric Brownian Motion: W gbm')).toBeInTheDocument()
     // legend toggle redraws with one engine
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const lastLen = () => { const c = mocks.react.mock.calls as any[][]; return c.length ? (c[c.length - 1][1] as unknown[]).length : -1 }
@@ -122,13 +122,13 @@ describe('CompareView', () => {
         }),
     )
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
+    await screen.findByLabelText('Geometric Brownian Motion')
     fireEvent.click(screen.getByText('Run comparison'))
     await screen.findByTestId('run-progress')
     fireEvent.click(screen.getByText('Cancel'))
     await waitFor(() => expect(screen.queryByTestId('run-progress')).toBeNull())
     const items = screen.getAllByRole('listitem').map((l) => l.textContent)
-    expect(items).toEqual(['gbm: Cancelled', 'garch: Cancelled'])
+    expect(items).toEqual(['Geometric Brownian Motion: Cancelled', 'GARCH: Cancelled'])
     expect(api.simulate).toHaveBeenCalledTimes(1)
   })
 
@@ -138,7 +138,7 @@ describe('CompareView', () => {
       return makeSim({}, req.engine)
     })
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
+    await screen.findByLabelText('Geometric Brownian Motion')
     fireEvent.click(screen.getByText('Run comparison'))
     expect(await screen.findByText('bad horizon for gbm')).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByTestId('tail-row')).toHaveLength(1))
@@ -153,7 +153,7 @@ describe('CompareView', () => {
     vi.spyOn(api, 'forecastEstimate').mockResolvedValue({ est_seconds: 1 })
     const f = vi.spyOn(api, 'forecast').mockResolvedValue(fc)
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
+    await screen.findByLabelText('Geometric Brownian Motion')
     fireEvent.click(screen.getByText('Run calibration'))
     await screen.findByTestId('leaderboard')
     const req = f.mock.calls[0][0] as unknown as Record<string, unknown>
@@ -163,10 +163,10 @@ describe('CompareView', () => {
     expect(rows.map((r) => r.getAttribute('data-verdict'))).toEqual(['better', 'not_significant', 'baseline'])
     expect(rows[0].textContent).toContain('Better than random walk')
     expect(rows[0].textContent).toContain('88% ± 9%')
-    expect(rows[0].textContent).toContain('n=12')
+    expect(rows[0].textContent).toContain('12 forecast origins')
     expect(rows[1].textContent).toContain('Not significantly different from a random walk')
     expect(rows[1].textContent).not.toContain('Better than random walk')
-    expect(screen.getAllByRole('img', { name: /PIT histogram/ }).length).toBe(3)
+    expect(screen.getAllByRole('img', { name: /Probability Integral Transform histogram/ }).length).toBe(3)
     expect(screen.getByText('few origins')).toBeInTheDocument()
   })
 
@@ -174,8 +174,8 @@ describe('CompareView', () => {
     vi.spyOn(api, 'forecastEstimate').mockResolvedValue({ est_seconds: 1 })
     vi.spyOn(api, 'forecast').mockRejectedValue(new ApiError(422, 'engines: copula is multi-asset'))
     render(<CompareView />)
-    await screen.findByLabelText('gbm')
+    await screen.findByLabelText('Geometric Brownian Motion')
     fireEvent.click(screen.getByText('Run calibration'))
-    expect(await screen.findByText('engines: copula is multi-asset')).toBeInTheDocument()
+    expect(await screen.findByText('engines: copula is multi asset')).toBeInTheDocument()
   })
 })

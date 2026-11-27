@@ -20,13 +20,16 @@ const setHash = async (h: string) => {
   })
 }
 const activeView = () => document.querySelector('[data-view]')?.getAttribute('data-view')
-const currentLink = () => screen.getByRole('navigation', { name: 'Views' }).querySelector('a[aria-current="page"]')?.textContent
+/** Text of the highlighted top level nav item (Home and Gallery are links, every other view lights its group). */
+const currentItem = () => screen.getByRole('navigation', { name: 'Views' }).querySelector('[data-active="true"]')?.textContent?.trim()
 
-test('registry lists the 11 views in sidebar order, Home first', () => {
+test('registry lists the 12 views in navigation order, Home first, Gallery in Workspace', () => {
   expect(VIEWS.map((v) => v.id)).toEqual([
     'home', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
-    'forecast', 'backtest', 'optimiser', 'history', 'console',
+    'forecast', 'backtest', 'optimiser', 'gallery', 'history', 'console',
   ])
+  expect(VIEWS.find((v) => v.id === 'gallery')).toMatchObject({ label: 'Gallery', group: 'Workspace' })
+  expect(viewShortcut('gallery')).toBeNull() // no Alt digit, and every other digit is unchanged
   // every existing hash route is still a view id
   for (const id of ['simulate', 'distribution', 'compare', 'forecast', 'backtest', 'optimiser', 'regime', 'convergence', 'history', 'console']) {
     expect(VIEWS.some((v) => v.id === id)).toBe(true)
@@ -43,12 +46,17 @@ test('Alt+digit map: same as before the redesign, 1..9 then 0', () => {
   expect(viewShortcut('home')).toBeNull()
 })
 
-test('nav is grouped, has a link per view, and the current one is aria-current', async () => {
+test('the top bar has no sidebar: Home and Gallery links, four group dropdowns, current one highlighted', async () => {
   render(<App />)
   const nav = screen.getByRole('navigation', { name: 'Views' })
-  expect(within(nav).getAllByRole('link')).toHaveLength(11)
+  expect(document.getElementById('app-sidebar')).toBeNull()
+  expect(within(nav).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Home', 'Gallery'])
   expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
-  for (const g of ['Overview', 'Simulate', 'Predict', 'Strategy', 'Workspace']) expect(within(nav).getByText(g)).toBeInTheDocument()
+  for (const g of ['Simulate', 'Predict', 'Strategy', 'Workspace']) {
+    const b = within(nav).getByRole('button', { name: g })
+    expect(b).toHaveAttribute('aria-expanded', 'false')
+    expect(b).toHaveAttribute('aria-haspopup')
+  }
   await screen.findByTestId('home-root', {}, { timeout: 15000 })
 })
 
@@ -61,11 +69,11 @@ test('hash route selects the view; back/forward works', async () => {
   window.location.hash = '#/backtest'
   render(<App />)
   await waitFor(() => expect(activeView()).toBe('backtest'))
-  expect(currentLink()).toBe('Backtest Studio')
+  expect(currentItem()).toBe('Strategy')
 
   await setHash('#/regime')
   await waitFor(() => expect(activeView()).toBe('regime'))
-  expect(currentLink()).toBe('Regime')
+  expect(currentItem()).toBe('Simulate')
 
   await act(async () => {
     window.history.back()
@@ -89,12 +97,19 @@ test('unknown hash falls back to Home', async () => {
   expect(activeView()).toBe('home')
 })
 
-test('clicking a nav link changes the hash and the view', async () => {
+test('choosing a card in a dropdown changes the hash and the view and closes the menu', async () => {
   render(<App />)
   const nav = screen.getByRole('navigation', { name: 'Views' })
-  fireEvent.click(within(nav).getByRole('link', { name: 'Run History' }))
+  fireEvent.click(within(nav).getByRole('button', { name: 'Workspace' }))
+  const menu = await screen.findByTestId('mega-menu')
+  fireEvent.click(within(menu).getByRole('link', { name: /Run History/ }))
   await waitFor(() => expect(window.location.hash).toBe('#/history'))
   await waitFor(() => expect(activeView()).toBe('history'))
+  await waitFor(() => expect(screen.queryByTestId('mega-menu')).toBeNull())
+  expect(currentItem()).toBe('Workspace')
+  fireEvent.click(within(nav).getByRole('link', { name: 'Gallery' }))
+  await waitFor(() => expect(activeView()).toBe('gallery'))
+  expect(currentItem()).toBe('Gallery')
 })
 
 test('Alt+digit keeps the pre-redesign mapping (Alt+4 forecast, Alt+5 backtest, Alt+0 console)', async () => {
@@ -200,17 +215,25 @@ test('the top-bar ticker picker sets the shared symbol (Enter commits) and remem
   useSimStore.getState().setSymbol('SPY')
 })
 
-test('under 768 px the sidebar is an inert drawer until the menu button opens it', async () => {
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width: 767px'), media: q, addEventListener() {}, removeEventListener() {} }))
+test('under 900 px a menu button opens a full screen sheet from the top; groups are accordions; a link closes it', async () => {
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width: 899px'), media: q, addEventListener() {}, removeEventListener() {} }))
   render(<App />)
-  const side = document.getElementById('app-sidebar')!
-  expect(side.hasAttribute('inert')).toBe(true)
-  expect(side).toHaveAttribute('data-drawer', 'closed')
-  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
-  await waitFor(() => expect(side).toHaveAttribute('data-drawer', 'open'))
-  expect(side.hasAttribute('inert')).toBe(false)
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Views' })).getByRole('link', { name: 'Console' }))
-  await waitFor(() => expect(side).toHaveAttribute('data-drawer', 'closed'))
+  expect(screen.queryByRole('navigation', { name: 'Views' })).toBeNull() // the desktop bar nav is gone
+  const open = screen.getByRole('button', { name: 'Open menu' })
+  expect(open).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(open)
+  const sheet = await screen.findByTestId('mobile-sheet')
+  expect(sheet).toHaveAttribute('role', 'dialog')
+  expect(sheet.className).toContain('inset-0') // full screen, not a side drawer
+  expect(sheet.className).not.toMatch(/left-0|right-0|w-72/)
+  const nav = within(sheet).getByRole('navigation', { name: 'Views' })
+  const strategy = within(nav).getByRole('button', { name: /Strategy/ })
+  expect(strategy).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(strategy)
+  expect(strategy).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(within(nav).getByRole('link', { name: /Optimiser/ }))
+  await waitFor(() => expect(screen.queryByTestId('mobile-sheet')).toBeNull())
+  await waitFor(() => expect(window.location.hash).toBe('#/optimiser'))
 })
 
 test('no dialog is open on arrival; navigating closes an open palette; held Ctrl+K does not toggle', async () => {
@@ -240,19 +263,30 @@ test('Escape closes a dialog exactly once (Dialog owns it)', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('Wave 9 shell: one backdrop canvas, a scroll-progress bar, one sliding nav pill on the active link, and a compact-able top bar', async () => {
+test('Atrium shell: one backdrop canvas, the scroll progress line on the bar edge, one sliding pill on the active item, a compact-able bar, a toast host', async () => {
   render(<App />)
   await screen.findByTestId('home-root', {}, { timeout: 15000 })
   expect(screen.getAllByTestId('backdrop')).toHaveLength(1)
   expect(screen.getByTestId('backdrop')).toHaveAttribute('aria-hidden', 'true')
-  expect(screen.getByTestId('scroll-progress')).toHaveAttribute('aria-hidden', 'true')
+  const bar = screen.getByTestId('top-bar')
+  expect(within(bar).getByTestId('scroll-progress')).toHaveAttribute('aria-hidden', 'true')
   const nav = screen.getByRole('navigation', { name: 'Views' })
   const pills = nav.querySelectorAll('[data-testid="nav-pill"]')
   expect(pills).toHaveLength(1)
   expect(pills[0].closest('a')).toHaveAttribute('aria-current', 'page')
-  expect(screen.getByTestId('top-bar')).toHaveAttribute('data-compact', 'false')
-  // the pill moves with the route
+  expect(bar).toHaveAttribute('data-compact', 'false')
+  expect(screen.getByTestId('toast-host')).toBeInTheDocument()
+  // the pill moves with the route: Regime lives in the Simulate group
   await setHash('#/regime')
   await waitFor(() => expect(nav.querySelectorAll('[data-testid="nav-pill"]')).toHaveLength(1))
-  expect(nav.querySelector('[data-testid="nav-pill"]')!.closest('a')).toHaveTextContent('Regime')
+  expect(nav.querySelector('[data-testid="nav-pill"]')!.closest('button')).toHaveTextContent('Simulate')
+})
+
+test('every view has an eyebrow with its group above the h1', async () => {
+  window.location.hash = '#/forecast'
+  render(<App />)
+  await waitFor(() => expect(activeView()).toBe('forecast'))
+  const eb = await screen.findByTestId('page-eyebrow', {}, { timeout: 15000 })
+  expect(eb).toHaveTextContent('Predict')
+  expect(eb.compareDocumentPosition(screen.getByRole('heading', { level: 1, name: 'Forecast Lab' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })

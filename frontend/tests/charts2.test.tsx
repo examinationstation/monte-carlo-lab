@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 
 const mocks = vi.hoisted(() => ({
@@ -166,11 +166,11 @@ describe('DiagnosticsTable', () => {
   })
   it('renders rows with annualised column and never annualises diagnostics', () => {
     const { rerender } = render(<DiagnosticsTable params={{ sigma: 0.012, kappa: 2, names: ['a'] }} diagnostics={{ feller_ok: true, sigma: 5 }} periodsPerYear={252} />)
-    expect(screen.getByText('19.05% vol')).toBeInTheDocument()
+    expect(screen.getByText('19.05% volatility')).toBeInTheDocument()
     expect(screen.getByText('true')).toBeInTheDocument()
     expect(screen.queryByText(/500\.00%/)).toBeNull()
     rerender(<DiagnosticsTable params={{ sigma: 0.012 }} periodsPerYear={365} />)
-    expect(screen.getByText('22.93% vol')).toBeInTheDocument()
+    expect(screen.getByText('22.93% volatility')).toBeInTheDocument()
   })
   it('nested objects compact, empty state', () => {
     const rows = diagnosticRows({}, { jumps: { lambda: 0.1, sizes: [1, 2] } }, 252)

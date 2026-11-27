@@ -10,8 +10,8 @@ const t = readThemeTokens()
 
 describe('distribution titles', () => {
   it.each([
-    ['cpcv_paths', 'CPCV path Sharpes'],
-    ['mc_paths', 'Synthetic-path Sharpes'],
+    ['cpcv_paths', 'Cross validation path Sharpes'],
+    ['mc_paths', 'Synthetic path Sharpes'],
     ['bootstrap', 'Bootstrap Sharpes'],
     ['permutation_null', 'Null distribution (shuffled)'],
   ] as const)('%s', (kind, title) => {
@@ -57,9 +57,9 @@ describe('PBO zones', () => {
 
 describe('headline label', () => {
   it('names the period per mode', () => {
-    expect(headlineLabel('walk_forward')).toMatch(/OOS-stitched/)
-    expect(headlineLabel('purged_kfold')).toMatch(/OOS-stitched/)
-    expect(headlineLabel('cpcv', 5)).toBe('Path 0 of CPCV (one of 5 paths)')
+    expect(headlineLabel('walk_forward')).toMatch(/Out of sample folds joined end to end/)
+    expect(headlineLabel('purged_kfold')).toMatch(/Out of sample folds joined end to end/)
+    expect(headlineLabel('cpcv', 5)).toBe('Path 0 of Combinatorial Purged Cross Validation (one of 5 paths)')
     expect(headlineLabel('split')).toMatch(/Test segment/)
     expect(headlineLabel('stress')).toBe('Full sample')
   })

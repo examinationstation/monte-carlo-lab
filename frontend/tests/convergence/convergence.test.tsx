@@ -79,7 +79,7 @@ describe('maths', () => {
     const se = seFigure(pts)!
     expect(se.layout.xaxis.type).toBe('log')
     expect(se.layout.yaxis.type).toBe('log')
-    expect(se.data[1].name).toContain('1/√n')
+    expect(se.data[1].name).toContain('one over the square root of n')
     expect(se.data[1].y[0]).toBeCloseTo(pts[0].std_error)
     expect(seFigure([])).toBeNull()
     const mb = meanBandFigure(pts)!
@@ -115,8 +115,8 @@ describe('ConvergenceView', () => {
     render(<ConvergenceView />)
     expect(screen.getByTestId('se-chart')).toBeInTheDocument()
     expect(screen.getByTestId('mean-band-chart')).toBeInTheDocument()
-    const first = mocks.react.mock.calls.map((c) => (c as unknown[])[1] as { name?: string }[]).find((d) => d[0]?.name === 'std error')!
-    expect(first[1].name).toContain('1/√n')
+    const first = mocks.react.mock.calls.map((c) => (c as unknown[])[1] as { name?: string }[]).find((d) => d[0]?.name === 'Standard error')!
+    expect(first[1].name).toContain('one over the square root of n')
   })
 
   it('handles a run with no convergence data', () => {
@@ -144,7 +144,7 @@ describe('ConvergenceView', () => {
     render(<ConvergenceView />)
     fireEvent.click(screen.getByRole('button', { name: /Advanced/ })) // antithetic / QMC live in the disclosure
     expect(screen.getByRole('checkbox', { name: /Antithetic/ })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: /QMC/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Quasi Monte Carlo/ })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Run comparison' }))
     await waitFor(() => expect(screen.getAllByTestId('compare-row')).toHaveLength(1))
     expect(spy).toHaveBeenCalledTimes(1)
@@ -155,7 +155,7 @@ describe('ConvergenceView', () => {
     let i = 0
     const spy = vi.spyOn(api, 'simulate').mockImplementation(async (req) => sim({ req, mean: 100 + i++, p_up: 0.5 + i * 0.01 }))
     render(<ConvergenceView />)
-    const k = screen.getByLabelText('Seeds (K)')
+    const k = screen.getByLabelText('Number of seeds')
     fireEvent.change(k, { target: { value: '2' } })
     expect(screen.getByRole('button', { name: 'Run seed sweep' })).toBeDisabled()
     expect(screen.getByText('Must be at least 3.')).toBeInTheDocument()
@@ -174,7 +174,7 @@ describe('ConvergenceView', () => {
     vi.spyOn(api, 'simulate').mockRejectedValue(new ApiError(422, 'n_paths * horizon_days too large'))
     render(<ConvergenceView />)
     fireEvent.click(screen.getByRole('button', { name: 'Run seed sweep' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('n_paths * horizon_days too large')
+    expect(await screen.findByRole('alert')).toHaveTextContent('n paths * horizon days too large')
   })
 
   it('shows progress, and Cancel stops the sweep and says Cancelled (not an error)', async () => {

@@ -93,8 +93,8 @@ test('Run posts the store request to /api/simulate and renders stat cards', asyn
   expect(screen.getByText('12.3%')).toBeInTheDocument() // var95
   expect(screen.getByText('10.0%')).toBeInTheDocument() // median drawdown
   expect(screen.getByText('5.0%')).toBeInTheDocument() // touch stop
-  expect(screen.getByText('—')).toBeInTheDocument() // touch target null
-  expect(screen.getByTestId('meta-line').textContent).toContain('yfinance')
+  expect(screen.getByText('Not available')).toBeInTheDocument() // touch target null
+  expect(screen.getByTestId('meta-line').textContent).toContain('Yahoo Finance')
   expect(screen.getByTestId('meta-line').textContent).toContain('seed 42')
   expect(screen.queryByTestId('sample-banner')).toBeNull()
 })
@@ -148,7 +148,7 @@ test('422 shows the parsed message and Retry re-sends', async () => {
   )
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-  expect(await screen.findByText('horizon_days: Input should be >= 1')).toBeInTheDocument()
+  expect(await screen.findByText('Horizon in Days: Input should be >= 1')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
   await waitFor(() => expect(simulateCalls()).toHaveLength(2))
 })
@@ -244,22 +244,22 @@ const ok = (extra: Record<string, unknown> = {}) => () => new Response(JSON.stri
 test('engine picker renders from /engines with human names and disables unavailable ones', async () => {
   route(ok())
   render(<App />)
-  const heston = await screen.findByRole('option', { name: 'Heston stochastic vol' })
+  const heston = await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
   expect(heston).not.toBeDisabled()
   expect(heston).toHaveAttribute('title', 'Stochastic variance')
-  expect(screen.getByRole('option', { name: 'NIG (unavailable)' })).toBeDisabled()
-  expect(screen.getByRole('option', { name: 'Copula (multi-asset)' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'Normal Inverse Gaussian (unavailable)' })).toBeDisabled()
+  expect(screen.getByRole('option', { name: 'Copula for Several Assets' })).toBeInTheDocument()
 })
 
 test('selecting heston disables QMC with a tooltip; engine change clears flags', async () => {
   route(ok())
   render(<App />)
-  await screen.findByRole('option', { name: 'Heston stochastic vol' })
-  fireEvent.click(screen.getByLabelText('QMC'))
+  await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
+  fireEvent.click(screen.getByLabelText('Quasi Monte Carlo'))
   expect(useSimStore.getState().qmc).toBe(true)
   fireEvent.change(screen.getByLabelText('Engine'), { target: { value: 'heston' } })
-  expect(screen.getByLabelText('QMC')).toBeDisabled()
-  expect(screen.getByLabelText('QMC').closest('label')).toHaveAttribute('title', expect.stringContaining('does not support'))
+  expect(screen.getByLabelText('Quasi Monte Carlo')).toBeDisabled()
+  expect(screen.getByLabelText('Quasi Monte Carlo').closest('label')).toHaveAttribute('title', expect.stringContaining('does not support'))
   expect(screen.getByLabelText('Antithetic')).toBeEnabled()
   expect(useSimStore.getState().qmc).toBe(false)
 })
@@ -267,7 +267,7 @@ test('selecting heston disables QMC with a tooltip; engine change clears flags',
 test('copula shows the symbols input and blocks Run until a symbol is added', async () => {
   route(ok())
   render(<App />)
-  await screen.findByRole('option', { name: 'Copula (multi-asset)' })
+  await screen.findByRole('option', { name: 'Copula for Several Assets' })
   expect(screen.queryByTestId('copula-box')).toBeNull()
   fireEvent.change(screen.getByLabelText('Engine'), { target: { value: 'copula' } })
   expect(screen.getByTestId('copula-box')).toBeInTheDocument()
@@ -292,19 +292,19 @@ test('an edited fitted param is sent as an engine_params override; reset removes
   route(ok({ engine: 'heston', params: { kappa: 2, theta: 0.04, corr_matrix: [[1, 0.5], [0.5, 1]] } }))
   useSimStore.setState({ engine: 'heston' })
   render(<App />)
-  await screen.findByRole('option', { name: 'Heston stochastic vol' })
+  await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await screen.findAllByTestId('stat-card')
   fireEvent.click(screen.getByRole('button', { name: /Engine parameters/ }))
-  const kappa = screen.getByLabelText('kappa') as HTMLInputElement
+  const kappa = screen.getByLabelText('Mean Reversion Speed') as HTMLInputElement
   expect(kappa.value).toBe('2')
   expect(screen.getByTestId('param-corr_matrix')).toHaveTextContent('[[1,0.5],[0.5,1]]')
   fireEvent.change(kappa, { target: { value: '3.5' } })
-  expect(screen.getByText('kappa (override)')).toBeInTheDocument()
+  expect(screen.getByText('Mean Reversion Speed (override)')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await waitFor(() => expect(simulateCalls()).toHaveLength(2))
   expect(JSON.parse(simulateCalls()[1][1].body).engine_params).toEqual({ kappa: 3.5 })
-  fireEvent.click(screen.getByRole('button', { name: 'Reset kappa' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Reset Mean Reversion Speed' }))
   expect(useSimStore.getState().toRequest().engine_params).toBeUndefined()
 })
 
@@ -412,7 +412,7 @@ test('every stat tile explains itself in plain English', async () => {
 
 test('the empty state offers one-click quick starts that set the form and run', async () => {
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Try BTC/USD · 90 days' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Try BTC/USD over 90 days' }))
   await waitFor(() => expect(simulateCalls()).toHaveLength(1))
   const body = JSON.parse(simulateCalls()[0][1].body)
   expect(body.data.symbol).toBe('BTC/USD')

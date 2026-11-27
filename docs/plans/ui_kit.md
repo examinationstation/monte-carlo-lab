@@ -177,3 +177,75 @@ Returns `{ lighting: { ambient: 0.55, diffuse: 0.7, specular: 0.35, roughness: 0
 ### Shell notes
 
 Top bar: `data-compact` flips after 24 px of scroll (h-16 to h-14, stronger glass). Sidebar: one `motion.span layoutId="nav-active-pill"` slides between items; each link's `title` shows the view's one-line question. `ViewSlot` runs `omega-view-in` (240 ms fade, rise, de-blur); `html { scroll-behavior: smooth }` is switched off by the global reduced-motion rule. The e2e specs emulate `reducedMotion: 'reduce'` in `openView` / `openAt` for deterministic layout.
+
+## Wave 10 "Atrium" (read this section first; it replaces the Wave 8 and 9 look and nav notes above)
+
+Everything is in `frontend/src/components` (import from `'../../components'`), words in `src/lib/words.ts`, theme in `src/theme.css`. **There is no sidebar and no side drawer any more.** Navigation is the floating glass top bar (`TopBar`: brand, Home, Simulate, Predict, Strategy and Workspace mega menus, Gallery, ticker, palette, health, theme, help); below 900 px a menu button opens a full screen sheet that slides down from the top. `useIsMobile` (767) still exists; `useIsCompactNav` (899) drives the bar.
+
+### Do and do not
+
+- **Do not draw plain boxes.** A titled block is a `Plate`; a page block is a `Section` (label tab on a shelf); stats are `StatTile` lozenges; tables are `TableCard` or `LedgerTable`; charts are `ChartCard` (bezel and screen). Never write `border border-line rounded-lg p-4` for a panel. If you need a small surface, use `className="glass"` (asymmetric radius, bevel, grain) and no more than that.
+- **Every id shown to a person goes through `src/lib/words.ts`** (`engineName`, `modelName`, `strategyName`, `modeName`, `metricName`, `paramName`, `runKindName`, `runStatusName`, `sourceName`, ...). Delete local label maps. Never render a raw API id, `snake_case` or `kebab-case`.
+- **Never type an underscore, a hyphen between letters or digits, an en or em dash, or a spaced hyphen in any visible string**: JSX text, `<option>`, `placeholder`, `aria-label`, `title`, Plotly titles, axis titles, trace names, hover templates, tooltips, toasts, gallery titles. (`e2e/words.spec.ts` scans all of them on all 12 views.) Tickers as the user typed them (`BRK-B`, `BTC-USD`) are the only exception. Write "for example SPY, Apple or Bitcoin" in placeholders.
+- **Dates are long** ("25 November 2026"; "25 Nov 2026" in tight spots): `fmtDate(x, 'long' | 'short')`, `fmtRange(a, b)` ("a to b"), `fmtDateTime`. Never `2026-11-25` or an ISO timestamp. Ranges of money read "$618.12 to $951.96" (`fmtMoneyRange`).
+- **Negative numbers use the true minus sign U+2212**: `minus(formatted)`. Plotly already does this for tick labels; for text you format yourself call `minus()`.
+- **A missing value reads `n/a`** (`MISSING` from words.ts), never an em dash. `StatTile` and `MetricCard` do this for you (still `title="undefined"`). Tests that looked for the em dash now look for `n/a`.
+- Spell out jargon on labels: Value at Risk, Expected Shortfall, out of sample, Deflated Sharpe Ratio, Probability of Backtest Overfitting, Chance of a gain, Quasi Monte Carlo (`ABBREVIATIONS` in words.ts). Proper model names (GARCH, Heston, Merton, ARIMA, LSTM) may stay.
+- Wrap each major block in `<Section id title>`; the page header lists them in its "Jump to" dropdown automatically. Section and Plate titles are written on tabs, so keep them short, full words, and **different from each other** (do not name a Section "Settings" and the ControlCard inside it "Settings").
+- Do not wrap `ChartCard`, `ControlCard`, `TableCard`, `StatGrid`, `PageHeader` or `EmptyState` in `Reveal` (they reveal themselves).
+- Overlays (menus, dropdowns, lightboxes, toasts) render through a portal on `body`. Never leave `transform` or `filter` on an ancestor after an animation (`animation-fill-mode: backwards`, never `both` or `forwards`).
+- Under reduced motion and in jsdom, content must appear without waiting for an animation (the motion components already do this).
+
+### `Plate`
+
+```tsx
+<Plate label="Settings" icon={SlidersHorizontal} level={2} tone="accent" as="section" ariaLabel testId className bodyClassName reveal flat tabExtras={<InfoTip text="..." />}>...</Plate>
+```
+The shape of the app: a thick glass plate with a raised label tab on its top edge (icon coin plus the full word label, which IS the plate's heading, `level` 2 to 4, default 2), asymmetric radii, one chamfered corner (top right) with its own bevel line, a contact shadow and the pointer sheen. Props: `label?` (no label means no tab), `icon?`, `level?` (2 | 3 | 4), `tabExtras?` (right of the label: InfoTip, SampleBadge), `tone?` (accent, up, down, warn, info: the tab and glow colour), `as?` (`section` default, `div`, `form`), `onSubmit?` (with `as="form"`; Enter submits), `ariaLabel?` (defaults to the label), `testId?`, `className?` (on the root), `bodyClassName?` (on the glass face: padding and gap; tab plates get extra top padding; override with important utilities such as `!p-3`), `reveal?` (default true), `flat?` (square off the chamfer), `fullscreen?` (internal). `ControlCard`, `ChartCard`, `TableCard`, `PageHeader` (no tab) and `EmptyState` are all Plates. Exports `TONE_VAR`.
+
+### `Section`
+
+```tsx
+<Section id="results" title="Results" icon={Gauge} tab reveal className="grid gap-4 lg:grid-cols-2">...</Section>
+```
+Props unchanged from Wave 9 plus `icon?` (small icon on the tab) and `tab?` (default true; false draws no tab but still registers for Jump to). Renders a `<section id tabIndex=-1>` with a **label tab on a ruled shelf** (`data-testid="section-tab"`, `aria-hidden`: the tab text is decorative because the Jump to menu and the plates below carry the names), then the content in a grid. `className` applies to the **content**, not to the tab. The title goes through `plainWords`. `SectionScope` is mounted by the view host; `useSections()` lists the entries. **The Wave 9 `SectionRail` is removed**; the page header's `JumpMenu` replaces it.
+
+### `PageHeader`
+
+`<PageHeader view="forecast" actions={...} chips={...} advice />` is unchanged for views. It now renders a glass plate with the group art scene (`GroupArt`), an **eyebrow above the h1** (`data-testid="page-eyebrow"`, the group name: Simulate, Predict, Strategy, Workspace), the icon coin, the h1, the one line question, the advice chip and, when the page has two or more `Section`s, a **Jump to** dropdown (`JumpMenu`: a portalled `role="menu"` listing the sections; arrows move, Esc closes, smooth scroll). Optional `group?: ViewGroup` for a page without a `view`.
+
+### `ChartCard` (display frame) and the gallery
+
+Existing props are unchanged. The card is a Plate (title on the tab, `level` 3, info and SAMPLE badge beside it) and the chart sits in a **bezel with a screen glow** (`data-chart-body` is the screen). New props:
+
+| Prop | Meaning |
+|---|---|
+| `galleryOrigin?: { symbol?: string; runLabel?: string }` | Caption details for the gallery: the ticker as the user typed it and a short full word description, for example "Geometric Brownian Motion, 2,000 paths". The **view id comes from context** (`useCurrentViewId()`, provided by the view host). |
+| `galleryTitle?: string` | Gallery title; defaults to the card `title`. Full words. |
+| `collect?: boolean` | Default **true**. `false` keeps the chart out of the gallery and hides its Save button (Home terrain, previews, empty state art). |
+
+Collection is automatic: after the inner `.js-plotly-plot` fires `plotly_afterplot` (debounced 600 ms, then idle time) the card builds a `ChartCapture` from `gd.data` and `gd.layout` (typed arrays become arrays; width and height are dropped; `is3d` is set for surface, mesh3d, scatter3d and friends) and calls `addToGallery` from `src/gallery/store.ts`. A camera only relayout (same `gd.data`) creates nothing; nothing is captured unless Plotly really drew (`gd._fullLayout`), so the jsdom mock never collects. The header has a **Save** button (`aria-label` "Save to gallery", "Saved to gallery" once pinned; disabled until the plot has drawn) that pins the item and shows a toast. Give every chart a good `title` or `galleryTitle` and a `galleryOrigin`; do nothing else.
+
+### `TableCard` and `LedgerTable`
+
+```tsx
+<TableCard title="Forecast leaderboard" subtitle="..." info="..." columns={[{ key: 'model', label: 'Model' }, { key: 'crps', label: 'Continuous Ranked Probability Score', align: 'right' }]}
+  rows={[{ model: 'Random Walk', crps: '0.0123' }]} note="Lower is better." isSample galleryOrigin={{ symbol: 'SPY', runLabel: '...' }} collect toolbar footer testId ariaLabel maxHeight emptyText icon
+  renderCell={(value, row, column, rowIndex) => <Badge>{value}</Badge>}>
+  {/* optional children (node or ({columns, rows}) => node) REPLACE the default ledger: rich or expandable rows */}
+</TableCard>
+<LedgerTable columns rows caption emptyText renderCell rowKey maxHeight testId ariaLabel />
+```
+`columns`, `rows`, `title`, `subtitle`, `note`, `isSample`, `galleryOrigin`, `collect` match `TableCapture` in `src/gallery/types.ts` exactly: **rows are already formatted strings (or numbers or null), exactly as shown**. The ledger prints alternating rows on glass with a sticky header and a ruler edge; `align: 'right'` right aligns numbers in mono; a leading hyphen minus is shown as U+2212 and null as `n/a` (`cellText`). The card is captured into the gallery in idle time whenever its rows change and has the same Save pin as charts. Use it for every results or prediction table (forecast leaderboard, engine compare table, backtest metrics, optimiser top trials, diagnostics, convergence table, regime table). If you need a rich body (expanding rows, bars), pass `children` and still pass `columns` and `rows` for the gallery.
+
+### Other restyled pieces (props unchanged)
+
+`StatTile`: a glass **lozenge** with a coin icon (no icon, no coin); missing values read `n/a`. `ControlCard`: a Plate form. `EmptyState`: a Plate with a big coin. `Notice`: coin plus text. `Advanced`: a **drawer that slides open inside the plate** (children stay mounted, closed means the panel is `hidden`). Inputs are recessed wells (`.field`), `Segmented` is a recessed track with a raised chip, `Button` primary is brushed metal with a 1 px press, `Badge` and `Chip` are glass gems, `Dialog` and `CommandPalette` are thick glass. New: `Toast` (`toast("Saved to your gallery.", 'up')` from anywhere; `ToastHost` is mounted by `App`), `GroupArt` (`<GroupArt group="Predict" />`, decorative art per group), `JumpMenu`, `useCurrentViewId`.
+
+### `src/lib/words.ts`
+
+`engineName`, `modelName` (also `mc:<engine>` ids), `strategyName`, `modeName`, `metricName` (backtest, forecast score and simulation statistic ids), `paramName`, `runKindName`, `runStatusName`, `sourceName`, `sizingName`, `methodName` (optimiser search), `objectiveName`, `assetClassName`, `copulaFamilyName`: id to full word name, with a Title Case fallback for unknown ids. `plainWords(textOrId)`: sanitiser (underscore and hyphen between letters or digits become a space, en or em dash and spaced hyphen become a comma or "to" between numbers, ISO dates become long dates, a hyphen minus before a number becomes U+2212, tickers and numbers are kept; a bare lower case id also gets a capital). `titleCase`. `fmtDate(d, 'long' | 'short')`, `fmtDateTime`, `fmtRange(a, b, style)`, `fmtMoneyRange`. `minus(n)`. `hasForbiddenDash(text)` (the e2e spec carries a copy of its regexes). `MISSING` ("n/a"), `MINUS`. Dictionaries are exported too (`ENGINE_NAMES`, `MODEL_NAMES`, ...) and `ABBREVIATIONS` maps VaR, CVaR, OOS, DSR, PBO, PSR, P(up), QMC, CPCV to full words. The API ids behind every enum are covered by `tests/lib/words.test.ts`.
+
+### Shell notes
+
+`data-testid`s: `top-bar` (`data-compact`), `nav-pill` (one sliding pill, `layoutId`), `mega-menu` (portal, `data-group`), `mega-art`, `mobile-sheet`, `page-header`, `page-eyebrow`, `section-tab`, `jump-to`, `jump-menu`, `toast`, `toast-host`, `group-art`. The bar nav is `nav[aria-label="Views"]`; a group trigger has `data-active` and `data-nav-top`; a mega menu card is `a[data-nav-card="<viewId>"]`. e2e helpers `navTo(page, id, label)` and `activeNav(page)` in `e2e/screens/_helpers.ts`. Alt digits and Ctrl+K, `?`, Esc are unchanged; Gallery has no Alt digit. Light and dark are both warm (night sky indigo with sunrise accents; porcelain with daylight): use tokens (`text-ink`, `text-muted`, `text-accent`, `--accent-1` amber, `--accent-2` coral rose, `--accent-3` violet, `--up` teal) and never hard code colours.

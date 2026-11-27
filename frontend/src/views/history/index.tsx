@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isRunStatusBody, type RunDiff as RunDiffBody, type RunKind, type RunSummary } from '../../api/client'
-import { Activity, CircleAlert, CircleCheck, Filter, GitCompareArrows, History, Layers, SearchX } from 'lucide-react'
-import { Button, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, PageHeader, SelectField, Section, Skeleton, StatGrid, StatTile, TextField } from '../../components'
+import { Activity, CircleAlert, CircleCheck, Filter, GitCompareArrows, History, Layers, ListChecks, SearchX } from 'lucide-react'
+import { Button, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, PageHeader, Plate, SelectField, Section, Skeleton, StatGrid, StatTile, TextField } from '../../components'
+import { plainWords } from '../../lib/words'
 import { RunDetail, type RunDetailState } from './RunDetail'
 import { RunDiffView } from './RunDiff'
 import { RunTable } from './RunTable'
@@ -15,7 +16,7 @@ export const PAGE_SIZE = 25
 
 const KINDS: RunKind[] = ['simulate', 'forecast', 'backtest', 'optimise']
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const messageOf = (e: unknown) => plainWords(e instanceof Error ? e.message : String(e), false)
 
 export default function HistoryView() {
   const [kind, setKind] = useState<RunKind | 'all'>('all')
@@ -112,7 +113,7 @@ export default function HistoryView() {
       await api.cancelRun(id)
       await load()
     } catch (e) {
-      setActionError(e instanceof ApiError ? e.message : messageOf(e))
+      setActionError(e instanceof ApiError ? plainWords(e.message, false) : messageOf(e))
     } finally {
       setCancellingId(null)
     }
@@ -126,9 +127,9 @@ export default function HistoryView() {
     <section aria-label="Run history" className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="history" />
 
-      <Section id="filters" title="Filters">
-      <ControlCard title="Find runs" icon={Filter} description={<span className="inline-flex items-center gap-1">Saved runs. Tick two to compare. <InfoTip text="Pick two runs with the checkboxes, then press Compare selected. Press ? anywhere for shortcut help." /></span>}>
-        <FormSection title="Filter" min={200}>
+      <Section id="filters" title="Filters" icon={Filter}>
+      <ControlCard title="Find runs" icon={Filter} description={<span className="inline-flex items-center gap-1">Look through your saved runs and tick two to compare. <InfoTip text="Pick two runs with the checkboxes, then press Compare selected. Press the question mark key anywhere for shortcut help." /></span>}>
+        <FormSection title="Narrow the list" min={200}>
           <SelectField label="Kind" value={kind} onChange={(e) => { setKind(e.target.value as RunKind | 'all'); setShown(PAGE_SIZE) }}>
             <option value="all">All kinds</option>
             {KINDS.map((k) => (
@@ -140,7 +141,7 @@ export default function HistoryView() {
           <TextField
             label="Search symbol"
             type="search"
-            placeholder="e.g. SPY"
+            placeholder="For example SPY or Apple"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE) }}
           />
@@ -148,7 +149,7 @@ export default function HistoryView() {
       </ControlCard>
       </Section>
 
-      <Section id="overview" title="Overview" reveal={false} className="grid gap-5">
+      <Section id="overview" title="Overview" icon={Layers} reveal={false} className="grid gap-5">
 
       {rows === null && listError === null && <Skeleton lines={4} label="Loading runs" />}
 
@@ -164,7 +165,7 @@ export default function HistoryView() {
 
       {rows !== null && rows.length > 0 && (
         <StatGrid min={150}>
-          <StatTile label="Saved runs" value={rows.length} icon={Layers} help="How many runs are loaded here (the most recent ones, up to 100)." />
+          <StatTile label="Runs kept" value={rows.length} icon={Layers} help="How many runs are loaded here (the most recent ones, up to 100)." />
           <StatTile label="Finished" value={count((r) => r.status === 'done')} icon={CircleCheck} tone="up" help="Runs that completed and stored a result." />
           <StatTile label="In flight" value={count((r) => isActive(r.status))} icon={Activity} tone="accent" help="Runs that are queued or still computing." />
           <StatTile label="Failed or stopped" value={count((r) => r.status === 'error' || r.status === 'cancelled')} icon={CircleAlert} tone="warn" help="Runs that ended with an error or were cancelled." />
@@ -178,7 +179,7 @@ export default function HistoryView() {
       </Section>
 
       {visible.length > 0 && (
-        <Section id="runs" title="Runs" reveal={false} className="grid gap-5">
+        <Section id="runs" title="Runs" icon={ListChecks} reveal={false} className="grid gap-5">
           <RunTable
             rows={visible.slice(0, shown)}
             selectedId={detail?.id ?? null}
@@ -197,7 +198,7 @@ export default function HistoryView() {
             </div>
           )}
           {actionError !== null && <ErrorState title="Cancel failed" detail={actionError} />}
-          <div className="glass lift flex flex-wrap items-center gap-3 p-3 text-sm">
+          <Plate label="Compare two runs" icon={GitCompareArrows} level={3} tone="info" bodyClassName="flex flex-wrap items-center gap-3 !p-3 !pt-7 text-sm sm:!p-4 sm:!pt-8">
             <span data-testid="diff-count" className="text-muted">
               {checked.length} of {MAX_DIFF} selected for diff
             </span>
@@ -210,12 +211,12 @@ export default function HistoryView() {
             >
               {diffBusy ? 'Comparing…' : 'Compare selected'}
             </Button>
-          </div>
+          </Plate>
         </Section>
       )}
 
       {(diffError !== null || diff !== null || detail !== null) && (
-        <Section id="detail" title="Diff and detail" reveal={false} className="grid gap-5">
+        <Section id="detail" title="Diff and detail" icon={GitCompareArrows} reveal={false} className="grid gap-5">
           {diffError !== null && <ErrorState title="Diff failed" detail={diffError} />}
           {diff !== null && <RunDiffView diff={diff} />}
 

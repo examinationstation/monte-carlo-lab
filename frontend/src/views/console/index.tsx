@@ -6,9 +6,13 @@ import {
 import { api, type ConsoleInfo } from '../../api/client'
 import type { components } from '../../api/types'
 import {
-  Badge, Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Section, Skeleton, StatGrid, StatTile, type LucideIcon, type Tone,
+  Badge, Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Plate, Section, Skeleton, StatGrid, StatTile, type LucideIcon, type Tone,
 } from '../../components'
-import { renderMarkdown } from './markdown'
+import { fmtDateTime } from '../../lib/words'
+import { plainText, renderMarkdown } from './markdown'
+
+/** Any text that comes from the repository documents is shown in plain words. */
+const doc = (s: string | null | undefined): string => plainText(s ?? '')
 
 type Info = ConsoleInfo
 type WaveStatus = components['schemas']['WaveStatus']
@@ -46,7 +50,7 @@ const STEP_ICON: Record<StepState, LucideIcon> = {
 }
 const STEP_TONE: Record<StepState, string> = {
   done: 'text-up border-up/50 bg-up/15',
-  active: 'text-accent border-cyan/50 bg-cyan/15',
+  active: 'text-accent border-accent/50 bg-accent/15',
   blocked: 'text-down border-down/50 bg-down/15',
   todo: 'text-muted border-line-strong bg-hover',
 }
@@ -74,7 +78,7 @@ export default function ConsoleView() {
       setInfo(await api.console())
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(doc(e instanceof Error ? e.message : String(e)))
     }
   }, [])
 
@@ -94,8 +98,8 @@ export default function ConsoleView() {
       />
       <p className="flex items-center gap-2 text-sm text-muted">
         <Icon icon={BookOpenCheck} size={16} />
-        Read-only view of docs/.
-        <InfoTip text="Nothing here writes to the project." />
+        A view of the project documents that you cannot edit here.
+        <InfoTip text="Nothing on this page changes the project." />
       </p>
 
       {info === null && error === null && <Skeleton lines={5} label="Loading console" />}
@@ -107,24 +111,13 @@ export default function ConsoleView() {
   )
 }
 
-function SectionTitle({ icon, children }: { icon: LucideIcon; children: string }) {
-  return (
-    <h3 className="flex items-center gap-2 font-display text-base font-semibold">
-      <span className="text-accent">
-        <Icon icon={icon} />
-      </span>
-      {children}
-    </h3>
-  )
-}
-
 function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: string | null; onSelect: (n: string) => void }) {
   if (info.waves.length === 0 && info.reports.length === 0 && !info.clarifications && !info.lessons) {
     return (
       <EmptyState
         icon={ScrollText}
-        title="No docs found"
-        hint="The console reads docs/PLAN.md, docs/verify/*.md, docs/CLARIFICATIONS.md and docs/LESSONS.md from the repository root."
+        title="No project documents found"
+        hint="The console reads the project plan, the verifier reports, the clarifications and the lessons from the documents folder of the project."
       />
     )
   }
@@ -136,35 +129,34 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
-      <Section id="overview" title="Overview" reveal={false}>
+      <Section id="overview" title="Overview" icon={ListChecks} reveal={false}>
       <StatGrid min={170}>
         <StatTile
           label="Waves done"
           value={`${progress.done} / ${progress.total}`}
           icon={ListChecks}
           tone="up"
-          help="Build waves whose status in docs/PLAN.md says done."
+          help="Build waves whose status in the project plan says done."
         />
         <StatTile
           label="Decisions logged"
           value={<span data-testid="decisions-count">{info.decisions}</span>}
           icon={ClipboardCheck}
           tone="accent"
-          help="Entries recorded in docs/DECISIONS.md."
+          help="Entries recorded in the decision log."
         />
         <StatTile
           label="Verifier reports"
           value={info.reports.length}
           icon={ShieldCheck}
           tone="info"
-          help="Reports found in docs/verify/."
+          help="Reports written by the independent verifier."
         />
       </StatGrid>
       </Section>
 
-      <Section id="waves" title="Waves" reveal={false}>
-      <section aria-label="Wave status" className="glass grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 p-4">
-        <SectionTitle icon={Flag}>Waves</SectionTitle>
+      <Section id="waves" title="Waves" icon={Flag} reveal={false}>
+      <Plate label="Build timeline" icon={Flag} level={3} tone="up" ariaLabel="Wave status" bodyClassName="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 !p-4 !pt-8 sm:!p-5 sm:!pt-9">
         {info.waves.length > 0 ? (
           <>
             <div className="grid gap-2">
@@ -195,12 +187,12 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                     </div>
                     <div className="min-w-0 pb-4">
                       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                        <span>{w.wave}</span>
+                        <span>{doc(w.wave)}</span>
                         <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${STEP_TONE[st]}`}>
                           {STEP_LABEL[st]}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-xs text-muted" style={{ overflowWrap: 'anywhere' }}>{w.gate}</p>
+                      <p className="mt-0.5 text-xs text-muted" style={{ overflowWrap: 'anywhere' }}>{doc(w.gate)}</p>
                     </div>
                   </li>
                 )
@@ -208,7 +200,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
             </ol>
             <div className="max-w-full min-w-0 overflow-x-auto sr-only">
               <table className="w-full table-fixed text-left text-sm" style={{ overflowWrap: 'anywhere' }}>
-                <caption className="sr-only">Wave status from docs/PLAN.md</caption>
+                <caption className="sr-only">Wave status from the project plan</caption>
                 <thead>
                   <tr className="text-xs uppercase tracking-wide text-muted">
                     <th scope="col" className="p-2">Wave</th>
@@ -224,12 +216,12 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                       data-testid={isLogRow(w.wave) ? 'log-row' : 'wave-row'}
                       style={{ opacity: isLogRow(w.wave) ? 0.6 : 1 }}
                     >
-                      <td className="p-2">{w.wave}</td>
+                      <td className="p-2">{doc(w.wave)}</td>
                       <td className="p-2">
                         {isWaveDone(w.status) ? '✔ ' : ''}
-                        {w.status}
+                        {doc(w.status)}
                       </td>
-                      <td className="p-2" style={{ overflowWrap: 'anywhere' }}>{w.gate}</td>
+                      <td className="p-2" style={{ overflowWrap: 'anywhere' }}>{doc(w.gate)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -237,20 +229,19 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted">No wave table found in docs/PLAN.md.</p>
+          <p className="text-sm text-muted">No wave table was found in the project plan.</p>
         )}
-        <p className="rounded-control border border-line bg-hover px-3 py-2 text-sm">
+        <p className="m-0 rounded-[18px_5px_18px_5px] bg-hover px-4 py-2.5 text-sm shadow-[inset_0_2px_6px_rgb(0_0_0/0.18)]">
           <span className="text-muted">Next step: </span>
-          {info.next_step ? info.next_step : 'No NEXT line in docs/PLAN.md.'}
+          {info.next_step ? doc(info.next_step) : 'No next step is written in the project plan yet.'}
         </p>
-      </section>
+      </Plate>
       </Section>
 
-      <Section id="reports" title="Reports" reveal={false}>
-      <section aria-label="Verifier reports" className="glass grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-4">
-        <SectionTitle icon={ShieldCheck}>Verifier reports</SectionTitle>
+      <Section id="reports" title="Reports" icon={ShieldCheck} reveal={false}>
+      <Plate label="Verifier reports" icon={ShieldCheck} level={3} tone="info" bodyClassName="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 !p-4 !pt-8 sm:!p-5 sm:!pt-9">
         {info.reports.length === 0 ? (
-          <p className="text-sm text-muted">No reports in docs/verify/ yet.</p>
+          <p className="text-sm text-muted">No verifier reports yet.</p>
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
             <ul className="m-0 grid list-none content-start gap-2 p-0" aria-label="Report list">
@@ -261,17 +252,17 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                     <button
                       type="button"
                       aria-pressed={active}
-                      className="lift flex w-full cursor-pointer transition-colors hover:bg-hover items-center justify-between gap-2 rounded-control border px-3 py-2 text-left text-sm"
+                      className="lift flex w-full cursor-pointer items-center justify-between gap-2 rounded-[16px_5px_16px_5px] px-3.5 py-2 text-left text-sm transition-colors hover:bg-hover"
                       style={{
-                        borderColor: active ? 'var(--accent)' : 'var(--border)',
-                        background: active ? 'var(--hover)' : 'transparent',
+                        boxShadow: active ? 'inset 3px 0 0 var(--accent-1), inset 0 0 0 1px var(--border-strong)' : 'inset 0 0 0 1px var(--border)',
+                        background: active ? 'color-mix(in srgb, var(--accent-1) 14%, transparent)' : 'transparent',
                         color: 'var(--text)',
                       }}
                       onClick={() => onSelect(r.name)}
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <Icon icon={FileText} size={16} />
-                        <span className="min-w-0 font-mono" style={{ overflowWrap: 'anywhere' }}>{r.name}</span>
+                        <span className="min-w-0 font-mono" style={{ overflowWrap: 'anywhere' }}>{doc(r.name)}</span>
                       </span>
                       <VerdictBadge verdict={r.verdict} />
                     </button>
@@ -280,17 +271,17 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
               })}
             </ul>
             {report && (
-              <article aria-label={`Report ${report.name}`} className="min-w-0 rounded-control border border-line p-4" data-testid="report-body">
-                <p className="mb-3 text-xs text-muted">Modified {report.modified}</p>
+              <article aria-label={`Report ${doc(report.name)}`} className="glass min-w-0 !p-4" data-testid="report-body">
+                <p className="mb-3 text-xs text-muted">Modified {fmtDateTime(report.modified)}</p>
                 {renderMarkdown(report.markdown)}
               </article>
             )}
           </div>
         )}
-      </section>
+      </Plate>
       </Section>
 
-      <Section id="notes" title="Notes" reveal={false} className="grid gap-5">
+      <Section id="notes" title="Notes" icon={Lightbulb} reveal={false} className="grid gap-5">
       <MarkdownPanel title="Clarifications" icon={HelpCircle} source={info.clarifications} />
       <MarkdownPanel title="Lessons" icon={Lightbulb} source={info.lessons} />
       </Section>
@@ -300,16 +291,13 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
 
 function MarkdownPanel({ title, icon, source }: { title: string; icon: LucideIcon; source: string }) {
   return (
-    <details className="glass min-w-0 p-4" aria-label={title}>
-      <summary className="flex cursor-pointer items-center gap-2 font-display text-base font-semibold">
-        <span className="text-accent">
-          <Icon icon={icon} />
-        </span>
-        {title}
-      </summary>
-      <div className="mt-3 min-w-0">
-        {source.trim() ? renderMarkdown(source) : <p className="text-sm text-muted">Nothing recorded yet.</p>}
-      </div>
-    </details>
+    <Plate label={title} icon={icon} level={3} bodyClassName="!p-4 !pt-8 sm:!p-5 sm:!pt-9">
+      <details className="min-w-0" aria-label={title}>
+        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">Show or hide the full text</summary>
+        <div className="mt-3 min-w-0">
+          {source.trim() ? renderMarkdown(source) : <p className="text-sm text-muted">Nothing recorded yet.</p>}
+        </div>
+      </details>
+    </Plate>
   )
 }

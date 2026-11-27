@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { Advanced, Button, Magnetic, Reveal, RevealGroup, Section, SectionScope, Tilt, TopBar, useMagnetic } from '../../src/components'
+import { Advanced, Button, Magnetic, PageHeader, Reveal, RevealGroup, Section, SectionScope, Tilt, TopBar, useMagnetic } from '../../src/components'
 import { magneticOffset, MAGNETIC_MAX } from '../../src/components/motion/Magnetic'
 import { PointerSheen } from '../../src/components/motion/pointer'
 import { tiltAngles, TILT_MAX } from '../../src/components/motion/Tilt'
@@ -25,6 +25,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
+
+/** Give an element a fake box (jsdom has no layout). */
+function rect(el: Element, r = { left: 0, top: 0, width: 200, height: 100 }) {
+  el.getBoundingClientRect = () => ({ ...r, x: r.left, y: r.top, right: r.left + r.width, bottom: r.top + r.height, toJSON: () => ({}) }) as DOMRect
+}
+/** Let animation-frame callbacks (stubbed to timers) run. */
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 10)) })
 
 // ---------- Advanced ----------
 
@@ -96,130 +103,241 @@ test('Advanced opens with the keyboard (Enter/Space on the native button)', () =
   expect(document.activeElement).toBe(btn)
 })
 
-// ---------- Section + SectionRail ----------
+// ---------- Section + Jump to ----------
 
-test('SectionRail lists 3+ sections as labelled buttons, highlights the one in view and jumps to a section', () => {
-  const observed: Element[] = []
-  let fire: (e: Partial<IntersectionObserverEntry>[]) => void = () => undefined
-  class IO {
-    rail: boolean
-    constructor(cb: IntersectionObserverCallback, opts?: IntersectionObserverInit) {
-      // framer-motion creates observers for the reveals too: only the rail's (its rootMargin) is the one under test
-      this.rail = !!opts?.rootMargin?.startsWith('-35%')
-      if (this.rail) fire = (list) => cb(list as IntersectionObserverEntry[], this as unknown as IntersectionObserver)
-    }
-    observe(el: Element) {
-      if (this.rail) observed.push(el)
-    }
-    unobserve() {}
-    disconnect() {}
-    takeRecords() {
-      return []
-    }
-  }
-  vi.stubGlobal('IntersectionObserver', IO)
+/** Page header with its Jump to dropdown inside a scope of sections. */
+function Page({ ids, active = true }: { ids: string[]; active?: boolean }) {
+  return (
+    <SectionScope active={active}>
+      <PageHeader title="A page" />
+      {ids.map((id) => (
+        <Section id={id} title={id === 'results' ? 'Results' : `Part ${id}`} key={id}>
+          <p>{id}</p>
+        </Section>
+      ))}
+    </SectionScope>
+  )
+}
+
+test('every Section draws a label tab; the page header lists the sections in a Jump to dropdown and jumps smoothly', () => {
   const scroll = vi.fn()
   Element.prototype.scrollIntoView = scroll
-  render(
-    <SectionScope>
-      <Section id="inputs" title="Inputs">
-        <p>one</p>
-      </Section>
-      <Section id="results" title="Results">
-        <p>two</p>
-      </Section>
-      <Section id="diagnostics" title="Diagnostics">
-        <p>three</p>
-      </Section>
-    </SectionScope>,
-  )
-  const rail = screen.getByRole('navigation', { name: 'On this page' })
-  const dots = Array.from(rail.querySelectorAll('button'))
-  expect(dots.map((d) => d.getAttribute('aria-label'))).toEqual(['Inputs', 'Results', 'Diagnostics'])
-  expect(observed.length).toBe(3)
-  // the first is current at first; then the observer reports the third
-  expect(dots[0]).toHaveAttribute('aria-current', 'location')
-  act(() => fire([{ target: document.getElementById('diagnostics')!, isIntersecting: true }]))
-  expect(dots[2]).toHaveAttribute('aria-current', 'location')
-  expect(dots[0]).not.toHaveAttribute('aria-current')
-  // jump
-  fireEvent.click(dots[1])
+  render(<Page ids={['inputs', 'results', 'diagnostics']} />)
+  expect(screen.getAllByTestId('section-tab')).toHaveLength(3)
+  expect(screen.queryByRole('navigation', { name: 'On this page' })).toBeNull() // the Wave 9 dot rail is gone
+  const btn = screen.getByRole('button', { name: /Jump to/ })
+  expect(btn).toHaveAttribute('aria-haspopup', 'menu')
+  expect(btn).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(btn)
+  expect(btn).toHaveAttribute('aria-expanded', 'true')
+  const menu = screen.getByRole('menu', { name: 'Sections on this page' })
+  expect(btn.getAttribute('aria-controls')).toBe(menu.id)
+  const items = screen.getAllByRole('menuitem')
+  expect(items.map((i) => i.textContent)).toEqual(['Part inputs', 'Results', 'Part diagnostics'])
+  fireEvent.click(items[1])
   expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
-  expect(dots[1]).toHaveAttribute('aria-current', 'location')
+  expect(screen.queryByRole('menu')).toBeNull()
 })
 
-test('SectionRail is hidden with fewer than 3 sections, and a Section outside a scope still renders', () => {
-  render(
-    <SectionScope>
-      <Section id="a" title="A">
-        <p>a</p>
-      </Section>
-      <Section id="b" title="B">
-        <p>b</p>
-      </Section>
-    </SectionScope>,
-  )
-  expect(screen.queryByRole('navigation', { name: 'On this page' })).toBeNull()
+test('Jump to: arrow keys move, Escape closes and returns focus to the button, nothing for fewer than two sections', () => {
+  render(<Page ids={['a', 'b', 'c']} />)
+  const btn = screen.getByRole('button', { name: /Jump to/ })
+  btn.focus()
+  fireEvent.keyDown(btn, { key: 'ArrowDown' })
+  const items = screen.getAllByRole('menuitem')
+  expect(document.activeElement).toBe(items[0])
+  fireEvent.keyDown(items[0], { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(items[1])
+  fireEvent.keyDown(items[1], { key: 'ArrowUp' })
+  fireEvent.keyDown(items[0], { key: 'ArrowUp' })
+  expect(document.activeElement).toBe(items[2]) // wraps
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(document.activeElement).toBe(btn)
   cleanup()
+  render(<Page ids={['only']} />)
+  expect(screen.queryByRole('button', { name: /Jump to/ })).toBeNull()
+})
+
+test('a Section outside any scope still renders, and the Jump to menu uses auto behaviour under reduced motion', () => {
   render(
     <Section id="solo" title="Solo">
       <p>alone</p>
     </Section>,
   )
   expect(screen.getByText('alone')).toBeInTheDocument()
-})
-
-test('SectionRail does not appear for an inactive scope (a hidden view)', () => {
-  render(
-    <SectionScope active={false}>
-      {['a', 'b', 'c'].map((id) => (
-        <Section id={id} title={id.toUpperCase()} key={id}>
-          <p>{id}</p>
-        </Section>
-      ))}
-    </SectionScope>,
-  )
-  expect(screen.queryByRole('navigation', { name: 'On this page' })).toBeNull()
-})
-
-test('SectionRail without IntersectionObserver still lists the sections and jumps with auto behaviour under reduced motion', () => {
+  cleanup()
   media(REDUCED)
   const scroll = vi.fn()
   Element.prototype.scrollIntoView = scroll
+  render(<Page ids={['a', 'b']} />)
+  fireEvent.click(screen.getByRole('button', { name: /Jump to/ }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Part b' }))
+  expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+})
+
+test('Section titles and tab labels are passed through the word sanitiser (no underscores or hyphens)', () => {
   render(
     <SectionScope>
-      {['a', 'b', 'c'].map((id) => (
-        <Section id={id} title={`Part ${id}`} key={id}>
-          <p>{id}</p>
-        </Section>
-      ))}
+      <Section id="x" title="walk_forward results">
+        <p>x</p>
+      </Section>
     </SectionScope>,
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Part b' }))
-  expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+  expect(screen.getByTestId('section-tab')).toHaveTextContent('walk forward results')
+})
+
+// ---------- Tilt ----------
+
+test('tiltAngles: centred pointer is flat, corners reach the limit and never exceed it', () => {
+  expect(tiltAngles(0.5, 0.5)).toEqual({ rx: 0, ry: 0 })
+  const corner = tiltAngles(1, 0)
+  expect(corner.ry).toBeCloseTo(TILT_MAX)
+  expect(corner.rx).toBeCloseTo(TILT_MAX)
+  const wild = tiltAngles(40, -40, 99)
+  expect(Math.abs(wild.rx)).toBeLessThanOrEqual(99)
+  expect(Math.abs(tiltAngles(5, 5).ry)).toBeLessThanOrEqual(TILT_MAX)
+})
+
+test('Tilt writes a transform inside an animation frame for a mouse, clamps max to 6 and resets on leave', async () => {
+  media(FINE)
+  render(
+    <Tilt className="glass" max={30} data-testid="t">
+      <span>card</span>
+    </Tilt>,
+  )
+  const t = screen.getByTestId('t')
+  expect(t).toHaveAttribute('data-tilt', 'on')
+  rect(t)
+  fireEvent.pointerMove(t, { clientX: 200, clientY: 0, pointerType: 'mouse' })
+  expect(t.style.transform).toBe('') // nothing is written synchronously
+  await flush()
+  const m = /rotateX\((-?[\d.]+)deg\) rotateY\((-?[\d.]+)deg\)/.exec(t.style.transform)
+  expect(m).not.toBeNull()
+  expect(Math.abs(Number(m![1]))).toBeLessThanOrEqual(TILT_MAX + 1e-6)
+  expect(Math.abs(Number(m![2]))).toBeLessThanOrEqual(TILT_MAX + 1e-6)
+  fireEvent.pointerLeave(t)
+  expect(t.style.transform).toBe('')
+})
+
+test('Tilt is inert on touch, under reduced motion and without a fine pointer (jsdom)', async () => {
+  media((q) => FINE(q))
+  const a = render(<Tilt data-testid="t">x</Tilt>)
+  const t = screen.getByTestId('t')
+  rect(t)
+  fireEvent.pointerMove(t, { clientX: 150, clientY: 10, pointerType: 'touch' })
+  await flush()
+  expect(t.style.transform).toBe('')
+  a.unmount()
+  media((q) => FINE(q) || REDUCED(q))
+  render(<Tilt data-testid="r">x</Tilt>)
+  const r = screen.getByTestId('r')
+  expect(r).toHaveAttribute('data-tilt', 'off')
+  rect(r)
+  fireEvent.pointerMove(r, { clientX: 150, clientY: 10, pointerType: 'mouse' })
+  await flush()
+  expect(r.style.transform).toBe('')
+})
+
+// ---------- Magnetic ----------
+
+test('magneticOffset pulls toward the pointer by at most 6 px, from any direction', () => {
+  expect(magneticOffset(0, 0, 100, 40)).toEqual({ x: 0, y: 0 })
+  expect(magneticOffset(50, 0, 100, 40).x).toBeCloseTo(MAGNETIC_MAX)
+  const far = magneticOffset(900, 900, 100, 40)
+  expect(Math.hypot(far.x, far.y)).toBeLessThanOrEqual(MAGNETIC_MAX + 1e-9)
+  expect(magneticOffset(5, 5, 0, 0)).toEqual({ x: 0, y: 0 })
+})
+
+function Mag() {
+  const ref = useRef<HTMLButtonElement>(null)
+  useMagnetic(ref, true)
+  return (
+    <button ref={ref} data-testid="m" type="button">
+      go
+    </button>
+  )
+}
+
+test('useMagnetic sets the translate property for a mouse, clears it on leave, and does nothing for touch', async () => {
+  media(FINE)
+  render(<Mag />)
+  const m = screen.getByTestId('m')
+  rect(m, { left: 0, top: 0, width: 100, height: 40 })
+  fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'touch' })
+  await flush()
+  expect(m.style.translate).toBe('')
+  fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'mouse' })
+  await flush()
+  expect(m.style.translate).toMatch(/^6(\.0)?px/)
+  fireEvent.pointerLeave(m)
+  expect(m.style.translate).toBe('')
+})
+
+test('primary Buttons are magnetic, others are not, and Magnetic wraps any element', async () => {
+  media(FINE)
+  render(
+    <>
+      <Button variant="primary">Run</Button>
+      <Button>Plain</Button>
+      <Magnetic>
+        <a href="#/x">link</a>
+      </Magnetic>
+    </>,
+  )
+  const primary = screen.getByRole('button', { name: 'Run' })
+  const plain = screen.getByRole('button', { name: 'Plain' })
+  rect(primary, { left: 0, top: 0, width: 100, height: 40 })
+  rect(plain, { left: 0, top: 0, width: 100, height: 40 })
+  fireEvent.pointerMove(primary, { clientX: 100, clientY: 20, pointerType: 'mouse' })
+  fireEvent.pointerMove(plain, { clientX: 100, clientY: 20, pointerType: 'mouse' })
+  await flush()
+  expect(primary.style.translate).not.toBe('')
+  expect(plain.style.translate).toBe('')
+  expect(screen.getByRole('link', { name: 'link' }).parentElement).toHaveAttribute('data-magnetic')
+})
+
+test('every Button ripples on press (data-ripple, click point in --rx/--ry); a disabled one does not', () => {
+  render(
+    <>
+      <Button>Press</Button>
+      <Button disabled>Off</Button>
+    </>,
+  )
+  const b = screen.getByRole('button', { name: 'Press' })
+  rect(b, { left: 10, top: 10, width: 100, height: 40 })
+  fireEvent.pointerDown(b, { clientX: 40, clientY: 30 })
+  expect(b).toHaveAttribute('data-ripple')
+  expect(b.style.getPropertyValue('--rx')).toBe('30px')
+  expect(b.style.getPropertyValue('--ry')).toBe('20px')
+  const off = screen.getByRole('button', { name: 'Off' })
+  fireEvent.pointerDown(off, { clientX: 5, clientY: 5 })
+  expect(off).not.toHaveAttribute('data-ripple')
 })
 
 // ---------- Reveal ----------
 
-test('Reveal and RevealGroup render their content immediately without IntersectionObserver', () => {
-  expect(typeof window.IntersectionObserver).toBe('undefined') // jsdom
+test('Reveal and RevealGroup render their content at once without IntersectionObserver (jsdom)', () => {
   render(
     <>
       <Reveal>
-        <p>revealed</p>
+        <p>plain</p>
       </Reveal>
-      <RevealGroup role="list" itemRole="listitem">
-        <p>g1</p>
-        <p>g2</p>
+      <RevealGroup role="list" itemRole="listitem" data-testid="g">
+        <i>one</i>
+        <i>two</i>
       </RevealGroup>
     </>,
   )
-  expect(screen.getByText('revealed')).toBeVisible()
-  expect(screen.getByText('g1')).toBeVisible()
-  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  expect(screen.getByText('plain')).toBeVisible()
+  const items = screen.getAllByRole('listitem')
+  expect(items).toHaveLength(2)
+  for (const it of items) expect(it.className).toContain('min-w-0')
+  expect(screen.getByTestId('g')).toHaveAttribute('role', 'list')
 })
 
-test('Reveal shows content at once under reduced motion even when IntersectionObserver exists', () => {
+test('under reduced motion Reveal never hides anything, even where IntersectionObserver exists', () => {
+  media(REDUCED)
   class IO {
     observe() {}
     unobserve() {}
@@ -229,129 +347,34 @@ test('Reveal shows content at once under reduced motion even when IntersectionOb
     }
   }
   vi.stubGlobal('IntersectionObserver', IO)
-  media(REDUCED)
   render(
-    <Reveal data-testid="r">
-      <p>now</p>
+    <Reveal>
+      <p>always here</p>
     </Reveal>,
   )
-  const el = screen.getByTestId('r')
-  expect(el.style.opacity).toBe('')
-  expect(screen.getByText('now')).toBeVisible()
+  const p = screen.getByText('always here')
+  expect(p).toBeVisible()
+  expect(p.parentElement!.style.opacity).toBe('')
 })
 
-// ---------- Tilt / Magnetic ----------
-
-test('tiltAngles and magneticOffset never exceed their limits', () => {
-  for (const [x, y] of [[0, 0], [1, 1], [5, -5], [0.5, 0.5]]) {
-    const { rx, ry } = tiltAngles(x, y)
-    expect(Math.abs(rx)).toBeLessThanOrEqual(TILT_MAX)
-    expect(Math.abs(ry)).toBeLessThanOrEqual(TILT_MAX)
+test('with IntersectionObserver Reveal starts hidden and its settled element drops the filter', () => {
+  class IO {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return []
+    }
   }
-  expect(tiltAngles(0.5, 0.5)).toEqual({ rx: 0, ry: 0 })
-  for (const [dx, dy] of [[500, 500], [-9999, 3], [10, 0], [0, 0]]) {
-    const o = magneticOffset(dx, dy, 100, 40)
-    expect(Math.hypot(o.x, o.y)).toBeLessThanOrEqual(MAGNETIC_MAX + 1e-9)
-  }
-})
-
-function rect(el: HTMLElement) {
-  el.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, x: 0, y: 0, toJSON: () => ({}) })
-}
-const flush = () => new Promise((r) => setTimeout(r, 5))
-
-test('Tilt is inert under reduced motion, even with a fine pointer', async () => {
-  media((q) => FINE(q) || REDUCED(q))
+  vi.stubGlobal('IntersectionObserver', IO)
   render(
-    <Tilt data-testid="t" className="glass">
-      <p>card</p>
-    </Tilt>,
+    <Reveal>
+      <p>later</p>
+    </Reveal>,
   )
-  const el = screen.getByTestId('t')
-  rect(el)
-  expect(el).toHaveAttribute('data-tilt', 'off')
-  fireEvent.pointerMove(el, { clientX: 190, clientY: 5, pointerType: 'mouse' })
-  await flush()
-  expect(el.style.transform).toBe('')
+  const wrap = screen.getByText('later').parentElement!
+  expect(wrap.style.opacity).toBe('0')
 })
-
-test('Tilt tilts for a mouse (at most 6 degrees), ignores touch, and resets on leave', async () => {
-  media((q) => FINE(q) && !REDUCED(q))
-  render(
-    <Tilt data-testid="t">
-      <p>card</p>
-    </Tilt>,
-  )
-  const el = screen.getByTestId('t')
-  rect(el)
-  expect(el).toHaveAttribute('data-tilt', 'on')
-  fireEvent.pointerMove(el, { clientX: 190, clientY: 5, pointerType: 'touch' })
-  await flush()
-  expect(el.style.transform).toBe('')
-  fireEvent.pointerMove(el, { clientX: 190, clientY: 5, pointerType: 'mouse' })
-  await flush()
-  const m = /rotateX\((-?[\d.]+)deg\) rotateY\((-?[\d.]+)deg\)/.exec(el.style.transform)
-  expect(m).not.toBeNull()
-  expect(Math.abs(Number(m![1]))).toBeLessThanOrEqual(6)
-  expect(Math.abs(Number(m![2]))).toBeLessThanOrEqual(6)
-  expect(Number(m![2])).toBeGreaterThan(0) // pointer on the right: rotates toward it
-  fireEvent.pointerLeave(el)
-  expect(el.style.transform).toBe('')
-})
-
-test('Magnetic buttons pull at most 6 px for a mouse and do nothing without a fine pointer', async () => {
-  function B() {
-    const ref = useRef<HTMLButtonElement>(null)
-    useMagnetic(ref)
-    return (
-      <button ref={ref} data-testid="mag">
-        go
-      </button>
-    )
-  }
-  media(() => false)
-  const a = render(<B />)
-  let el = screen.getByTestId('mag')
-  rect(el)
-  fireEvent.pointerMove(el, { clientX: 200, clientY: 100, pointerType: 'mouse' })
-  await flush()
-  expect(el.style.translate).toBe('')
-  a.unmount()
-
-  media((q) => FINE(q) && !REDUCED(q))
-  render(<B />)
-  el = screen.getByTestId('mag')
-  rect(el)
-  fireEvent.pointerMove(el, { clientX: 200, clientY: 100, pointerType: 'mouse' })
-  await flush()
-  const [x, y] = el.style.translate.split(' ').map((v) => parseFloat(v))
-  expect(Math.hypot(x, y)).toBeLessThanOrEqual(6.05)
-  expect(Math.hypot(x, y)).toBeGreaterThan(0)
-  fireEvent.pointerLeave(el)
-  expect(el.style.translate).toBe('')
-  // the wrapper form renders its child
-  cleanup()
-  render(
-    <Magnetic>
-      <a href="#x">link</a>
-    </Magnetic>,
-  )
-  expect(screen.getByRole('link', { name: 'link' })).toBeInTheDocument()
-})
-
-test('Button ripples on press (data-ripple + click point) and still fires onClick', () => {
-  const click = vi.fn()
-  render(<Button onClick={click}>Run</Button>)
-  const b = screen.getByRole('button', { name: 'Run' })
-  rect(b)
-  fireEvent.pointerDown(b, { clientX: 30, clientY: 20 })
-  expect(b).toHaveAttribute('data-ripple')
-  expect(b.style.getPropertyValue('--rx')).toBe('30px')
-  fireEvent.click(b)
-  expect(click).toHaveBeenCalledTimes(1)
-})
-
-// ---------- pointer sheen + top bar ----------
 
 test('one shared pointer handler writes --mx/--my on the glass under the cursor (inside an animation frame)', async () => {
   render(
@@ -372,7 +395,7 @@ test('one shared pointer handler writes --mx/--my on the glass under the cursor 
 })
 
 test('TopBar goes compact after 24 px of scroll', async () => {
-  const props = { isMobile: false, drawerOpen: false, onMenu: vi.fn(), onHelp: vi.fn(), onPalette: vi.fn(), symbol: 'SPY', onSymbol: vi.fn() }
+  const props = { current: 'home' as const, onHelp: vi.fn(), onPalette: vi.fn(), symbol: 'SPY', onSymbol: vi.fn() }
   render(<TopBar {...props} />)
   const bar = screen.getByTestId('top-bar')
   expect(bar).toHaveAttribute('data-compact', 'false')

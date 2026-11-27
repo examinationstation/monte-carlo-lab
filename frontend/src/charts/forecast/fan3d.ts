@@ -1,4 +1,5 @@
 import type { PlotSpec } from '../usePlotly'
+import { MISSING, fmtDate, modelName } from '../../lib/words'
 import { plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
 import type { Series } from './helpers'
 
@@ -54,7 +55,7 @@ export function fanSummary(model: string, grid: FanGrid | null): string {
   if (!grid) return `Quantile fan for ${model}: no data.`
   const w = bandWidths(grid)
   const last = grid.steps.length - 1
-  const f = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : 'n/a')
+  const f = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : MISSING)
   return (
     `Quantile fan for ${model} over ${grid.steps.length} trading days. ` +
     `At day ${grid.steps[last]} the 5% to 95% range is ${f(grid.z[0][last])} to ${f(grid.z[grid.z.length - 1][last])}, ` +
@@ -67,11 +68,11 @@ export function quantileFan3dFigure(model: string, grid: FanGrid | null, t: Them
   const base = plotBaseLayout(t)
   const s = sceneLayout(t)
   const point = grid.z[2]
-  const text = grid.dates.map((d) => d.slice(0, 10))
+  const text = grid.dates.map((d) => fmtDate(d.slice(0, 10), 'short'))
   return {
     data: [
       {
-        type: 'surface', name: model, x: grid.steps, y: grid.levels, z: grid.z,
+        type: 'surface', name: modelName(model), x: grid.steps, y: grid.levels, z: grid.z,
         colorscale: sequentialScale(t), showscale: false, opacity: 0.94, ...surfaceLighting(t),
         customdata: grid.levels.map(() => text),
         hovertemplate: 'Day %{x} (%{customdata})<br>Level %{y:.0%}<br>Price %{z:,.2f}<extra></extra>',
@@ -87,7 +88,7 @@ export function quantileFan3dFigure(model: string, grid: FanGrid | null, t: Them
       ...base, autosize: true, showlegend: false, margin: { l: 0, r: 0, t: 8, b: 0 },
       scene: {
         ...s,
-        xaxis: { ...s.xaxis, title: { ...s.xaxis.title, text: 'Horizon (trading days)' }, dtick: 1 },
+        xaxis: { ...s.xaxis, title: { ...s.xaxis.title, text: 'Horizon in trading days' }, dtick: 1 },
         yaxis: { ...s.yaxis, title: { ...s.yaxis.title, text: 'Quantile level' }, tickvals: grid.levels, ticktext: grid.labels },
         zaxis: { ...s.zaxis, title: { ...s.zaxis.title, text: 'Forecast price' } },
         aspectmode: 'manual', aspectratio: { x: 1.5, y: 1, z: 0.9 },
@@ -119,7 +120,7 @@ export function quantileFan2dFigure(model: string, grid: FanGrid | null, t: Them
     ],
     layout: {
       ...base, autosize: true, showlegend: false, hovermode: 'x unified', margin: { l: 64, r: 24, t: 24, b: 48 },
-      xaxis: { ...base.xaxis, type: 'date' },
+      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' },
       yaxis: { ...base.yaxis, title: { text: 'Forecast price', font: { color: t.textDim } } },
       uirevision: `fan2d-${model}`,
     },

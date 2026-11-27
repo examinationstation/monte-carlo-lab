@@ -1,8 +1,9 @@
-import { Braces, Clock, Download, X } from 'lucide-react'
+import { Braces, Clock, Download, FileSearch, X } from 'lucide-react'
 import type { RunKind, RunStatusBody, RunSummary } from '../../api/client'
-import { Button, ErrorState, Icon, KIND_ICON, SampleBadge, Skeleton } from '../../components'
+import { Button, ErrorState, Icon, KIND_ICON, Plate, SampleBadge, Skeleton } from '../../components'
+import { plainWords } from '../../lib/words'
 import { StatusBadge } from './RunTable'
-import { fmtDate, fmtRuntime, summariseRun, KIND_LABEL, STATUS_LABEL } from './summary'
+import { fmtDate, fmtRuntime, methodLabel, summariseRun, KIND_LABEL, STATUS_LABEL } from './summary'
 
 
 /** What the detail panel shows for the opened run. */
@@ -36,19 +37,19 @@ export function downloadJson(text: string, filename: string) {
 
 export function RunDetail({ run, detail, onClose }: { run: RunSummary | undefined; detail: RunDetailState; onClose: () => void }) {
   return (
-    <section aria-label="Run detail" className="glass grid min-w-0 gap-4 p-4" data-testid="run-detail">
+    <Plate label="Run detail" icon={FileSearch} level={3} ariaLabel="Run detail" testId="run-detail" bodyClassName="grid min-w-0 gap-4 !p-4 !pt-8 sm:!p-5 sm:!pt-9">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="flex items-center gap-2 font-display text-base font-semibold">
+          <h4 className="flex items-center gap-2 font-display text-base font-semibold">
             {run && (
               <span className="text-accent">
                 <Icon icon={KIND_ICON[run.kind]} />
               </span>
             )}
             <span style={{ overflowWrap: 'anywhere' }}>
-              {run ? `${KIND_LABEL[run.kind]} · ${run.symbol} · ${run.method}` : 'Run'}
+              {run ? `${KIND_LABEL[run.kind]} · ${run.symbol} · ${methodLabel(run.method)}` : 'Run'}
             </span>
-          </h3>
+          </h4>
           {run && (
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <span className="inline-flex items-center gap-1">
@@ -75,12 +76,12 @@ export function RunDetail({ run, detail, onClose }: { run: RunSummary | undefine
           <p>
             {detail.body.status === 'cancelled'
               ? 'Cancelled. This run was stopped before it finished.'
-              : detail.body.message || `This run is ${STATUS_LABEL[detail.body.status].toLowerCase()}; no result is stored yet.`}
+              : plainWords(detail.body.message, false) || `This run is ${STATUS_LABEL[detail.body.status].toLowerCase()}; no result is stored yet.`}
           </p>
         </div>
       )}
       {detail.state === 'result' && <ResultBody kind={run?.kind} id={detail.id} result={detail.result} />}
-    </section>
+    </Plate>
   )
 }
 
@@ -111,7 +112,7 @@ function ResultBody({ kind, id, result }: { kind: RunKind | undefined; id: strin
           data-testid="run-summary"
         >
           {fields.map((f) => (
-            <div key={f.label} className="min-w-0 rounded-control border border-line bg-hover px-3 py-2">
+            <div key={f.label} className="glass min-w-0 !px-3.5 !py-2.5">
               <dt className="text-xs text-muted">{f.label}</dt>
               <dd className="num mt-0.5 font-semibold" style={{ overflowWrap: 'anywhere' }}>{f.value}</dd>
             </div>
@@ -123,7 +124,7 @@ function ResultBody({ kind, id, result }: { kind: RunKind | undefined; id: strin
           Download JSON
         </Button>
       </div>
-      <details className="glass min-w-0 p-2">
+      <details className="glass min-w-0 !p-3">
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
           <Icon icon={Braces} size={16} />
           Raw JSON

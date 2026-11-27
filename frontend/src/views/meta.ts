@@ -1,5 +1,5 @@
 import {
-  ChartColumn, FlaskConical, GitCompare, History, House, Layers, Radar, SlidersHorizontal, SquareTerminal, TrendingUp, Waypoints,
+  ChartColumn, FlaskConical, GitCompare, History, House, Images, Layers, Radar, SlidersHorizontal, SquareTerminal, TrendingUp, Waypoints,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -9,7 +9,7 @@ import {
  */
 export interface ViewMeta {
   id: ViewId
-  /** Sidebar / command palette label. */
+  /** Navigation and command palette label. */
   label: string
   /** Page title (PageHeader h1). */
   title: string
@@ -23,12 +23,12 @@ export interface ViewMeta {
 
 export type ViewId =
   | 'home' | 'simulate' | 'distribution' | 'compare' | 'convergence' | 'regime'
-  | 'forecast' | 'backtest' | 'optimiser' | 'history' | 'console'
+  | 'forecast' | 'backtest' | 'optimiser' | 'gallery' | 'history' | 'console'
 
 export type ViewGroup = 'Overview' | 'Simulate' | 'Predict' | 'Strategy' | 'Workspace'
 export const VIEW_GROUPS: readonly ViewGroup[] = ['Overview', 'Simulate', 'Predict', 'Strategy', 'Workspace']
 
-/** Sidebar order. */
+/** Navigation order. */
 export const VIEWS: readonly ViewMeta[] = [
   {
     id: 'home', label: 'Home', title: 'Omega Monte Carlo Lab', icon: House, group: 'Overview',
@@ -42,7 +42,7 @@ export const VIEWS: readonly ViewMeta[] = [
   },
   {
     id: 'distribution', label: 'Distribution', title: 'Distribution', icon: ChartColumn, group: 'Simulate',
-    blurb: 'See where the paths end up and how bad the bad cases are (VaR, CVaR).',
+    blurb: 'See where the paths end up and how bad the bad cases are (Value at Risk and Expected Shortfall).',
     question: 'How likely is a big loss by the end of the horizon?',
   },
   {
@@ -62,7 +62,7 @@ export const VIEWS: readonly ViewMeta[] = [
   },
   {
     id: 'forecast', label: 'Forecast Lab', title: 'Forecast Lab', icon: TrendingUp, group: 'Predict',
-    blurb: 'Race forecasting models against a random-walk baseline on data they never saw.',
+    blurb: 'Race forecasting models against a plain random walk baseline on data they never saw.',
     question: 'Which models beat a naive baseline on unseen data?',
   },
   {
@@ -76,6 +76,11 @@ export const VIEWS: readonly ViewMeta[] = [
     question: 'Is the best setting robust or a lucky spike?',
   },
   {
+    id: 'gallery', label: 'Gallery', title: 'Gallery', icon: Images, group: 'Workspace',
+    blurb: 'Every chart and prediction table you have made, saved in this browser.',
+    question: 'Where are the charts and tables I made?',
+  },
+  {
     id: 'history', label: 'Run History', title: 'Run History', icon: History, group: 'Workspace',
     blurb: 'Reopen any past run and compare two side by side.',
     question: 'What did I run before, and how do two runs differ?',
@@ -86,6 +91,15 @@ export const VIEWS: readonly ViewMeta[] = [
     question: 'What is the build doing, and what has it decided?',
   },
 ]
+
+/** One line about each group, shown in the mega menu and on Home. */
+export const GROUP_INFO: Record<ViewGroup, { label: string; blurb: string }> = {
+  Overview: { label: 'Overview', blurb: 'A warm welcome and a live look at what the lab produces.' },
+  Simulate: { label: 'Simulate', blurb: 'Draw thousands of possible price paths and study how wide the outcomes spread.' },
+  Predict: { label: 'Predict', blurb: 'Score forecasting models on data they never saw, against a plain baseline.' },
+  Strategy: { label: 'Strategy', blurb: 'Test a trading rule and check that its result is not just luck.' },
+  Workspace: { label: 'Workspace', blurb: 'Your gallery, your run history and the build console.' },
+}
 
 export const VIEW_BY_ID = Object.fromEntries(VIEWS.map((v) => [v.id, v])) as Record<ViewId, ViewMeta>
 

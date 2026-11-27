@@ -53,10 +53,10 @@ describe('run table', () => {
     render(<HistoryView />)
     await screen.findByRole('table')
     const row = rowFor('baseline')
-    expect(within(row).getByText('Simulate')).toBeInTheDocument()
+    expect(within(row).getByText('Simulation')).toBeInTheDocument()
     expect(within(row).getByText('SPY')).toBeInTheDocument()
-    expect(within(row).getByText('gbm')).toBeInTheDocument()
-    expect(within(row).getByText('1.2 s')).toBeInTheDocument()
+    expect(within(row).getByText('Geometric Brownian Motion')).toBeInTheDocument()
+    expect(within(row).getByText('1.2 seconds')).toBeInTheDocument()
   })
 
   test('empty state when there are no saved runs', async () => {
@@ -111,7 +111,7 @@ describe('run detail', () => {
 
     const summary = await screen.findByTestId('run-summary')
     expect(within(summary).getByText('Engine')).toBeInTheDocument()
-    expect(within(summary).getByText('gbm')).toBeInTheDocument()
+    expect(within(summary).getByText('Geometric Brownian Motion')).toBeInTheDocument()
     expect(within(summary).getByText('10000')).toBeInTheDocument()
     expect(within(summary).getByText('30')).toBeInTheDocument()
     expect(within(summary).getByText('0.1200')).toBeInTheDocument()
@@ -143,9 +143,9 @@ describe('run detail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open r-fc' }))
     const summary = await screen.findByTestId('run-summary')
     const labels = within(summary).getAllByText(/^\d\. /).map((el) => el.textContent)
-    expect(labels).toEqual(['1. ensemble', '2. random_walk', '3. garch_vol'])
-    expect(within(summary).queryByText(/lstm/)).not.toBeInTheDocument()
-    expect(within(summary).queryByText(/drift/)).not.toBeInTheDocument()
+    expect(labels).toEqual(['1. Ensemble', '2. Random Walk', '3. GARCH Volatility'])
+    expect(within(summary).queryByText(/lstm/i)).not.toBeInTheDocument()
+    expect(within(summary).queryByText(/drift/i)).not.toBeInTheDocument()
   })
 
   test('backtest summary shows mode, strategy, sharpe, DSR and PBO', async () => {
@@ -154,8 +154,8 @@ describe('run detail', () => {
     await screen.findByRole('table')
     fireEvent.click(screen.getByRole('button', { name: 'Open cancelled one' }))
     const summary = await screen.findByTestId('run-summary')
-    expect(within(summary).getByText('walk_forward')).toBeInTheDocument()
-    expect(within(summary).getByText('sma_cross')).toBeInTheDocument()
+    expect(within(summary).getByText('Walk Forward')).toBeInTheDocument()
+    expect(within(summary).getByText('Moving Average Crossover')).toBeInTheDocument()
     expect(within(summary).getByText('1.2345')).toBeInTheDocument()
     expect(within(summary).getByText('0.4000')).toBeInTheDocument()
     expect(within(summary).getByText('0.2500')).toBeInTheDocument()
@@ -183,12 +183,12 @@ describe('run detail', () => {
   })
 
   test('a failed detail request shows the error text', async () => {
-    runSpy.mockRejectedValue(new ApiError(404, 'run r-sim not found'))
+    runSpy.mockRejectedValue(new ApiError(404, 'run missing not found'))
     render(<HistoryView />)
     await screen.findByRole('table')
     fireEvent.click(screen.getByRole('button', { name: 'Open baseline' }))
     const alert = await screen.findByRole('alert')
-    expect(within(alert).getByText('run r-sim not found')).toBeInTheDocument()
+    expect(within(alert).getByText('run missing not found')).toBeInTheDocument()
   })
 
   test('Download JSON saves the stored result as a file', async () => {
@@ -236,7 +236,7 @@ describe('diff selection', () => {
     expect(diffSpy).toHaveBeenCalledWith('r-sim', 'r-bt')
     const table = within(diff).getAllByTestId('diff-table')
     expect(table).toHaveLength(2)
-    expect(within(diff).getByText('n_paths')).toBeInTheDocument()
+    expect(within(diff).getByText('Number of Paths')).toBeInTheDocument()
     expect(within(diff).getByText('10000')).toBeInTheDocument()
     expect(within(diff).getByText('5000')).toBeInTheDocument()
     expect(within(diff).getAllByText(/≠ differs/).length).toBeGreaterThan(0)
@@ -262,13 +262,13 @@ describe('diff selection', () => {
   })
 
   test('a failed diff shows its error', async () => {
-    diffSpy.mockRejectedValue(new ApiError(404, 'run r-bt not found'))
+    diffSpy.mockRejectedValue(new ApiError(404, 'run absent not found'))
     render(<HistoryView />)
     await screen.findByRole('table')
     fireEvent.click(screen.getByRole('checkbox', { name: /Select baseline/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: /Select cancelled one/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Compare selected' }))
-    expect(await screen.findByText('run r-bt not found')).toBeInTheDocument()
+    expect(await screen.findByText('run absent not found')).toBeInTheDocument()
   })
 })
 

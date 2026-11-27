@@ -2,13 +2,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import {
-  VIEW_IDS, backendReady, expect, expectPlots, goHash, openAdvanced, openView, runCompare, runForecast, runOptimiser,
+  fillGrid,
+  NAV_GROUP, VIEW_IDS, activeNav, backendReady, expect, expectPlots, goHash, navTo, openAdvanced, openView, runCompare, runForecast, runOptimiser,
   runSimulate, test, view, type ViewId,
 } from './screens/_helpers'
 
 const LABELS: Record<ViewId, string> = {
   home: 'Home', simulate: 'Path Fan', distribution: 'Distribution', compare: 'Engine Compare', forecast: 'Forecast Lab', backtest: 'Backtest Studio',
-  optimiser: 'Optimiser', regime: 'Regime', convergence: 'Convergence', history: 'Run History', console: 'Console',
+  optimiser: 'Optimiser', regime: 'Regime', convergence: 'Convergence', gallery: 'Gallery', history: 'Run History', console: 'Console',
 }
 
 /** What each view shows before anything has been run. */
@@ -24,6 +25,7 @@ async function expectEmptyState(page: Page, id: ViewId) {
     case 'optimiser': return expect(v.getByText('No optimisation yet')).toBeVisible()
     case 'regime': return expect(v.getByText('No simulation yet')).toBeVisible()
     case 'convergence': return expect(v.getByText('No simulation yet')).toBeVisible()
+    case 'gallery': return expect(v.getByRole('heading', { level: 1, name: 'Gallery' })).toBeVisible()
     case 'history':
       await expect(v.getByRole('heading', { name: 'Run History' })).toBeVisible()
       // Empty when the store has no runs; otherwise the table is the "state" and a non-matching search gives the empty message.
@@ -40,7 +42,8 @@ for (const id of VIEW_IDS) {
     await expectEmptyState(page, id)
     // Only the active view carries data-view.
     await expect(page.locator('[data-view]')).toHaveCount(1)
-    await expect(page.getByRole('navigation', { name: 'Views' }).locator('[aria-current="page"]')).toHaveText(LABELS[id])
+    // Wave 10: the bar highlights the view's group (Home and Gallery are links), and the menu card is the current page.
+    await expect(activeNav(page)).toHaveText(NAV_GROUP[id] ?? LABELS[id])
   })
 }
 
@@ -52,12 +55,13 @@ test('the bare URL lands on Home', async ({ page }) => {
 
 test('every view loads by nav click', async ({ page }) => {
   await openView(page, 'simulate')
-  const nav = page.getByRole('navigation', { name: 'Views' })
   for (const id of VIEW_IDS) {
-    await nav.getByRole('link', { name: LABELS[id], exact: true }).click()
+    await navTo(page, id, LABELS[id])
     await expect(view(page, id)).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`#/${id}$`))
   }
+  await navTo(page, 'home', 'Home')
+  await expect(view(page, 'home')).toBeVisible()
 })
 
 test.describe('after a GBM simulation', () => {
@@ -83,31 +87,31 @@ test.describe('after a GBM simulation', () => {
     await goHash(page, 'distribution')
     const dist = view(page, 'distribution')
     await expectPlots(dist)
-    for (const label of [/^VaR 95\.0% price/, /^VaR 95\.0% loss/, /^CVaR 95\.0% price/, /^CVaR 95\.0% loss/]) {
+    for (const label of [/^Value at Risk 95\.0% price/, /^Value at Risk 95\.0% loss/, /^Expected Shortfall 95\.0% price/, /^Expected Shortfall 95\.0% loss/]) {
       await expect(dist.getByText(label).first()).toBeVisible()
     }
-    await expect(dist.getByTestId('api-reference')).toContainText('VaR95')
+    await expect(dist.getByTestId('api-reference')).toContainText('Value at Risk 95')
 
     // Convergence: SE chart.
     await goHash(page, 'convergence')
     const conv = view(page, 'convergence')
-    const se = conv.getByRole('region', { name: 'Standard error against n_paths' })
+    const se = conv.getByRole('region', { name: /^Standard error against the number of paths/ })
     await expect(se).toBeVisible()
     await expectPlots(se)
 
     // Regime: GBM has no regimes, so it offers Run HMM; the chart renders after it.
     await goHash(page, 'regime')
     const reg = view(page, 'regime')
-    await expect(reg.getByText('The last run was not an HMM run')).toBeVisible()
+    await expect(reg.getByText('The last run did not use the Hidden Markov Regimes engine')).toBeVisible()
     const [resp] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 90_000 }),
-      reg.getByRole('button', { name: /^Run HMM on/ }).click(),
+      reg.getByRole('button', { name: /^Run Hidden Markov Regimes on/ }).click(),
     ])
     expect(resp.status()).toBe(200)
     await expect(reg.getByTestId('regime-view')).toBeVisible({ timeout: 30_000 })
     await expectPlots(reg.getByRole('region', { name: 'Price by regime' }))
     await expect(reg.getByTestId('state-row').first()).toBeVisible()
-    await expect(reg.getByRole('button', { name: 'Re-run HMM' })).toBeVisible()
+    await expect(reg.getByRole('button', { name: 'Run the regimes again' })).toBeVisible()
   })
 
   test('results survive switching away and back', async ({ page }) => {
@@ -199,7 +203,7 @@ test('History lists the runs just made and diffs two', async ({ page }) => {
   await h.getByRole('button', { name: 'Compare selected' }).click()
   const diff = h.getByTestId('run-diff')
   await expect(diff).toBeVisible()
-  await expect(diff).toContainText('seed')
+  await expect(diff).toContainText(/seed/i)
   await expect(diff.getByLabel('differs').first()).toBeVisible()
 
   await h.getByRole('button', { name: `Open ${ids[0]}` }).click()
@@ -352,7 +356,7 @@ test('screenshots: every view, dark and light', async ({ page }) => {
   await b.getByLabel('Start', { exact: true }).fill('2016-01-01')
   await b.getByLabel('End', { exact: true }).fill('2026-01-01')
   await b.getByLabel('Mode', { exact: true }).selectOption('cpcv')
-  await b.getByLabel('param_grid (JSON)').fill('{"fast":[10,20],"slow":[100,200]}')
+  await fillGrid(b, { fast: [10, 20], slow: [100, 200] })
   await b.getByRole('button', { name: 'Run backtest' }).click()
   await expect(b.getByTestId('bt-results')).toBeVisible({ timeout: 120_000 })
   // Last, so the Regime view has an HMM run: Distribution / Convergence use it as the current simulation too.

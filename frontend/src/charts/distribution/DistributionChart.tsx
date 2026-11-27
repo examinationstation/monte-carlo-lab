@@ -50,7 +50,7 @@ export function distributionFigure(p: DistributionChartProps, t: ThemeTokens = r
     },
   ]
   if (p.kde && p.kde.x.length > 0) {
-    data.push({ type: 'scatter', mode: 'lines', name: 'KDE', x: p.kde.x, y: p.kde.y, line: { color: t.c[0], width: 2.5 }, hoverinfo: 'skip' })
+    data.push({ type: 'scatter', mode: 'lines', name: 'Smoothed density', x: p.kde.x, y: p.kde.y, line: { color: t.c[0], width: 2.5 }, hoverinfo: 'skip' })
   }
   const ymax = Math.max(...dens, ...(p.kde?.y ?? [0])) * 1.12
   const ann = (x: number, text: string, shift: number) => ({
@@ -70,7 +70,7 @@ export function distributionFigure(p: DistributionChartProps, t: ThemeTokens = r
       xaxis: { ...base.xaxis, title: { text: 'Terminal price', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, title: { text: 'Density', font: { color: t.textDim } }, tickformat: '.1e', range: [0, ymax], rangemode: 'tozero' },
       shapes: [vline(p.S0, t.text, 'dot'), vline(p.varPrice, t.c[5], 'dash', true), vline(p.cvarPrice, t.c[6], 'longdash')],
-      annotations: [ann(p.S0, 'S0', 0), ann(p.varPrice, `VaR${pct}`, 14), ann(p.cvarPrice, `CVaR${pct}`, 0)],
+      annotations: [ann(p.S0, 'Today', 0), ann(p.varPrice, `Value at Risk ${pct}%`, 14), ann(p.cvarPrice, `Expected Shortfall ${pct}%`, 0)],
       uirevision: 'dist',
     },
   }

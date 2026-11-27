@@ -75,9 +75,9 @@ describe('significance wording', () => {
     expect(r.byModel.arima.survivesBonferroni).toBe(false) // 0.03 > 0.0167
     expect(r.survivors).toEqual(['drift'])
     expect(r.summary).toContain('0.05/3 = 0.0167')
-    expect(r.summary).toContain('Surviving: drift')
+    expect(r.summary).toContain('Surviving: Drift')
     const rows = leaderboardRows([DRIFT, ARIMA, LGBM, RW], r)
-    expect(rows.find((x) => x[0] === 'arima')![12]).toContain('fails Bonferroni')
+    expect(rows.find((x) => x[0] === 'ARIMA')![12]).toContain('fails Bonferroni')
   })
   it('says when nothing survives, and has no Bonferroni text for one model', () => {
     const a = analyseSignificance([score('drift', { crps: 0.01, dm_pvalue: 0.03 }), score('arima', { crps: 0.011, dm_pvalue: 0.04 }), RW])
@@ -87,7 +87,7 @@ describe('significance wording', () => {
   it('handles a run without a DM test', () => {
     const r = analyseSignificance([RW])
     expect(r.m).toBe(0)
-    expect(r.summary).toMatch(/No Diebold-Mariano/)
+    expect(r.summary).toMatch(/No Diebold Mariano/)
   })
 })
 
@@ -109,7 +109,7 @@ describe('exports and figures', () => {
   it('collects every warning once, with model prefixes', () => {
     const w = allWarnings(f)
     expect(w).toContain('data: sample bars')
-    expect(w).toContain('lightgbm: lightgbm: few training rows')
+    expect(w).toContain('Gradient Boosted Trees: lightgbm: few training rows')
     expect(new Set(w).size).toBe(w.length)
   })
   it('models-vs-actual figure has bands, legend groups and distinct dashes', () => {

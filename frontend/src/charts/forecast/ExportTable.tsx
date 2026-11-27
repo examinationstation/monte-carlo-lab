@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { downloadText, rowsToCsv, toolbarBtn } from '../common'
+import { Download, ImageDown, type LucideIcon } from 'lucide-react'
+import { Button, TableCard, type GalleryOriginProps } from '../../components'
+import { downloadText, rowsToCsv } from '../common'
 
 /** Draw a header + rows grid onto a canvas and download it as PNG. No-op when canvas is unavailable. */
 export function tableToPng(headers: readonly string[], rows: readonly (readonly string[])[], filename: string): boolean {
@@ -50,62 +52,67 @@ export function tableToPng(headers: readonly string[], rows: readonly (readonly 
   return true
 }
 
-/** A table with CSV and PNG export buttons. `csv` overrides the displayed (rounded) cells. */
+/**
+ * A results table on a label tab plate (a `TableCard`, so it is collected into the gallery) with CSV and PNG export
+ * buttons. `name` is the file name stem of the exports (a file name, not shown as text); `csv` overrides the displayed
+ * cells with raw values.
+ */
 export function ExportTable({
-  headers, rows, name, csv, caption, testId,
+  title, subtitle, headers, rows, name, csv, caption, testId, icon, info, isSample, galleryOrigin, collect = true, numericFrom = 1, maxHeight,
 }: {
+  /** Full word title written on the plate's tab; also the table's accessible name. */
+  title: string
+  subtitle?: ReactNode
   headers: readonly string[]
   rows: readonly (readonly ReactNode[])[]
-  /** Plain-text version of `rows` used for export */
   name: string
   csv?: () => string
+  /** The line under the table. */
   caption?: string
   testId?: string
+  icon?: LucideIcon
+  info?: ReactNode
+  isSample?: boolean
+  galleryOrigin?: GalleryOriginProps
+  collect?: boolean
+  /** Columns from this index on are right aligned numbers (default 1; pass headers.length for none). */
+  numericFrom?: number
+  maxHeight?: number
 }) {
   const text = rows.map((r) => r.map((c) => (typeof c === 'string' || typeof c === 'number' ? String(c) : '')))
+  const columns = headers.map((h, i) => ({ key: `c${i}`, label: h, align: i >= numericFrom ? ('right' as const) : undefined }))
+  const data = text.map((r) => Object.fromEntries(r.map((c, i) => [`c${i}`, c])))
   return (
-    <div data-testid={testId} style={{ minWidth: 0, maxWidth: "100%" }}>
-      <div className="flex justify-end gap-2 pb-2">
-        <button type="button" style={toolbarBtn} aria-label={`Export ${name} PNG`} onClick={() => tableToPng(headers, text, name)}>PNG</button>
-        <button
-          type="button" style={toolbarBtn} aria-label={`Export ${name} CSV`}
-          onClick={() => downloadText(csv ? csv() : rowsToCsv([[...headers], ...text]), `${name}.csv`)}
-        >
-          CSV
-        </button>
-      </div>
-      <div
-        className="overflow-x-auto pb-2" tabIndex={0} aria-label={`${name} table (scrolls sideways)`}
-        style={{
-          overflowX: 'auto', maxWidth: '100%', scrollbarWidth: 'thin',
-          // edge fades that appear only while there is more to scroll in that direction
-          background:
-            'linear-gradient(to right, var(--surface), var(--surface)) left center / 24px 100% no-repeat local, ' +
-            'linear-gradient(to left, var(--surface), var(--surface)) right center / 24px 100% no-repeat local, ' +
-            'linear-gradient(to right, rgb(34 211 238 / .28), transparent) left center / 18px 100% no-repeat scroll, ' +
-            'linear-gradient(to left, rgb(34 211 238 / .28), transparent) right center / 18px 100% no-repeat scroll',
-        }}
-      >
-        <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
-          {caption && <caption className="pb-1 text-left text-xs" style={{ color: 'var(--text-dim)' }}>{caption}</caption>}
-          <thead>
-            <tr>
-              {headers.map((h) => (
-                <th key={h} scope="col" className="px-2 py-1 text-left text-xs" style={{ color: 'var(--text-dim)', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                {r.map((c, j) => (
-                  <td key={j} className="num px-2 py-1.5" style={{ borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{c}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <TableCard
+      title={title}
+      subtitle={subtitle}
+      icon={icon}
+      info={info}
+      columns={columns}
+      rows={data}
+      note={caption}
+      isSample={isSample}
+      galleryOrigin={galleryOrigin}
+      collect={collect}
+      testId={testId}
+      ariaLabel={title}
+      maxHeight={maxHeight}
+      toolbar={
+        <>
+          <Button size="sm" variant="ghost" icon={ImageDown} aria-label={`Export ${title} PNG`} onClick={() => tableToPng(headers, text, name)}>
+            Image
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={Download}
+            aria-label={`Export ${title} CSV`}
+            onClick={() => downloadText(csv ? csv() : rowsToCsv([[...headers], ...text]), `${name}.csv`)}
+          >
+            CSV
+          </Button>
+        </>
+      }
+    />
   )
 }

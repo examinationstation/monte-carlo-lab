@@ -2,13 +2,20 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, FileSpreadshee
 import { useMemo, useState } from 'react'
 import { downloadText } from '../../charts/common'
 import { ApiError } from '../../api/client'
-import { Button, ChartCard, Icon } from '../../components'
+import { Button, Icon, TableCard } from '../../components'
+import type { TableColumn } from '../../gallery/types'
+import { MISSING, minus } from '../../lib/words'
+import { paramLabel } from '../backtest/catalog'
 import { fetchTrialMatrixCsv, normaliseTrials, paramKeys, trialsCsv } from './trials'
 
 const PAGE = 20
-const show = (v: unknown) => (typeof v === 'number' ? String(+v.toPrecision(6)) : String(v))
+/** The gallery keeps the best trials, not every one of thousands. */
+const GALLERY_ROWS = 50
+const show = (v: unknown) => (typeof v === 'number' ? minus(String(+v.toPrecision(6))) : String(v))
 
-export function TrialsTable({ trials, runId }: { trials: unknown; runId: string }) {
+export function TrialsTable({
+  trials, runId, isSample, origin,
+}: { trials: unknown; runId: string; isSample?: boolean; origin?: { symbol?: string; runLabel?: string } }) {
   const rows = useMemo(() => normaliseTrials(trials), [trials])
   const keys = useMemo(() => paramKeys(rows), [rows])
   const [sort, setSort] = useState<{ col: string; dir: 1 | -1 }>({ col: 'value', dir: -1 })
@@ -37,13 +44,31 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
     setPage(0)
   }
   const th = (col: string, text: string) => (
-    <th key={col} scope="col" className="px-2 py-1.5 text-left" aria-sort={sort.col === col ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className="inline-flex cursor-pointer items-center gap-1 font-semibold hover:text-accent" onClick={() => toggle(col)}>
+    <th key={col} scope="col" aria-sort={sort.col === col ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] text-[inherit] uppercase tracking-[inherit] hover:text-accent" onClick={() => toggle(col)}>
         {text}
         {sort.col === col && <Icon icon={sort.dir === 1 ? ArrowUp : ArrowDown} size={12} />}
       </button>
     </th>
   )
+
+  // What the gallery keeps: the best trials by value, formatted exactly as the ledger shows them.
+  const columns: TableColumn[] = useMemo(
+    () => [
+      { key: 'rank', label: 'Rank', align: 'right' },
+      ...keys.map((k) => ({ key: `p_${k}`, label: paramLabel(k), align: 'right' as const })),
+      { key: 'value', label: 'Objective value', align: 'right' },
+    ],
+    [keys],
+  )
+  const galleryRows = useMemo(() => {
+    const best = [...rows].sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity)).slice(0, GALLERY_ROWS)
+    return best.map((r, i) => ({
+      rank: String(i + 1),
+      ...Object.fromEntries(keys.map((k) => [`p_${k}`, r.params[k] === undefined ? MISSING : show(r.params[k])])),
+      value: r.value == null ? MISSING : show(r.value),
+    }))
+  }, [rows, keys])
 
   const download = async () => {
     setDl({ busy: true, done: 0, total: 0, error: null })
@@ -57,25 +82,26 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
   }
 
   return (
-    <ChartCard
-      title={`Trials (${rows.length})`}
+    <TableCard
+      title={`Top trials (${rows.length})`}
       ariaLabel="Trials"
       icon={ListOrdered}
-      subtitle="Every configuration tried in this run, best first. Each one counts toward the deflated Sharpe."
+      subtitle="Every configuration tried in this run, best first. Each one counts toward the Deflated Sharpe Ratio."
       info="Trying many settings makes a lucky winner more likely, so the app counts every trial. Download the full trial matrix to run your own overfitting checks."
       testId="trials-table"
-      fullscreenable={false}
-      toolbar={
-        <>
+      columns={columns}
+      rows={galleryRows}
+      isSample={isSample}
+      galleryOrigin={origin}
+    >
+      <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" icon={FileSpreadsheet} onClick={() => downloadText(trialsCsv(sorted), `trials-${runId}.csv`)}>
             Trials CSV
           </Button>
           <Button size="sm" icon={Download} disabled={dl.busy} onClick={() => void download()}>
-            {dl.busy ? `Downloading ${dl.done}/${dl.total || '?'}` : 'Download trial matrix'}
+            {dl.busy ? `Downloading ${dl.done} of ${dl.total || 'many'}` : 'Download trial matrix'}
           </Button>
-        </>
-      }
-    >
+        </div>
       {dl.error && (
         <p role="alert" className="mb-2 text-sm text-down">
           Trial matrix download failed: {dl.error}
@@ -85,24 +111,24 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
         <p className="text-sm text-muted">No trials returned.</p>
       ) : (
         <>
-          <div className="min-w-0 overflow-x-auto">
-            <table className="num w-full text-sm">
-              <thead className="text-xs text-muted">
+          <div className="ledger-wrap min-w-0">
+            <table className="ledger">
+              <thead>
                 <tr>
-                  {keys.map((k) => th(k, k))}
-                  {th('value', 'value')}
+                  {keys.map((k) => th(k, paramLabel(k)))}
+                  {th('value', 'Objective value')}
                 </tr>
               </thead>
               <tbody>
                 {slice.map((r, i) => (
-                  <tr key={cur * PAGE + i} data-testid="trial-row" className="border-t border-line">
+                  <tr key={cur * PAGE + i} data-testid="trial-row">
                     {keys.map((k) => (
-                      <td key={k} className="px-2 py-1.5">
-                        {r.params[k] === undefined ? '—' : show(r.params[k])}
+                      <td key={k} className="num-cell">
+                        {r.params[k] === undefined ? MISSING : show(r.params[k])}
                       </td>
                     ))}
-                    <td className="px-2 py-1.5 font-semibold" title={r.value == null ? 'undefined' : undefined}>
-                      {r.value == null ? '—' : show(r.value)}
+                    <td className="num-cell font-semibold" title={r.value == null ? 'undefined' : undefined}>
+                      {r.value == null ? MISSING : show(r.value)}
                     </td>
                   </tr>
                 ))}
@@ -123,6 +149,6 @@ export function TrialsTable({ trials, runId }: { trials: unknown; runId: string 
           </div>
         </>
       )}
-    </ChartCard>
+    </TableCard>
   )
 }

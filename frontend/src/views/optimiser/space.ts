@@ -87,9 +87,9 @@ export function checkSpace(rows: ParamRow[], method: Method): SpaceCheck {
       const lo = Number(r.lo)
       const hi = Number(r.hi)
       if (r.lo.trim() === '' || r.hi.trim() === '' || !Number.isFinite(lo) || !Number.isFinite(hi)) {
-        errors[r.name] = 'Enter numeric lo and hi.'
+        errors[r.name] = 'Enter numbers for the low and high values.'
       } else if (lo >= hi) {
-        errors[r.name] = 'lo must be less than hi.'
+        errors[r.name] = 'The low value must be less than the high value.'
       } else {
         space[r.name] = [lo, hi]
       }

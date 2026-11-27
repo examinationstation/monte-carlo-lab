@@ -16,10 +16,15 @@ const test = base.extend<{ consoleErrors: string[] }>({
   ],
 })
 
-/** Opens the form's Advanced disclosure (dates, source, seed, QMC, price levels) when it is closed. */
+/** Opens the form's Advanced disclosure (dates, source, seed, quasi Monte Carlo, price levels) when it is closed. */
 async function openAdvanced(page: Page) {
   const b = page.getByRole('button', { name: /Advanced/ })
   if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
+}
+
+/** Full word engine names, as the page shows them (a copy of the words dictionary; e2e cannot import from src). */
+const ENGINE_WORDS: Record<string, string> = {
+  gbm: 'Geometric Brownian Motion', heston: 'Heston Stochastic Volatility', hmm: 'Hidden Markov Regimes', copula: 'Copula for Several Assets', garch: 'GARCH',
 }
 
 const runBtn = (page: Page) => page.getByRole('button', { name: 'Run', exact: true })
@@ -31,7 +36,7 @@ async function run(page: Page, engine: string) {
     runBtn(page).click(),
   ])
   expect(resp.status()).toBe(200)
-  await expect(page.getByTestId('meta-line')).toContainText(`engine ${engine}`, { timeout: 30_000 })
+  await expect(page.getByTestId('meta-line')).toContainText(`engine ${ENGINE_WORDS[engine] ?? engine}`, { timeout: 30_000 })
   await expect(page.getByTestId('stat-card')).toHaveCount(8)
 }
 
@@ -74,11 +79,11 @@ test('engine picker lists 13 engines; heston disables QMC with a tooltip', async
   await expect(page.locator('#cb-engine option[value="heston"]')).toBeEnabled()
 
   await openAdvanced(page)
-  const qmc = page.getByLabel('QMC')
+  const qmc = page.getByLabel('Quasi Monte Carlo')
   await expect(qmc).toBeEnabled() // gbm supports QMC
   await page.getByLabel('Engine').selectOption('heston')
   await expect(qmc).toBeDisabled()
-  await expect(page.locator('label[title*="quasi-Monte Carlo"]')).toHaveCount(1)
+  await expect(page.locator('label[title*="quasi Monte Carlo"]')).toHaveCount(1)
 })
 
 test('heston (sample): PathFan and VolFan render with the same x range', async ({ page }) => {
@@ -114,7 +119,7 @@ test('hmm (sample): RegimeChart has a heatmap and one price trace per label', as
   expect(price.map((t) => t.name)).toEqual(labels)
 })
 
-test('copula (sample): 3 assets + portfolio, 2 heatmaps, student_t in Model details', async ({ page }) => {
+test('copula (sample): 3 assets + portfolio, 2 heatmaps, student t in Model details', async ({ page }) => {
   await setup(page, 'copula')
   const sym = page.locator('#cb-copula')
   await expect(sym).toBeVisible()
@@ -138,8 +143,8 @@ test('copula (sample): 3 assets + portfolio, 2 heatmaps, student_t in Model deta
   const row = page
     .getByTestId('diagnostics-table')
     .getByRole('row')
-    .filter({ hasText: 'family' })
-    .filter({ hasText: 'student_t' })
+    .filter({ hasText: 'Copula Family' })
+    .filter({ hasText: 'student t' })
   await expect(row.first()).toBeVisible()
 })
 
@@ -195,7 +200,7 @@ test('engine-params override: sigma goes into the request body', async ({ page }
   const sent = req.postDataJSON()
   expect(sent.engine_params).toBeTruthy()
   expect(sent.engine_params.sigma).toBeCloseTo(target, 8)
-  await expect(page.getByTestId('meta-line')).toContainText('engine gbm', { timeout: 30_000 })
+  await expect(page.getByTestId('meta-line')).toContainText('engine Geometric Brownian Motion', { timeout: 30_000 })
 })
 
 test('real-data smoke: garch on SPY via yfinance', async ({ page }) => {
@@ -203,6 +208,6 @@ test('real-data smoke: garch on SPY via yfinance', async ({ page }) => {
   await setup(page, 'garch', 'yfinance')
   await run(page, 'garch')
   await expect(page.getByTestId('sample-banner')).toHaveCount(0)
-  await expect(page.getByTestId('stat-card').filter({ hasText: /^VaR 95/ })).toContainText(/-?\d+(\.\d+)?%/)
+  await expect(page.getByTestId('stat-card').filter({ hasText: /^Value at Risk, 95 Percent/ })).toContainText(/-?\d+(\.\d+)?%/)
   await traces(plot(page).first())
 })

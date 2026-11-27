@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadPlotly, plotConfig, plotlyIfLoaded, usePlotly, type PlotSpec } from './usePlotly'
 import { downloadText } from './common'
 import { Download, ImageDown } from 'lucide-react'
@@ -25,12 +25,17 @@ export interface PathFanProps {
 
 const ANIM_MS = 800
 
+/** Full word names of the quantile keys for hover text. */
+const PERCENTILE_NAME: Record<string, string> = {
+  p01: '1st percentile', p05: '5th percentile', p25: '25th percentile', p50: 'Median', p75: '75th percentile', p95: '95th percentile', p99: '99th percentile',
+}
+
 export type FanGroup = 'paths' | 'band50' | 'band90' | 'tails' | 'median'
 export const FAN_GROUPS: { id: FanGroup; label: string }[] = [
   { id: 'paths', label: 'Paths' },
   { id: 'band50', label: '50% band' },
   { id: 'band90', label: '90% band' },
-  { id: 'tails', label: 'p01/p99' },
+  { id: 'tails', label: 'Extreme tails' },
   { id: 'median', label: 'Median' },
 ]
 
@@ -109,7 +114,7 @@ export function buildFanFigure(p: PathFanProps, o: BuildOpts): PlotSpec {
 
   const bandVisible = !o.intro
   const has = (k: string) => Array.isArray(q[k]) && q[k].length > 0
-  const hoverTpl = (k: string) => `${k}: %{y:,.2f}<extra></extra>`
+  const hoverTpl = (k: string) => `${PERCENTILE_NAME[k] ?? k} (${k}): %{y:,.2f}<extra></extra>`
   const line = (k: string, g: FanGroup, extra: Record<string, unknown>) => ({
     type: 'scatter',
     mode: 'lines',
@@ -155,7 +160,7 @@ export function buildFanFigure(p: PathFanProps, o: BuildOpts): PlotSpec {
       x: joinX,
       y: joinY,
       line: { color: t.textDim, width: 2 },
-      hovertemplate: 'close: %{y:,.2f}<extra></extra>',
+      hovertemplate: 'Closing price: %{y:,.2f}<extra></extra>',
       showlegend: false,
     })
   }
@@ -195,7 +200,7 @@ export function buildFanFigure(p: PathFanProps, o: BuildOpts): PlotSpec {
     showlegend: false,
     annotations,
     margin: ALIGNED_MARGIN,
-    xaxis: { ...base.xaxis, type: 'date', range: fanXRange(p.historyDates, dates), showspikes: true, spikecolor: withAlpha(t.text, 0.4), spikethickness: 1, spikemode: 'across' },
+    xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y', range: fanXRange(p.historyDates, dates), showspikes: true, spikecolor: withAlpha(t.text, 0.4), spikethickness: 1, spikemode: 'across' },
     yaxis: { ...base.yaxis, automargin: false, tickformat: ',.0f', title: { text: 'Price', font: { color: t.textDim } } },
     uirevision: 'fan',
   }

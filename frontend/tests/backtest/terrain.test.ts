@@ -66,6 +66,6 @@ describe('bandsTerrain', () => {
     expect(fig.data[0].lightposition).toEqual(surfaceLighting().lightposition)
     expect(fig.data[1].type).toBe('scatter3d')
     expect(fig.data[1].z).toEqual([1, 1, 1.02, 1.05])
-    expect(bandsTerrainSummary(b)).toBe('Equity-band terrain over 3 bars. At the last bar, p05 equity is 0.80, p50 is 1.05 and p95 is 1.30.')
+    expect(bandsTerrainSummary(b)).toBe('Equity band terrain over 3 bars. At the last bar, equity at the 5th percentile is 0.80, at the 50th percentile 1.05 and at the 95th percentile 1.30.')
   })
 })
