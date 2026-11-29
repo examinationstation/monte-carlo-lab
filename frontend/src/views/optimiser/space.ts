@@ -28,12 +28,15 @@ export function parseToken(s: string): number | boolean | string {
 }
 
 export function parseList(s: string): (number | boolean | string)[] {
-  return s
+  return [...new Set(s
     .split(',')
     .map((x) => x.trim())
     .filter((x) => x !== '')
-    .map(parseToken)
+    .map(parseToken))]
 }
+
+/** Integer parameters take whole numbers: a decimal bound on one makes every sample invalid. */
+export const isIntDefault = (base: string): boolean => base.trim() !== '' && Number.isInteger(Number(base))
 
 const fmt = (v: unknown): string => (typeof v === 'string' ? v : String(v))
 
@@ -88,6 +91,8 @@ export function checkSpace(rows: ParamRow[], method: Method): SpaceCheck {
       const hi = Number(r.hi)
       if (r.lo.trim() === '' || r.hi.trim() === '' || !Number.isFinite(lo) || !Number.isFinite(hi)) {
         errors[r.name] = 'Enter numbers for the low and high values.'
+      } else if (isIntDefault(r.base) && (!Number.isInteger(lo) || !Number.isInteger(hi))) {
+        errors[r.name] = 'This parameter takes whole numbers: use whole number bounds.'
       } else if (lo >= hi) {
         errors[r.name] = 'The low value must be less than the high value.'
       } else {

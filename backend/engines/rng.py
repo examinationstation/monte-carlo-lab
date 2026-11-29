@@ -56,6 +56,10 @@ def path_chunks(n_paths: int, cols: int, max_cells: int = MAX_CELLS) -> Iterator
         yield a, min(n_paths, a + rows)
 
 
+SE_APPROX_WARNING = ("convergence standard error is approximate: it assumes independent draws, which "
+                     "antithetic and quasi Monte Carlo sampling are not")
+
+
 class Streams:
     """Named independent random streams derived from one integer seed."""
 
@@ -141,6 +145,9 @@ class Streams:
                 "fell back to pseudo-random"
             )
             qmc = False
+
+        if qmc or antithetic:
+            warns.append(SE_APPROX_WARNING)
 
         if qmc:
             m = max(0, math.ceil(math.log2(n_paths)))

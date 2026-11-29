@@ -68,7 +68,7 @@ from torch import nn
 
 from core.types import ForecastOut
 
-from ._common import check_fitted, check_predict_args, forecast_from_samples, validate_frame
+from ._common import check_cancel, check_fitted, check_predict_args, forecast_from_samples, validate_frame
 from .ml import (
     LEVELS_13, TAIL_CAP, Z_SCALE, _knots, interpolate_in_sqrt_k, inverse_transform_samples,
 )
@@ -266,6 +266,7 @@ class _DeepModel:
 
                 best, best_state, best_epoch, bad, epochs = val_loss(), copy.deepcopy(net.state_dict()), 0, 0, 0
                 for ep in range(1, self.max_epochs + 1):
+                    check_cancel()
                     net.train()
                     perm = torch.randperm(ntr, generator=gen)
                     for i in range(0, ntr, self.batch_size):

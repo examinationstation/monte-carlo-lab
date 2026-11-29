@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { Icon } from '../../components'
 import { paramLabel } from './catalog'
 
+export const MAX_GRID_CONFIGS = 2000
+
 type Token = number | boolean | string
 
 /** One typed value: a number, true or false, otherwise the text as typed. */
@@ -12,6 +14,32 @@ export function parseGridToken(s: string): Token {
   if (t === 'true') return true
   if (t === 'false') return false
   return t
+}
+
+/** Parameters that are a number of bars: they must be above zero. */
+export const isWindowParam = (k: string) => /fast|slow|period|window|lookback|span|exit|lag|skip/i.test(k)
+
+/** Distinct values, first occurrence kept (so `10, 10` is one value). */
+export function distinct<T>(vals: readonly T[]): T[] {
+  return [...new Set(vals)]
+}
+
+/**
+ * Check the text typed into a row. Returns the values to add, or a message when something is not usable:
+ * a non number (when the parameter takes numbers), a zero or negative window, or a decimal comma.
+ */
+export function checkGridInput(k: string, text: string, def?: readonly unknown[]): { tokens: Token[]; error: string | null } {
+  const parts = text.split(',').map((x) => x.trim()).filter((x) => x !== '')
+  const tokens = parts.map(parseGridToken)
+  if (/(^|[\s,])0,\d/.test(text.trim())) {
+    return { tokens: [], error: 'Use a dot for decimals (0.5, not 0,5). Commas separate values.' }
+  }
+  const textual = (def ?? []).some((v) => typeof v === 'string')
+  for (const t of tokens) {
+    if (typeof t === 'string' && !textual) return { tokens: [], error: `"${t}" is not a number.` }
+    if (typeof t === 'number' && isWindowParam(k) && t <= 0) return { tokens: [], error: `${t} is not allowed: a window must be above zero.` }
+  }
+  return { tokens, error: null }
 }
 
 /** The editor's value is the JSON text of an object of lists. Anything that is not such an object reads as empty. */
@@ -55,15 +83,17 @@ export function GridEditor({
   const grid = parseGrid(value)
   const rows = [...new Set([...params, ...Object.keys(grid)])]
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [errors, setErrors] = useState<Record<string, string | null>>({})
   const commit = (next: Record<string, Token[]>) => onChange(serialiseGrid(next, params))
   const add = (k: string) => {
-    const tokens = (drafts[k] ?? '').split(',').map((x) => x.trim()).filter((x) => x !== '').map(parseGridToken)
-    if (tokens.length === 0) return
-    commit({ ...grid, [k]: [...(grid[k] ?? []), ...tokens] })
+    const { tokens, error } = checkGridInput(k, drafts[k] ?? '', defaults?.[k])
+    setErrors((e) => ({ ...e, [k]: error }))
+    if (error || tokens.length === 0) return
+    commit({ ...grid, [k]: distinct([...(grid[k] ?? []), ...tokens]) })
     setDrafts((d) => ({ ...d, [k]: '' }))
   }
   const remove = (k: string, i: number) => commit({ ...grid, [k]: (grid[k] ?? []).filter((_, j) => j !== i) })
-  const total = rows.reduce((n, k) => n * Math.max(grid[k]?.length ?? 0, 1), 1)
+  const total = rows.reduce((n, k) => n * Math.max(distinct(grid[k] ?? []).length, 1), 1)
   const used = rows.filter((k) => (grid[k]?.length ?? 0) > 0).length
   return (
     <fieldset className="grid min-w-0 gap-2.5" style={{ gridColumn: '1 / -1' }} data-testid="grid-editor">
@@ -97,6 +127,7 @@ export function GridEditor({
               ))}
               {list.length === 0 && <li className="text-xs text-muted">No values: the default is used.</li>}
             </ul>
+            {errors[k] && <p role="alert" className="m-0 text-xs text-down" data-testid={`grid-error-${k}`}>{errors[k]}</p>}
             <div className="flex min-w-0 items-center gap-2">
               <input
                 className="field !w-auto min-w-0 flex-1"
@@ -125,6 +156,9 @@ export function GridEditor({
           </div>
         )
       })}
+      {total > MAX_GRID_CONFIGS && (
+        <p role="alert" className="text-xs text-down" data-testid="grid-too-big">{`This grid has ${total.toLocaleString()} combinations, more than the ${MAX_GRID_CONFIGS.toLocaleString()} the backend allows. Remove some values.`}</p>
+      )}
       {used > 0 && (
         <p className="num text-xs text-muted" data-testid="grid-count">{`${used} ${used === 1 ? 'parameter' : 'parameters'} tuned, ${total.toLocaleString()} ${total === 1 ? 'combination' : 'combinations'} per tuning window.`}</p>
       )}

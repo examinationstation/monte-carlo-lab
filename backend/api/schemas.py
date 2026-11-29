@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import pandas as pd
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SCHEMA_VERSION = 2
 MAX_CELLS = 50_000_000
@@ -44,10 +45,23 @@ BacktestMode = Literal[
     "split", "walk_forward", "purged_kfold", "cpcv", "mc_paths",
     "trade_bootstrap", "permutation", "stress", "event",
 ]
-StrategyName = Literal[
+_BuiltinStrategy = Literal[
     "buy_hold", "sma_cross", "ema_cross", "rsi_mr", "bollinger", "momentum_12_1",
     "vol_target", "mc_signal",
 ]
+
+
+def _known_strategy(v: str) -> str:
+    """A name must be a built-in or a plugin registered in backtest.strategies.registry."""
+    from backtest.strategies import registry
+    names = registry.names()
+    if v not in names:
+        raise ValueError(f"unknown strategy {v!r}; known: {names}")
+    return v
+
+
+# Built-ins stay in the OpenAPI enum (anyOf [enum, string]); plugins are accepted by name.
+StrategyName = Annotated[Union[_BuiltinStrategy, str], AfterValidator(_known_strategy)]
 
 
 def normalise_symbol(v: str) -> str:
@@ -97,7 +111,7 @@ class DataSpec(_Req):
     def resolved(self) -> tuple[date, date]:
         """Single place where default dates are resolved."""
         end = self.end or date.today()
-        start = self.start or end.replace(year=end.year - 10)
+        start = self.start or (pd.Timestamp(end) - pd.DateOffset(years=10)).date()  # clamps 29 Feb
         return start, end
 
 
@@ -158,10 +172,14 @@ class SimRequest(_Req):
         if self.qmc and self.antithetic:
             raise ValueError("choose qmc or antithetic, not both")
         n_assets = 1 + len(self.copula_symbols)
-        cells = self.n_paths * self.horizon_days * n_assets
+        n_sim = self.n_paths
+        if self.qmc:  # QMC rounds n_paths up to a power of two (engines/rng.py): cap what runs
+            n_sim = 1 << max(self.n_paths - 1, 0).bit_length()
+        cells = n_sim * self.horizon_days * n_assets
         if cells > MAX_CELLS:
+            note = f" (qmc rounds n_paths up to {n_sim:,})" if n_sim != self.n_paths else ""
             raise ValueError(
-                f"n_paths * horizon_days * assets = {cells:,} exceeds {MAX_CELLS:,}; "
+                f"n_paths * horizon_days * assets = {cells:,} exceeds {MAX_CELLS:,}{note}; "
                 "reduce paths or horizon"
             )
         return self
@@ -351,6 +369,27 @@ class _SelectP(_ModeP):
     param_grid: dict[str, list[Any]] = Field(
         {}, description="Configs to choose from on each train set ({} = strategy.space). Every config is a trial.")
     select_metric: Literal["sharpe", "sortino", "calmar"] = "sharpe"
+
+    @field_validator("param_grid")
+    @classmethod
+    def _cap_grid(cls, grid: dict[str, list[Any]]) -> dict[str, list[Any]]:
+        from backtest.modes import MAX_CONFIGS
+        out: dict[str, list[Any]] = {}
+        size = 1
+        for k, vals in grid.items():
+            seen, uniq = set(), []
+            for v in vals:
+                key = repr(v)
+                if key not in seen:
+                    seen.add(key)
+                    uniq.append(v)
+            out[k] = uniq
+            size *= max(len(uniq), 1)
+            if size > MAX_CONFIGS:  # checked as we go so a huge product never builds
+                raise ValueError(
+                    f"param_grid has more than {MAX_CONFIGS} distinct cells after removing "
+                    f"duplicate values; max {MAX_CONFIGS}")
+        return out
 
 
 class SplitParams(_ModeP):

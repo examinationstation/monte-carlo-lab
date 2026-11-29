@@ -44,9 +44,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from core.types import EngineResult, FitResult, ProgressFn
+from core.types import EngineResult, FitResult, ProgressFn, ppy_of
 from engines._arch import fit_arch
-from engines._util import check_returns, log_paths_to_price
+from engines._util import VAR_CAP_DAILY, VAR_CAP_WARNING, check_returns, log_paths_to_price
 from engines.rng import BLOCK, Streams
 
 MAX_CHUNK_CELLS = 2_000_000
@@ -214,7 +214,9 @@ class _GarchBase:
             "persistence": pers,
             "half_life_days": (math.log(0.5) / math.log(pers)) if 0 < pers < 1 else None,
             "long_run_vol_daily": math.sqrt(lr_var),
-            "long_run_vol_annualised_252": math.sqrt(lr_var * 252.0),
+            "long_run_vol_annualised_252": math.sqrt(lr_var * 252.0),   # fixed 252 basis, kept
+            "long_run_vol_annualised": math.sqrt(lr_var * ppy_of(returns)),
+            "periods_per_year": ppy_of(returns),
             "long_run_basis": "closed form" if uv is not None else "mean fitted conditional variance",
             "loglik": af.loglik,
             "converged": bool(af.converged),
@@ -340,6 +342,10 @@ class _GarchBase:
                         var = omega + (alpha + gamma * (eps < 0)) * e2 + beta * var
                     else:
                         var = omega + alpha * e2 + beta * var
+                    if var.max() > VAR_CAP_DAILY:
+                        np.minimum(var, VAR_CAP_DAILY, out=var)
+                        if VAR_CAP_WARNING not in warns:
+                            warns.append(f"{self.name}: {VAR_CAP_WARNING}")
             paths[rows, 1:] = log_paths_to_price(S0, ZT.T, warns)
             vpaths[rows, 1:] = V.T
             done += R

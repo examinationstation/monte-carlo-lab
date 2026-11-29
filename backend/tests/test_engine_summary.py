@@ -118,13 +118,13 @@ def test_3d_rejected_by_summarise():
 def test_subsample_note_and_exact_stats():
     p = rw(n=25_000, h=10)
     out = summarise(p, 100.0, display_paths=10)
-    assert any("subsample" in n for n in out["notes"])
+    assert not any("subsample" in n for n in out["notes"])      # fan uses every path now
     R = p[:, -1].astype(float) / 100 - 1
     assert out["stats"]["var95"] == pytest.approx(-np.quantile(R, 0.05))      # all paths used
     assert sum(out["terminal_hist"]["counts"]) == 25_000
-    # subsampled fan is still close to the exact one
+    # the fan is exact (all paths)
     exact = np.quantile(p[:, -1].astype(float), 0.5)
-    assert out["quantiles"]["p50"][-1] == pytest.approx(exact, rel=0.01)
+    assert out["quantiles"]["p50"][-1] == pytest.approx(exact)
     assert summarise(rw(n=500), 100.0)["notes"] == []
 
 

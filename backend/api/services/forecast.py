@@ -136,10 +136,13 @@ def _engine_rolling_origin(frame, ppy: int, name: str, horizon: int, holdout_day
     return records
 
 
-def _rolling(frame, ppy: int, name: str, req: ForecastRequest, progress) -> list[OriginRecord]:
-    fn = _engine_rolling_origin if _is_engine(name) else rolling_origin
-    return fn(frame, ppy, name, req.horizon_days, req.holdout_days, req.step,
-              req.n_samples, req.seed, req.max_origins, progress=progress)
+def _rolling(frame, ppy: int, name: str, req: ForecastRequest, progress, cancel=None) -> list[OriginRecord]:
+    if _is_engine(name):
+        return _engine_rolling_origin(frame, ppy, name, req.horizon_days, req.holdout_days, req.step,
+                                      req.n_samples, req.seed, req.max_origins, progress=progress)
+    # `cancel` is polled before every origin and once per epoch inside deep-model training (audit A3-11).
+    return rolling_origin(frame, ppy, name, req.horizon_days, req.holdout_days, req.step,
+                          req.n_samples, req.seed, req.max_origins, progress=progress, cancel=cancel)
 
 
 def _final(frame, ppy: int, name: str, req: ForecastRequest) -> ForecastOut:
@@ -304,7 +307,8 @@ def run_forecast(req: ForecastRequest, progress: Optional[ProgressFn] = None,
                  f"+ largest model min_obs {max(min_obs.values())}). Widen the date range or shrink the holdout.")
 
     # work plan: sum of origins over models
-    plan = {n: len(select_origins(n_rows, req.holdout_days, req.step, req.max_origins, min_obs[n]))
+    plan = {n: len(select_origins(n_rows, req.holdout_days, req.step, req.max_origins, min_obs[n],
+                           horizon=req.horizon_days))
             for n in names}
     if plan[BASELINE] == 0:
         raise HTTPException(422, "no valid forecast origins for the requested holdout/step")
@@ -330,7 +334,8 @@ def run_forecast(req: ForecastRequest, progress: Optional[ProgressFn] = None,
     conf_info: dict[str, dict[str, Any]] = {}
     for name in names:
         try:
-            recs = _rolling(frame, ppy, name, req, make_cb(name))
+            recs = _rolling(frame, ppy, name, req, make_cb(name),
+                            cancel=lambda: bool(run_id and jobs.is_cancelled(run_id)))
             if not recs:
                 raise ValueError("no records")
             fin = recs

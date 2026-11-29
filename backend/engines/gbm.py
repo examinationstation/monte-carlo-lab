@@ -6,8 +6,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from core.types import EngineResult, FitResult, ProgressFn
-from engines._util import annualised, check_returns, log_paths_to_price
+from core.types import EngineResult, FitResult, ProgressFn, ppy_of
+from engines._util import annualised, check_returns, log_paths_to_price, ppy_from_fit
 from engines.rng import Streams
 
 MAX_CHUNK_CELLS = 2_000_000
@@ -33,7 +33,8 @@ class GBM:
         r = check_returns(returns, self.min_obs)
         m = float(r.mean())
         s = float(r.std(ddof=1))
-        return FitResult(params={"mu": m + 0.5 * s * s, "sigma": s, "n_obs": int(r.size)})
+        return FitResult(params={"mu": m + 0.5 * s * s, "sigma": s, "n_obs": int(r.size)},
+                         history={"periods_per_year": ppy_of(returns)})
 
     def _validate(self, params: dict[str, Any]) -> tuple[float, float]:
         unknown = set(params) - self.param_keys - _FITTED_EXTRAS
@@ -80,7 +81,7 @@ class GBM:
         )
         if sigma > HIGH_SIGMA_DAILY:
             warnings.append(
-                f"sigma={sigma:.4g} daily ≈ {annualised(sigma, 252):.0%} annualised "
+                f"sigma={sigma:.4g} daily ≈ {annualised(sigma, ppy_from_fit(fit)):.0%} annualised "
                 "— unusually high; check units"
             )
         drift = mu - 0.5 * sigma * sigma

@@ -42,8 +42,8 @@ import numpy as np
 import pandas as pd
 from scipy.special import ndtr
 
-from core.types import EngineResult, FitResult, ProgressFn
-from engines._util import check_returns, log_paths_to_price
+from core.types import EngineResult, FitResult, ProgressFn, ppy_of
+from engines._util import CONSTANT_WARNING, check_returns, is_near_constant, log_paths_to_price
 from engines.rng import Streams
 
 MAX_CHUNK_CELLS = 2_000_000
@@ -92,6 +92,8 @@ class Heston:
         warns = ["heston fit is approximate (rolling realised-variance AR(1) proxy, not MLE); "
                  "treat parameters as starting values"]
         clipped: list[str] = []
+        if is_near_constant(r):
+            warns.append(f"heston: {CONSTANT_WARNING}")
 
         x = vt - vt.mean()
         sxx = float(x @ x)
@@ -125,7 +127,9 @@ class Heston:
         history = {
             "feller_ok": feller_ok,
             "half_life_days": float(np.log(2.0) / fitted["kappa"]),
-            "long_run_vol_ann_252": float(np.sqrt(fitted["theta"] * 252.0)),
+            "long_run_vol_ann_252": float(np.sqrt(fitted["theta"] * 252.0)),   # fixed 252 basis, kept
+            "long_run_vol_ann": float(np.sqrt(fitted["theta"] * ppy_of(returns))),
+            "periods_per_year": ppy_of(returns),
             "clipped": sorted(set(clipped)),
             "raw_estimates": {k: (float(v_) if np.isfinite(v_) else None) for k, v_ in raw.items()},
             "variance_proxy": f"{ROLL}-day rolling mean of r^2",

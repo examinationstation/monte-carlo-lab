@@ -147,7 +147,7 @@ export function BacktestForm({
   const shortOk = !!strat?.uses_short
   const pickStrategy = (v: string) => {
     const s = strategies.find((x) => x.name === v)
-    patch({ strategy: v, strategyParams: initParams(s?.defaults ?? {}), allowShort: false })
+    patch({ strategy: v, strategyParams: initParams(s?.defaults ?? {}), allowShort: false, modeParams: { ...form.modeParams, param_grid: '{}' } })
   }
   const pickMode = (v: string) => {
     const m = modes.find((x) => x.name === v)

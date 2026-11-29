@@ -60,8 +60,11 @@ def crps_normal(mu, sigma, y):
     mu = np.asarray(mu, dtype=np.float64)
     sigma = np.asarray(sigma, dtype=np.float64)
     y = np.asarray(y, dtype=np.float64)
-    z = (y - mu) / sigma
-    out = sigma * (z * (2.0 * stats.norm.cdf(z) - 1.0) + 2.0 * stats.norm.pdf(z) - 1.0 / math.sqrt(math.pi))
+    degenerate = sigma <= 0.0                      # point forecast: CRPS is the absolute error
+    safe = np.where(degenerate, 1.0, sigma)
+    z = (y - mu) / safe
+    out = safe * (z * (2.0 * stats.norm.cdf(z) - 1.0) + 2.0 * stats.norm.pdf(z) - 1.0 / math.sqrt(math.pi))
+    out = np.where(degenerate, np.abs(y - mu), out)
     return float(out) if np.ndim(out) == 0 else out
 
 

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import itertools
 import math
+import warnings
 from typing import Any, Optional
 
 import numpy as np
@@ -177,19 +178,19 @@ def pbo_cscv(M: np.ndarray, n_splits: int = 16, metric: str = "sharpe") -> tuple
         raise ValueError(f"too few rows ({T}) for {S} blocks (need >= 2 per block)")
     if metric not in ("sharpe", "mean"):
         raise ValueError("metric must be 'sharpe' or 'mean'")
+    if m < MIN_PBO_BLOCK_ROWS:
+        warnings.warn(
+            f"pbo_cscv: blocks have only {m} rows (fewer than {MIN_PBO_BLOCK_ROWS}); the "
+            "per-block scores are too noisy and the PBO is unreliable", UserWarning, stacklevel=2)
     X = M[: m * S].reshape(S, m, N)
     bs = X.sum(axis=1)                  # (S, N) block sums
     bq = (X * X).sum(axis=1)            # (S, N) block sums of squares
 
     combos = np.array(list(itertools.combinations(range(S), S // 2)), dtype=np.int64)  # (C, S/2)
-    in_mask = np.zeros((combos.shape[0], S), dtype=bool)
-    in_mask[np.arange(combos.shape[0])[:, None], combos] = True
-    w_in = in_mask.astype(float)
-    w_out = 1.0 - w_in
     n_half = m * (S // 2)
 
     def score(w: np.ndarray) -> np.ndarray:
-        s1 = w @ bs                     # (C, N)
+        s1 = w @ bs                     # (c, N)
         mean = s1 / n_half
         if metric == "mean":
             return mean
@@ -201,14 +202,23 @@ def pbo_cscv(M: np.ndarray, n_splits: int = 16, metric: str = "sharpe") -> tuple
         out[ok] = mean[ok] / sd[ok]
         return out
 
-    s_in, s_out = score(w_in), score(w_out)
-    best = np.argmax(s_in, axis=1)                                   # first max on ties
-    pick = s_out[np.arange(s_out.shape[0]), best][:, None]
-    less = (s_out < pick).sum(axis=1)
-    equal = (s_out == pick).sum(axis=1)                              # includes the pick itself
-    rank = less + (equal + 1) / 2.0                                  # average rank, 1-based
-    omega = rank / (N + 1.0)
-    logits = np.log(omega / (1.0 - omega))
+    # Combinations are processed in chunks: peak memory is O(chunk x N), not O(C x N).
+    logit_parts = []
+    for a in range(0, combos.shape[0], PBO_CHUNK):
+        cb = combos[a:a + PBO_CHUNK]
+        in_mask = np.zeros((cb.shape[0], S), dtype=bool)
+        in_mask[np.arange(cb.shape[0])[:, None], cb] = True
+        w_in = in_mask.astype(float)
+        w_out = 1.0 - w_in
+        s_in, s_out = score(w_in), score(w_out)
+        best = np.argmax(s_in, axis=1)                                   # first max on ties
+        pick = s_out[np.arange(s_out.shape[0]), best][:, None]
+        less = (s_out < pick).sum(axis=1)
+        equal = (s_out == pick).sum(axis=1)                              # includes the pick itself
+        rank = less + (equal + 1) / 2.0                                  # average rank, 1-based
+        omega = rank / (N + 1.0)
+        logit_parts.append(np.log(omega / (1.0 - omega)))
+    logits = np.concatenate(logit_parts)
     return float(np.mean(logits <= 0.0)), logits
 
 
@@ -289,6 +299,12 @@ def _max_dd_duration_days(dd: np.ndarray, index: Optional[pd.DatetimeIndex]) -> 
     return best
 
 
+MIN_PBO_BLOCK_ROWS = 20     # fewer rows per CSCV block than this triggers a warning
+PBO_CHUNK = 500             # combinations scored at a time (bounds peak memory)
+MIN_CAGR_BARS = 20           # below this many bars CAGR is None (annualising a tiny sample)
+_LOG_MAX = 700.0             # exp() overflows a float64 just above 709
+
+
 def perf_metrics(net, gross, costs, held, trades, ppy: int, rf_annual: float = 0.0,
                  benchmark=None, n_trials: int = 1, trial_sharpes=None) -> dict:
     """All headline metrics; keys == schemas.Metrics fields.
@@ -309,6 +325,13 @@ def perf_metrics(net, gross, costs, held, trades, ppy: int, rf_annual: float = 0
     n = r.size
     if not (g.size == c.size == h.size == n):
         raise ValueError("net, gross, costs, held must have equal length")
+    if (r < -1.0).any() or (g < -1.0).any():
+        warnings.warn(
+            "perf_metrics: some bar returns were below -100% (leverage); they are clipped at -100% "
+            "so that drawdown and net return stay within their valid range",
+            UserWarning, stacklevel=2)
+        r = np.maximum(r, -1.0)
+        g = np.maximum(g, -1.0)
     rf_bar = rf_annual / ppy
     n_trials = int(max(1, n_trials))
 
@@ -332,8 +355,19 @@ def perf_metrics(net, gross, costs, held, trades, ppy: int, rf_annual: float = 0
     years = n / ppy
     if eq_end <= 0:
         cagr = -1.0
+    elif n < MIN_CAGR_BARS:
+        cagr = None
+        warnings.warn(
+            f"perf_metrics: CAGR is not reported for fewer than {MIN_CAGR_BARS} bars (got {n}); "
+            "annualising a very short sample is meaningless", UserWarning, stacklevel=2)
     else:
-        cagr = _f(eq_end ** (1.0 / years) - 1.0)
+        log_rate = float(np.sum(np.log1p(r))) / years     # log space: no overflow in the product
+        if log_rate > _LOG_MAX:
+            cagr = None
+            warnings.warn("perf_metrics: CAGR is not reported because the annualised growth would "
+                          "overflow a float", UserWarning, stacklevel=2)
+        else:
+            cagr = _f(math.expm1(log_rate))
     out["cagr"] = cagr
     sd = float(np.std(r, ddof=1)) if n > 1 else 0.0
     out["volatility"] = _f(sd * math.sqrt(ppy)) if n > 1 else None

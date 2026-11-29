@@ -284,3 +284,16 @@ describe('Optimiser view', () => {
     expect(screen.getByTestId('count-dsr')).toHaveTextContent('Deflated by the Deflated Sharpe Ratio: 4 trials')
   })
 })
+
+describe('audit A6-2 stale heatmap axis', () => {
+  it('does not send an axis whose parameter was unticked', async () => {
+    await ready()
+    const spy = vi.spyOn(api, 'optimise').mockResolvedValue(makeResult())
+    fireEvent.click(screen.getByText(/Advanced/i))
+    fireEvent.change(screen.getByLabelText('Heatmap x axis'), { target: { value: 'fast' } })
+    fireEvent.click(screen.getByLabelText('Search Fast Window'))
+    click(screen.getByRole('button', { name: 'Run optimiser' }))
+    await waitFor(() => expect(spy).toHaveBeenCalled())
+    expect(spy.mock.calls[0][0]).not.toHaveProperty('x_param')
+  })
+})

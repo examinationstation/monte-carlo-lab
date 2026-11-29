@@ -208,7 +208,7 @@ def test_data_error_mapping(client, monkeypatch):
     class Up(errs.SourceUnavailable):
         pass
 
-    cases = [(data.DataError("no rows in range"), 404), (data.SourceUnavailable("no key"), 503),
+    cases = [(data.NoData("no rows in range"), 404), (data.DataError("fewer than 2 rows"), 422), (data.SourceUnavailable("no key"), 503),
              (Up("upstream down"), 503)]
     if hasattr(errs, "InvalidRequest"):
         cases.append((errs.InvalidRequest("bad range"), 422))

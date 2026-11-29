@@ -24,11 +24,14 @@ function LiveFigure({ item, plotRef, onDrawn }: { item: ChartItem; plotRef: { cu
     let alive = true
     const el = ref.current
     let P: PlotlyDraw | null = null
+    let purge: ((t: HTMLElement) => void) | null = null
     onDrawn(false)
     void (async () => {
       try {
         const mod = await import('../../charts/usePlotly')
         P = asDraw(await mod.loadPlotly())
+        const drawApi = P as unknown as Parameters<typeof mod.safePurge>[0]
+        purge = (t) => mod.safePurge(drawApi, t)
         if (!alive || !el) return
         const fig = JSON.parse(JSON.stringify(item.figure)) as { data: unknown[]; layout: Record<string, unknown> }
         const layout: Record<string, unknown> = { ...fig.layout, autosize: true }
@@ -38,7 +41,7 @@ function LiveFigure({ item, plotRef, onDrawn }: { item: ChartItem; plotRef: { cu
         const themed = rethemeFigure(fig.data, layout)
         await P.newPlot(el, themed.data, themed.layout, { ...mod.plotConfig({}), responsive: true })
         if (!alive) {
-          P.purge(el)
+          purge?.(el)
           return
         }
         plotRef.current = { el, P }
@@ -51,11 +54,8 @@ function LiveFigure({ item, plotRef, onDrawn }: { item: ChartItem; plotRef: { cu
       alive = false
       plotRef.current = null
       if (P && el) {
-        try {
-          P.purge(el)
-        } catch {
-          /* already purged */
-        }
+        // Same safe purge and GL disarm as usePlotly: a gl scene may still be starting up.
+        if (purge) purge(el)
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

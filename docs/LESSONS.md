@@ -8,6 +8,11 @@ General lessons found during the build. Proposed skill/agent updates go to the u
 - **A fresh verifier on the contracts caught 15 issues** (path traversal via symbol in the cache key, inf/nan in JSON, undefined units) that would have cost a wave each later. Keep this step. *Proposed for omega-agent-orchestration:* "Verify contracts with a fresh agent before Wave 1."
 - PowerShell 5.1 `Out-File` writes a UTF-8 BOM.
 
+## Audit round (2026-11-29)
+- **Parallel builders must never run tree-wide git commands.** Three fixers used `git stash` or `git checkout` to prove their tests failed before the fix; one stash swept every fixer's edits and its pop conflicted. Nothing was lost only because the orchestrator diffed the stash against the tree. Rule for every brief: prove fail-before by reverting your own file with the Edit tool or a scratch copy, never with git.
+- **An audit needs a standard of proof.** Requiring "CONFIRMED by repro or SUSPECTED" kept 69 findings mostly real; the verifier then caught a fix that over-reached (all dots to dashes broke VOD.L).
+- **A speed test is a contract.** Moving the fan to all paths (correctness) broke a 2.5 s budget; dropping a float64 copy restored it with identical numbers. Measure on an idle machine before blaming load.
+
 ## Wave 10
 - **A word rule needs a dictionary and a scanner, not a reminder.** "No underscores or dashes" touched every view, Plotly text and docs. One shared `words.ts` plus an e2e scan of all visible text (options, tooltips, aria labels, SVG text) made it enforceable; a builder-run grep would have missed tooltips and Plotly hovers.
 - **Portals escape scoped CSS variables.** The gallery lightbox, portalled to `body`, lost the variables defined on the view root and rendered transparent in the light theme. Define tokens that portalled overlays use on `:root`.

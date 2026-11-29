@@ -121,6 +121,14 @@ export default function HistoryView() {
 
   const visible = rows?.filter((r) => matchesSymbol(r.symbol, query)) ?? []
   const hidden = Math.max(0, visible.length - shown)
+  const visibleKey = visible.map((r) => r.run_id).join('|')
+  // Hidden runs must not stay selected: keep only ticks that are still in the list.
+  useEffect(() => {
+    const ids = new Set(visibleKey === '' ? [] : visibleKey.split('|'))
+    setChecked((prev) => (prev.every((id) => ids.has(id)) ? prev : prev.filter((id) => ids.has(id))))
+    setDiff(null)
+    setDiffError(null)
+  }, [visibleKey])
   const count = (pred: (r: RunSummary) => boolean) => rows?.filter(pred).length ?? 0
 
   return (
@@ -141,7 +149,7 @@ export default function HistoryView() {
           <TextField
             label="Search symbol"
             type="search"
-            placeholder="For example SPY or Apple"
+            placeholder="For example SPY or AAPL"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE) }}
           />

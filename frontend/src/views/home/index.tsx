@@ -86,8 +86,15 @@ function HeroFacts({ hero }: { hero: HeroState }) {
   )
 }
 
+/** Honest hero copy: the surface is a real SPY simulation, and the date of the data it used is shown when it is known. */
+export function heroNote(r: HeroState['result']): string {
+  const lead = 'Thousands of simulated paths, honest statistics, and no promises.'
+  if (!r) return `${lead} The surface beside this is a real SPY simulation, being prepared now.`
+  return `${lead} The surface beside this is a real SPY simulation. It may come from a recent saved run or from earlier in this visit, and the card beside it shows the date of the data it used, ${fmtDate(r.data.last)}.`
+}
+
 /** The welcome plate: a time of day greeting, what the lab does, two buttons and the product shot. */
-function Welcome() {
+function Welcome({ hero }: { hero: HeroState }) {
   const hello = greetingFor(new Date().getHours())
   return (
     <Plate as="div" testId="hero-plate" tone="accent" bodyClassName="!gap-0 !p-5 sm:!p-7" className="min-w-0" reveal={false}>
@@ -100,7 +107,7 @@ function Welcome() {
         See the <span className="grad-text">range of futures</span> a price could take.
       </h1>
       <p className="mt-4 max-w-xl text-base font-medium text-ink/90 sm:text-lg">
-        Thousands of simulated paths, honest statistics, and no promises. The surface beside this is a real SPY simulation, made when this page opened.
+        {heroNote(hero.result)}
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <ButtonLink href="#/simulate" variant="primary" icon={Waypoints}>
@@ -129,7 +136,7 @@ function Hero({ hero }: { hero: HeroState }) {
     <section aria-label="Live probability terrain" className="relative grid min-w-0 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-stretch">
       {/* decorative glow, not data */}
       <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full opacity-60 blur-3xl" style={{ background: 'radial-gradient(closest-side, var(--mesh-b), transparent)', animation: 'omega-caustic 12s ease-in-out infinite' }} />
-      <Welcome />
+      <Welcome hero={hero} />
       <ChartCard
         testId="home-terrain"
         title={`${HERO_REQUEST.data.symbol} probability terrain`}

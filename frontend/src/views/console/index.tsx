@@ -56,9 +56,20 @@ const STEP_TONE: Record<StepState, string> = {
 }
 const STEP_LABEL: Record<StepState, string> = { done: 'Done', active: 'In progress', blocked: 'Blocked', todo: 'Planned' }
 
-function VerdictBadge({ verdict }: { verdict: string | null | undefined }) {
-  const v = (verdict ?? '').toUpperCase()
-  const label = v.includes('FAIL') ? 'FAIL' : v.includes('PASS') ? 'PASS' : 'No verdict'
+/** The verdict word: from the report's own "Verdict" line when it has one, else the stored verdict text. Whole words only. */
+export function verdictWord(markdown: string | null | undefined, verdict: string | null | undefined): 'PASS' | 'FAIL' | null {
+  for (const line of (markdown ?? '').split('\n')) {
+    const m = /\bverdict\b[^\n]*?\b(PASS|FAIL)\b/i.exec(line)
+    if (m) return m[1].toUpperCase() as 'PASS' | 'FAIL'
+  }
+  const v = verdict ?? ''
+  if (/\bFAIL\b/i.test(v)) return 'FAIL'
+  if (/\bPASS\b/i.test(v)) return 'PASS'
+  return null
+}
+
+function VerdictBadge({ verdict, markdown }: { verdict: string | null | undefined; markdown?: string | null }) {
+  const label = verdictWord(markdown, verdict) ?? 'No verdict'
   const tone: Tone = label === 'FAIL' ? 'down' : label === 'PASS' ? 'up' : 'neutral'
   const icon = label === 'FAIL' ? ShieldX : label === 'PASS' ? ShieldCheck : ShieldQuestion
   return (
@@ -264,7 +275,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                         <Icon icon={FileText} size={16} />
                         <span className="min-w-0 font-mono" style={{ overflowWrap: 'anywhere' }}>{doc(r.name)}</span>
                       </span>
-                      <VerdictBadge verdict={r.verdict} />
+                      <VerdictBadge verdict={r.verdict} markdown={r.markdown} />
                     </button>
                   </li>
                 )

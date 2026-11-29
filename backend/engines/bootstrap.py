@@ -42,7 +42,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from core.types import EngineResult, FitResult, ProgressFn
+from core.types import EngineResult, FitResult, ProgressFn, ppy_of
 from engines._util import annualised, check_returns, log_paths_to_price
 from engines.rng import BLOCK, Streams, path_chunks
 
@@ -106,11 +106,13 @@ class _Bootstrap:
             raise ValueError(f"{self.name} is single-asset: pass a Series of daily log returns")
         r = check_returns(returns, self.min_obs)
         n = int(r.size)
+        ppy = ppy_of(returns)
         params: dict[str, Any] = {"mu_adjust": "none", "window": n, "n_obs": n}
         history: dict[str, Any] = {
             "n_hist": n,
-            "hist_mean_ann": float(r.mean() * 252),
-            "hist_vol_ann": annualised(float(r.std(ddof=1)), 252),
+            "periods_per_year": ppy,
+            "hist_mean_ann": float(r.mean() * ppy),
+            "hist_vol_ann": annualised(float(r.std(ddof=1)), ppy),
             "acf_sq_lag1": _acf1(r * r),
         }
         warnings: list[str] = []

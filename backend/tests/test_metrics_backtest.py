@@ -283,7 +283,7 @@ def test_drawdown_metrics_hand():
     assert out["max_drawdown_duration_days"] == 2
     dd1, dd2 = 1 - 0.88 / 1.1, 1 - 0.924 / 1.1
     assert out["ulcer_index"] == pytest.approx(math.sqrt((dd1 ** 2 + dd2 ** 2) / 3))
-    assert out["calmar"] == pytest.approx(out["cagr"] / 0.2)
+    assert out["cagr"] is None and out["calmar"] is None      # 3 bars: too short to annualise
     dd = drawdown(pd.Series([1.0, 1.1, 0.88, 1.2]))
     np.testing.assert_allclose(dd.to_numpy(), [0, 0, 0.2, 0])
     # a loss from bar 0 counts (equity starts at 1.0 before the first bar)

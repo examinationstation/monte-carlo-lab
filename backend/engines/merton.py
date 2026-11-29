@@ -39,8 +39,8 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.special import gammaln, logsumexp
 
-from core.types import EngineResult, FitResult, ProgressFn
-from engines._util import annualised, check_returns, log_paths_to_price
+from core.types import EngineResult, FitResult, ProgressFn, ppy_of
+from engines._util import annualised, check_returns, log_paths_to_price, ppy_from_fit
 from engines.rng import BLOCK, Streams
 
 MAX_CHUNK_CELLS = 2_000_000
@@ -143,13 +143,14 @@ class Merton:
             warnings.append(f"fitted lam hit the lower bound {LAM_LO}: no jump component is identifiable")
         if lam >= LAM_HI * 0.999:
             warnings.append(f"fitted lam hit the upper bound {LAM_HI}: jumps and diffusion are not separable")
-        jpy = lam * 252.0
+        ppy = ppy_of(returns)
+        jpy = lam * ppy
         params = {
             "mu": mu, "sigma": float(sg), "lam": lam, "mu_j": float(mu_j), "sigma_j": float(sig_j),
             "n_obs": n, "loglik": float(loglik), "jumps_per_year": float(jpy),
         }
         history = {
-            "mu_mle": mu_mle, "loglik": float(loglik), "n_obs": n, "jumps_per_year_252": float(jpy),
+            "mu_mle": mu_mle, "loglik": float(loglik), "n_obs": n, "jumps_per_year_252": float(lam * 252.0), "periods_per_year": ppy,
             "truncation_mass": truncation_mass(lam), "n_starts": len(starts),
             "converged": bool(best.success),
         }
@@ -239,7 +240,7 @@ class Merton:
             warnings.append("antithetic applies to the diffusion normals only; jumps are not antithetic")
         if sigma > HIGH_SIGMA_DAILY:
             warnings.append(
-                f"sigma={sigma:.4g} daily ≈ {annualised(sigma, 252):.0%} annualised "
+                f"sigma={sigma:.4g} daily ≈ {annualised(sigma, ppy_from_fit(fit)):.0%} annualised "
                 "— unusually high; check units"
             )
         paths = np.empty((n, horizon + 1), dtype=np.float32)

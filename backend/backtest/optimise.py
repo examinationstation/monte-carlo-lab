@@ -231,6 +231,11 @@ def run_optimise(frame: pd.DataFrame, strategy, space: dict[str, list[Any]], met
     cols: list[np.ndarray] = []
     search_vals: list[float] = []
     skipped = 0
+    duplicates = 0
+    seen: dict[tuple, Optional[float]] = {}     # config -> objective value: a repeat is not a new trial
+
+    def _key(cell: dict[str, Any]) -> tuple:
+        return tuple((k, _py(cell[k])) for k in sorted(cell))
 
     def evaluate(cell: dict[str, Any]) -> Optional[float]:
         if cancel is not None and cancel():
@@ -242,6 +247,7 @@ def run_optimise(frame: pd.DataFrame, strategy, space: dict[str, list[Any]], met
         cells.append({k: _py(vv) for k, vv in cell.items()})
         cols.append(r)
         search_vals.append(v)
+        seen[_key(cell)] = _opt(v)
         return _opt(v)
 
     def valid(cell) -> bool:
@@ -275,6 +281,9 @@ def run_optimise(frame: pd.DataFrame, strategy, space: dict[str, list[Any]], met
             if not valid(cell):
                 skipped += 1
                 continue
+            if _key(cell) in seen:
+                duplicates += 1
+                continue
             evaluate(cell)
             if progress is not None:
                 progress(95.0 * len(cells) / n_iter, f"trial {len(cells)}/{n_iter}")
@@ -295,6 +304,11 @@ def run_optimise(frame: pd.DataFrame, strategy, space: dict[str, list[Any]], met
                         cell[k] = trial.suggest_float(k, float(lo), float(hi))
                 if not valid(cell):
                     raise optuna.TrialPruned()
+                if _key(cell) in seen:                  # repeat: reuse the value, not a new trial
+                    nonlocal duplicates
+                    duplicates += 1
+                    cached = seen[_key(cell)]
+                    return -1e3 if cached is None else cached
                 v = evaluate(cell)
                 if progress is not None:
                     progress(95.0 * min(len(cells), n_iter) / n_iter, f"trial {len(cells)}/{n_iter}")
@@ -303,7 +317,10 @@ def run_optimise(frame: pd.DataFrame, strategy, space: dict[str, list[Any]], met
             study.optimize(obj, n_trials=n_iter, show_progress_bar=False, gc_after_trial=False)
         finally:
             optuna.logging.set_verbosity(prev)
-        skipped = n_iter - len(cells)
+        skipped = n_iter - len(cells) - duplicates
+    if duplicates:
+        warnings.append(f"{duplicates} repeated configuration(s) were not re-evaluated; "
+                        f"the trial count is the {len(cells)} distinct configurations")
     if skipped:
         warnings.append(f"{skipped} configuration(s) were rejected by the strategy (invalid combination) and skipped")
     if not cells:

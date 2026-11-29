@@ -73,6 +73,10 @@ def fit_failure_warning(strategy, out: pd.Series) -> str | None:
 
 def sized_target(frame: pd.DataFrame, strategy, params: dict, ppy: int, allow_short: bool,
                  sizing: str, sizing_params: dict | None) -> tuple[pd.Series, str | None]:
+    from backtest.strategies import registry     # local: registry imports modules that import this one
+    err = registry.causality_error(strategy, frame, params, ppy)
+    if err:
+        raise ValueError(err)
     out = strategy.positions(frame, params, ppy)
     warn = fit_failure_warning(strategy, out)
     raw = clip_target(out.reindex(frame.index), allow_short)

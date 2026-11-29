@@ -23,6 +23,7 @@ const store = vi.hoisted(() => {
 vi.mock('../../src/gallery/store', () => ({
   addToGallery: store.addToGallery,
   setPinned: store.setPinned,
+  isKeptForVisitOnly: () => false,
   galleryContentKey: (c: { kind: string; title: string; origin: { view: string } }) => `${c.kind}:${c.origin.view}:${c.title}`,
   useGalleryItems: () => ({ items: store.state.items, ready: true }),
   useGalleryCount: () => store.state.items.length,

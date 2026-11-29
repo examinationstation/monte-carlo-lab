@@ -7,7 +7,30 @@ import numpy as np
 import pandas as pd
 
 _FMAX = float(np.finfo(np.float32).max)
+_FTINY = float(np.finfo(np.float32).tiny)
 OVERFLOW_WARNING = "prices exceeded float32 range and were clipped"
+UNDERFLOW_WARNING = "prices fell below the float32 range and were floored at the smallest positive value"
+VAR_CAP_DAILY = 4.0           # cap on conditional variance (daily sd 200%), as EGARCH caps ln var at ln 4
+VAR_CAP_WARNING = ("conditional variance hit the cap (daily sd 200%) on some paths; "
+                   "the volatility recursion exploded, treat tail results with care")
+
+
+CONSTANT_WARNING = ("history is constant or nearly constant (daily std below 1e-8): the fitted "
+                    "parameters are clipped or degenerate and carry no information")
+CONSTANT_STD = 1e-8
+
+
+def is_near_constant(r: np.ndarray) -> bool:
+    return bool(np.std(r) < CONSTANT_STD)
+
+
+def ppy_from_fit(fit: Any) -> int:
+    """Periods per year recorded by fit() in history (default 252 when absent)."""
+    h = getattr(fit, "history", None) or {}
+    try:
+        return int(h.get("periods_per_year", 252))
+    except (TypeError, ValueError):
+        return 252
 
 
 def check_returns(returns: pd.Series | pd.DataFrame | np.ndarray, min_obs: int) -> np.ndarray:
@@ -38,6 +61,10 @@ def log_paths_to_price(
         np.minimum(lp, _FMAX, out=lp)
         if warnings is not None and OVERFLOW_WARNING not in warnings:
             warnings.append(OVERFLOW_WARNING)
+    if lp.min() < _FTINY:
+        np.maximum(lp, _FTINY, out=lp)
+        if warnings is not None and UNDERFLOW_WARNING not in warnings:
+            warnings.append(UNDERFLOW_WARNING)
     return lp.astype(np.float32)
 
 

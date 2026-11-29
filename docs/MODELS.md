@@ -45,7 +45,10 @@ Registry: `backend/engines/registry.py`. Common checks for all 13: `tests/engine
 - **Drift comparability.** Merton, VG, NIG, GARCH-family and FHS report the sample drift, not a model-implied one. Compare engines by their risk model, not by the centre of the fan.
 - **HMM exception.** State means are log-drifts. The arithmetic drift of a state is `mean + vol^2 / 2`.
 - **Infinite-mean case.** For Student-t engines (GARCH, GJR, EGARCH, FHS) the expected return shown is tail-dominated. Prefer the median and quantiles.
-- **Heston** parameters from the quick fit are biased low (kappa, xi, abs(rho)).
+- **Heston** parameters from the quick fit are biased low (kappa, xi, abs(rho)). The audit measured it: on simulated data the fitted leverage (rho) is about ten times too small, vol-of-vol (xi) about 0.6 times and mean reversion (kappa) about 0.55 times the truth, and the starting variance is too high. The fit uses overlapping rolling windows of squared returns, which smooths the signal. Read the fitted Heston as a rough starting point with almost no leverage effect, not as an estimate of the true parameters.
+- **VG and NIG variance.** On heavy-tailed history the maximum-likelihood fit is slightly under-dispersed: simulated one-day volatility came out 5 to 10 percent below the sample volatility, so VaR is a little too low. Merton, FHS, bootstrap and HMM match the sample volatility. Treat VG and NIG risk numbers as slightly optimistic.
+- **Volatility cap.** GARCH, GJR, FHS and EGARCH cap the conditional daily variance at 4 (a daily volatility of 200 percent). If a path reaches the cap the run says so in its warnings, and prices that would fall below the smallest float32 value are floored there with a warning.
+- **Annualisation.** Annualised diagnostics and warnings use the periods per year of the data (252 for equities, 365 for crypto). Keys that end in `_252` keep that fixed basis.
 - **Mixed calendars.** A copula with an equity member uses NYSE sessions for every asset.
 
 ---
@@ -137,7 +140,7 @@ Optimiser (`backend/backtest/optimise.py`): grid, random or Optuna TPE search ov
 
 ## Simulation summary (`backend/engines/summary.py`)
 
-Quantile fan, terminal histogram and KDE, expected return, P(up), VaR and CVaR (positive losses), touch probabilities, max-drawdown distribution, convergence points, and per-asset and regime summaries. Tests: `test_engine_summary.py` (hand-computed VaR/CVaR, drawdown known answers, variance-fan known answer). Large runs fit the summary on a 20,000-path subsample and say so in a note. VaR and CVaR describe the model's distribution, not a forecast of a real loss.
+Quantile fan, terminal histogram and KDE, expected return, P(up), VaR and CVaR (positive losses), touch probabilities, max-drawdown distribution, convergence points, and per-asset and regime summaries. Tests: `test_engine_summary.py` (hand-computed VaR/CVaR, drawdown known answers, variance-fan known answer). The quantile fan and every statistic use all paths, so the fan p05 and p95 match VaR; only the volatility fan uses a 20,000-path subsample. The convergence standard error assumes independent draws and is approximate with antithetic or QMC sampling (a warning says so). VaR and CVaR describe the model's distribution, not a forecast of a real loss.
 
 ## Forecast metrics (`backend/metrics/forecast.py`)
 
@@ -173,3 +176,5 @@ Interpretation notes:
 - **PBO** (CSCV) is the probability that the config best in-sample ranks below the median out-of-sample. About 0.5 on pure noise (mean 0.499 and 0.503 over 300 matrices; docs/verify/wave4.md, 6a); 0.005 with a planted strong edge (6b). The UI bands are below 0.2 low, up to 0.5 moderate, above 0.5 likely overfit. It needs a trial matrix with several configs.
 - **Headline period** depends on the mode (see the table in section 4). `cpcv` shows path 0 only; read the whole path distribution.
 - Sharpe above 3 on a daily equity strategy is a warning sign: check costs, next-bar fills, DSR and PBO.
+- **Mark to market.** A position still open on the last bar of a backtest is not closed, so no exit cost is charged and turnover and total costs are slightly understated for strategies that end invested. This is the intended mark-to-market convention, not a bug.
+- **Short samples.** CAGR is not reported (null) for fewer than 20 bars or when the compounded growth would overflow. Bar returns below minus 100 percent are clipped with a warning. PBO warns when a block has fewer than 20 rows.

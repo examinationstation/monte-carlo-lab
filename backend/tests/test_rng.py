@@ -83,7 +83,7 @@ def test_chunk_invariance(mode):
 
 def test_antithetic_pairs_and_odd_warning():
     z, w, n = Streams(1).normals("z", 8, 5, antithetic=True)
-    assert np.array_equal(z[4:], -z[:4]) and not w
+    assert np.array_equal(z[4:], -z[:4]) and not [x for x in w if "standard error is approximate" not in x]
     z, w, n = Streams(1).normals("z", 5, 4, antithetic=True)
     assert n == 5 and any("unpaired" in x for x in w)
     assert np.array_equal(z[3], -z[0]) and np.array_equal(z[4], -z[1])   # row 2 is the unpaired one
@@ -95,7 +95,7 @@ def test_qmc_rounding_fallback_and_quality():
     _, w, n = Streams(1).normal_chunks("z", 4, SOBOL_MAX_DIM + 1, qmc=True)
     assert n == 4 and any("fell back" in x for x in w)
     z, w, n = Streams(2).normals("z", 4096, 3, qmc=True)
-    assert not w and abs(z.mean()) < 0.01 and abs(z.std() - 1) < 0.02
+    assert not [x for x in w if "standard error is approximate" not in x] and abs(z.mean()) < 0.01 and abs(z.std() - 1) < 0.02
     with pytest.raises(ValueError):
         Streams(1).normals("z", 10, 3, antithetic=True, qmc=True)
     with pytest.raises(ValueError):

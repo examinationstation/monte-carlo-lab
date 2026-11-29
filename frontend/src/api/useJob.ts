@@ -49,6 +49,8 @@ const TERMINAL: RunStatus[] = ['done', 'error', 'cancelled']
 const isCancelMsg = (m?: string | null) => !!m && /cancel/i.test(m)
 /** After a cancel request, how long we wait for the run to end before reporting a stuck cancel. */
 export const CANCEL_GRACE_MS = 30_000
+/** Consecutive failed polls (network or 5xx) tolerated before the job is reported as failed. */
+export const POLL_MAX_FAILURES = 3
 const wantsBackground = (e: unknown) => e instanceof ApiError && e.status === 422 && /background/i.test(e.message)
 
 function wsUrl(runId: string): string {
@@ -166,20 +168,45 @@ export function useJob<TReq, TRes>(config: JobConfig<TReq, TRes>): JobHandle<TRe
         idRef.current = acc.run_id
         setRunId(acc.run_id)
         setStatus('running')
+        let settled = false // a terminal status was seen (poll or socket): never poll again
+        let failures = 0
+        let busy = false
         const startPolling = () => {
-          if (poll.current || !live()) return
+          if (poll.current || settled || !live()) return
+          const stopPolling = () => {
+            if (poll.current) clearInterval(poll.current)
+            poll.current = null
+          }
           const tick = async () => {
+            if (busy) return
+            busy = true
             try {
               const r = await api.run(acc.run_id)
               if (!live()) return
+              failures = 0
               if (isRunStatusBody(r)) {
-                if (TERMINAL.includes(r.status)) onTerminal(r.status, r.message, acc.run_id)
+                if (TERMINAL.includes(r.status)) {
+                  settled = true
+                  stopPolling() // the result is fetched once, however slow that fetch is
+                  onTerminal(r.status, r.message, acc.run_id)
+                }
               } else {
+                settled = true
+                stopPolling()
                 setResult(r as TRes)
                 finish('done')
               }
             } catch (e) {
+              if (!live()) return
+              // Network blips and 5xx (a backend restart) are retried; 404 and other 4xx are fatal.
+              const retryable = !(e instanceof ApiError) || e.status === 0 || e.status >= 500
+              failures++
+              if (retryable && failures < POLL_MAX_FAILURES) return
+              settled = true
+              stopPolling()
               fail(e)
+            } finally {
+              busy = false
             }
           }
           poll.current = setInterval(() => void tick(), cfg.current.pollMs ?? 1000)
@@ -207,6 +234,7 @@ export function useJob<TReq, TRes>(config: JobConfig<TReq, TRes>): JobHandle<TRe
           }
           if (TERMINAL.includes(m.status)) {
             terminal = true
+            settled = true
             onTerminal(m.status, m.message, acc.run_id)
           } else {
             setProgress({ pct: m.pct, stage: m.stage })

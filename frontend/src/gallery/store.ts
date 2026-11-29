@@ -32,11 +32,21 @@ function findByKey(key: string): GalleryItem | undefined {
   return undefined
 }
 
+/** Ids whose write to the browser database failed (or that only live in memory): kept for this visit only. */
+const visitOnly = new Set<string>()
+
+/** True when the item is held in memory only, so a reload will lose it. */
+export function isKeptForVisitOnly(id: string): boolean {
+  return visitOnly.has(id)
+}
+
 async function persist(item: GalleryItem): Promise<void> {
   try {
-    await state.backend?.put(item)
+    if (!state.backend) throw new Error('no backend')
+    await state.backend.put(item)
+    visitOnly.delete(item.id)
   } catch {
-    /* the cache still holds it for this visit */
+    visitOnly.add(item.id) // the cache still holds it for this visit
   }
 }
 

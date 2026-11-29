@@ -3,9 +3,15 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import math
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from api.routes import backtest, console, engines, forecast, health, runs, simulate
 
@@ -39,7 +45,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+def _json_safe(o):
+    """Validation details can echo inf/nan inputs, which JSON cannot carry: render as strings."""
+    if isinstance(o, float) and not math.isfinite(o):
+        return str(o)
+    if isinstance(o, dict):
+        return {str(k): _json_safe(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_json_safe(v) for v in o]
+    return o
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    details = _json_safe(jsonable_encoder(exc.errors(), custom_encoder={Exception: str}))
+    return JSONResponse(status_code=422, content={"detail": details})
+
+
 app.add_middleware(GZipMiddleware, minimum_size=1000)  # /runs/{id}/origins can be large
+
+# DNS-rebinding guard: only loopback names (the Vite proxy forwards Host localhost:5173; the port
+# is ignored by the middleware). "testserver" is the Starlette TestClient host.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
 app.include_router(health.router)
 app.include_router(engines.router)

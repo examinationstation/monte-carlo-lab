@@ -25,8 +25,8 @@ def _log_price(frame: pd.DataFrame, min_obs: int, window: int) -> np.ndarray:
     if frame is None or "adj_close" not in frame.columns:
         raise ValueError("frame must have an adj_close column")
     p = frame["adj_close"].to_numpy(dtype=float)
-    if len(p) < min_obs + 1:
-        raise ValueError(f"need >= {min_obs} observations, got {max(len(p) - 1, 0)} returns")
+    if len(p) < min_obs:      # min_obs counts frame rows (the rolling-origin convention)
+        raise ValueError(f"need >= {min_obs} observations, got {len(p)} rows")
     if not np.isfinite(p).all() or (p <= 0).any():
         raise ValueError("adj_close must be finite and > 0")
     lp = np.log(p)

@@ -357,3 +357,23 @@ describe('paging', () => {
     expect(screen.getByTestId('paging-info')).toHaveTextContent('Showing 25 of 30 runs')
   })
 })
+
+describe('audit A6-5 and A6-10', () => {
+  test('ticked runs that a search hides are dropped from the selection', async () => {
+    render(<HistoryView />)
+    await screen.findByRole('table')
+    fireEvent.click(screen.getByRole('checkbox', { name: /Select baseline/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Select cancelled one/ }))
+    expect(screen.getByTestId('diff-count')).toHaveTextContent('2 of 2 selected')
+    fireEvent.change(screen.getByLabelText('Search symbol'), { target: { value: 'ZZZZ' } })
+    fireEvent.change(screen.getByLabelText('Search symbol'), { target: { value: 'SPY' } })
+    expect(screen.getByTestId('diff-count')).toHaveTextContent('0 of 2 selected')
+    expect(screen.getByRole('button', { name: 'Compare selected' })).toBeDisabled()
+  })
+
+  test('the search placeholder only promises what matching does', async () => {
+    render(<HistoryView />)
+    await screen.findByRole('table')
+    expect(screen.getByLabelText('Search symbol')).not.toHaveAttribute('placeholder', expect.stringMatching(/Apple/))
+  })
+})

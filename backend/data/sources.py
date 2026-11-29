@@ -6,6 +6,8 @@ SourceUnavailable / DataError for permanent ones. Retrying, cleaning and caching
 """
 from __future__ import annotations
 
+import re
+
 import os
 import threading
 import time
@@ -62,10 +64,17 @@ _twelvedata_bucket = TokenBucket(8)
 
 
 # ----------------------------------------------------------------------- yfinance
+# A US class share: letters, a dot, then class A or B, e.g. BRK.B. One-letter exchange suffixes such as
+# VOD.L or 7203.T are not matched, so they keep the dot Yahoo expects.
+_CLASS_SHARE = re.compile(r"^([A-Z]{1,5})\.([AB])$")
+
+
 def yf_symbol(symbol: str) -> str:
-    """BTC/USD -> BTC-USD (USDT/USDC quotes map to USD, which is what Yahoo lists)."""
+    """BTC/USD -> BTC-USD (USDT/USDC quotes map to USD, which is what Yahoo lists).
+    A one-letter class share maps to Yahoo's dash form (BRK.B -> BRK-B, BF.B -> BF-B); exchange
+    suffixes keep their dot because Yahoo lists them that way (VOD.L, 7203.T, SHOP.TO)."""
     if "/" not in symbol:
-        return symbol
+        return _CLASS_SHARE.sub(r"\1-\2", symbol)
     base, quote = symbol.split("/", 1)
     if quote in ("USDT", "USDC", "BUSD", "DAI"):
         quote = "USD"

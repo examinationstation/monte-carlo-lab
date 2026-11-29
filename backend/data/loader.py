@@ -10,7 +10,7 @@ import requests
 from core.types import PriceData
 
 from . import cache, clean, sources
-from .errors import DataError, InvalidRequest, RetryableSourceError, SourceUnavailable, UpstreamError
+from .errors import DataError, InvalidRequest, NoData, RetryableSourceError, SourceUnavailable, UpstreamError
 from .sample import SAMPLE_WARNING, make_sample
 from .symbols import classify
 
@@ -47,7 +47,7 @@ def _fetch_with_retries(source: str, symbol: str, start: date, end: date) -> pd.
         if attempt < len(BACKOFF_S):
             _sleep(BACKOFF_S[attempt])
     if last == "empty result":
-        raise DataError(f"no data returned for {symbol} between {start} and {end}")
+        raise NoData(f"no data returned for {symbol} between {start} and {end}")
     raise UpstreamError(f"{last} (gave up after {attempt + 1} attempt(s))")
 
 
@@ -128,7 +128,9 @@ def load_prices(symbol: str, start: date, end: date, source: str = "auto",
 
     if not_found and not blocked:
         # every source that could answer said it has no such symbol / no rows: do NOT invent data
-        raise DataError(f"unknown symbol {symbol} (tried {', '.join(order)}): " + " | ".join(errors))
+        raise NoData(f"unknown symbol {symbol} (tried {', '.join(order)}), or no trading data in "
+                     f"{start} to {end}, or the provider returned nothing (rate limit?): "
+                     + " | ".join(errors))
 
     lead = ("upstream data sources unavailable, using sample data instead: " if all_unavailable
             else "all real sources failed, using sample data instead: ")

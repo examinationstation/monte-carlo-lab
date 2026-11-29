@@ -5,6 +5,7 @@ import { useJob } from '../../api/useJob'
 import { useResultStore } from '../../state/resultStore'
 import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Section, Skeleton } from '../../components'
 import { plainWords } from '../../lib/words'
+import { friendlyError } from '../simulate/friendlyError'
 import { ForecastForm } from './ForecastForm'
 import { Results } from './Results'
 
@@ -62,7 +63,7 @@ export default function ForecastView() {
           Cancelled. Nothing was kept; adjust and run again.
         </Notice>
       )}
-      {job.status === 'error' && job.error && <ErrorState title="Forecast failed" detail={job.error.message} />}
+      {job.status === 'error' && job.error && <ErrorState title="Forecast failed" detail={friendlyError(job.error.message)} />}
       {job.status === 'idle' && (
         <EmptyState
           icon={TrendingUp}

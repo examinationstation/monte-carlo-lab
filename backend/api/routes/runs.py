@@ -32,6 +32,8 @@ def run_detail(run_id: str):
         raise HTTPException(404, f"run {run_id} not found")
     if row["status"] == "done" and row["result_json"]:
         return Response(content=row["result_json"], media_type="application/json")
+    if row["status"] == "done":  # done but no result stored (file removed by hand)
+        raise HTTPException(410, f"run {run_id} is done but its result file is missing")
     body = {"run_id": run_id, "status": row["status"], "kind": row["kind"]}
     if row["status"] in ("error", "cancelled") and row["result_json"]:
         body["message"] = json.loads(row["result_json"]).get("error")
@@ -48,6 +50,10 @@ def cancel_run(run_id: str):
     if row["status"] not in ("queued", "running"):
         return {"run_id": run_id, "status": row["status"], "cancelled": False}
     flagged = jobs.cancel(run_id)
+    if not flagged:
+        raise HTTPException(
+            409, f"run {run_id} cannot be cancelled: it is a synchronous run (no background job) "
+                 "or has just finished. Use background=true for runs you may want to stop.")
     return {"run_id": run_id, "status": row["status"], "cancelled": flagged}
 
 

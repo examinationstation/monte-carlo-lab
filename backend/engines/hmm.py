@@ -50,7 +50,7 @@ import numpy as np
 import pandas as pd
 
 from core.types import EngineResult, FitResult, ProgressFn, ppy_of
-from engines._util import check_returns, log_paths_to_price
+from engines._util import CONSTANT_WARNING, check_returns, is_near_constant, log_paths_to_price
 from engines.rng import Streams
 
 MAX_CHUNK_CELLS = 2_000_000
@@ -152,6 +152,8 @@ class HMM:
         n = int(r.size)
         X = (r * _PCT).reshape(-1, 1)
         warns: list[str] = []
+        if is_near_constant(r):
+            warns.append(f"hmm: {CONSTANT_WARNING}")
 
         cands = [2, 3] if self.n_states == "auto" else [int(self.n_states)]
         fits = {}

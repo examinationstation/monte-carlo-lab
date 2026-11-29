@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, RotateCcw, Settings2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { SimResult } from '../api/client'
 import { Badge, Field, Icon, IconButton, Plate } from '../components'
 import { minus } from '../lib/words'
@@ -17,7 +17,7 @@ export function compact(v: unknown): string {
   return s.length > 90 ? `${s.slice(0, 87)}…` : s
 }
 
-function ParamRow({ name, fitted, ppy, engine }: { name: string; fitted: unknown; ppy: number; engine: string }) {
+function ParamRow({ name, fitted, ppy, engine, exact = true }: { name: string; fitted: unknown; ppy: number; engine: string; exact?: boolean }) {
   const override = useSimStore((s) => s.overrides[name])
   const setOverride = useSimStore((s) => s.setOverride)
   const resetOverride = useSimStore((s) => s.resetOverride)
@@ -41,9 +41,11 @@ function ParamRow({ name, fitted, ppy, engine }: { name: string; fitted: unknown
     name === 'mu' ? `Daily, about ${minus((current * ppy * 100).toFixed(1))}% a year`
     : name === 'sigma' ? `Daily, about ${minus((current * Math.sqrt(ppy) * 100).toFixed(1))}% a year`
     : 'In daily units'
+  // The API echoes overridden values in result.params, so without a clean fit seen by the client the row is only "used in the last run".
+  const hint = exact ? helper : `${helper}. Value used in the last run`
   return (
     <div data-testid={`param-${name}`} className="min-w-0">
-      <Field label={`${label}${isOverride ? ' (override)' : ''}`} htmlFor={`param-${name}`} help={note?.help} hint={helper}>
+      <Field label={`${label}${isOverride ? ' (override)' : ''}`} htmlFor={`param-${name}`} help={note?.help} hint={hint}>
         <div className="flex gap-1.5">
           <input
             id={`param-${name}`}
@@ -66,7 +68,7 @@ function ParamRow({ name, fitted, ppy, engine }: { name: string; fitted: unknown
               icon={RotateCcw}
               variant="secondary"
               label={`Reset ${label}`}
-              tip={`Back to the fitted value ${minus(fmtNum(fitted))}`}
+              tip={`Back to the ${exact ? 'fitted value' : 'value used in the last run'} ${minus(fmtNum(fitted))}`}
               onClick={() => {
                 setDraft(null)
                 resetOverride(name)
@@ -89,6 +91,15 @@ export function EngineParams({ result }: { result: SimResult | undefined }) {
 
   // Only show params that belong to the current selection.
   const fresh = result && result.engine === engine && result.data.symbol.toUpperCase() === symbol.trim().toUpperCase()
+  // result.params holds the OVERRIDDEN values after an override run, so the true fit is remembered from the last
+  // run of the same engine and data made without overrides. The API does not return the unoverridden fit.
+  const fits = useRef<Record<string, Record<string, unknown>>>({})
+  const fitKey = fresh && result ? `${result.engine}|${JSON.stringify(result.request?.data ?? {})}` : null
+  if (fresh && result && fitKey) {
+    const used = (result.request as { engine_params?: Record<string, unknown> } | undefined)?.engine_params
+    if (!used || Object.keys(used).length === 0) fits.current[fitKey] = result.params
+  }
+  const fit = fitKey ? fits.current[fitKey] : undefined
   const keys = (info?.param_keys ?? []).filter((k) => fresh && k in result.params)
   const groups = groupParams(keys, engine)
 
@@ -121,7 +132,7 @@ export function EngineParams({ result }: { result: SimResult | undefined }) {
                 </div>
                 <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
                   {g.keys.map((k) => (
-                    <ParamRow key={`${result.run_id}-${k}`} name={k} fitted={result.params[k]} ppy={result.data.periods_per_year} engine={engine} />
+                    <ParamRow key={`${result.run_id}-${k}`} name={k} fitted={fit && k in fit ? fit[k] : result.params[k]} exact={!!fit && k in fit} ppy={result.data.periods_per_year} engine={engine} />
                   ))}
                 </div>
               </div>

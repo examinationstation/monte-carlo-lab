@@ -43,10 +43,11 @@ interface SymbolInputProps {
   /** When set (chip input), picking a hit or pressing Enter on free text commits the symbol. */
   onCommit?: (v: string) => void
   help?: string
+  error?: string | null
 }
 
 /** Free-text ticker box with best-effort /symbols autocomplete. The typed text is the value (no Enter needed). */
-function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, help }: SymbolInputProps) {
+function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, help, error }: SymbolInputProps) {
   const [hits, setHits] = useState<SymbolHit[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
@@ -84,7 +85,8 @@ function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, 
       onCommit(h.symbol)
       setSymbol('')
     } else {
-      justPicked.current = true
+      // Only armed when the text really changes: an equal value is a no-op and the effect that clears it never runs.
+      justPicked.current = h.symbol !== symbol
       setSymbol(h.symbol)
     }
     setOpen(false)
@@ -94,7 +96,7 @@ function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, 
   const showList = open && hits.length > 0
   return (
     <div className="relative min-w-0">
-      <Field label={label} help={help} htmlFor={id}>
+      <Field label={label} help={help} htmlFor={id} error={error}>
         <div className="relative">
           <Icon icon={Search} size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input
@@ -109,6 +111,7 @@ function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, 
             className="field num pl-9 font-semibold uppercase"
             value={symbol}
             onChange={(e) => {
+              justPicked.current = false
               setSymbol(e.target.value.toUpperCase())
               setOpen(true)
             }}
@@ -184,12 +187,20 @@ const CAP_TONE = (ok: boolean) => (ok ? 'up' : 'neutral') as 'up' | 'neutral'
 /** The Path Fan settings form (replaces the old command bar). Element ids (`cb-*`) are stable for tests and e2e. */
 export function SimForm({ onRun, running }: { onRun: () => void; running: boolean }) {
   const s = useSimStore()
-  const tooBig = s.n_paths * s.horizon > MAX_CELLS
   const engines = useEngines()
   const info = engines.find((e) => e.name === s.engine)
   const multi = s.engine === MULTI_ASSET_ENGINE || !!info?.multi_asset
+  // The API multiplies by the number of assets for multi asset engines.
+  const cells = s.n_paths * s.horizon * (multi ? 1 + s.copulaSymbols.length : 1)
+  const tooBig = cells > MAX_CELLS
+  const dupSymbol = multi && s.copulaSymbols.includes(s.symbol.trim().toUpperCase())
+  // The horizon box keeps a text draft so it can be cleared while typing; only a valid whole number reaches the store.
+  const [horizonDraft, setHorizonDraft] = useState<string | null>(null)
+  const horizonText = horizonDraft ?? String(s.horizon)
+  const horizonNum = Number(horizonText)
+  const horizonOk = horizonText.trim() !== '' && Number.isInteger(horizonNum) && horizonNum >= 1 && horizonNum <= HORIZON_MAX
   const needsSymbols = multi && s.copulaSymbols.length < 1
-  const canRun = !running && !tooBig && !needsSymbols
+  const canRun = !running && !tooBig && !needsSymbols && !dupSymbol && horizonOk
   const [draft, setDraft] = useState('')
   // Without a catalogue (loading / backend down) only gbm is offered.
   const options: { name: string; available: boolean; description?: string }[] =
@@ -233,14 +244,14 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
           </span>
           {tooBig && (
             <p role="alert" data-testid="size-hint" className="w-full text-xs text-warn">
-              Paths times horizon is {(s.n_paths * s.horizon).toLocaleString('en-US')}, which is over the limit of {MAX_CELLS.toLocaleString('en-US')}. Reduce the paths or the horizon.
+              Paths times horizon{multi ? ' times assets' : ''} is {cells.toLocaleString('en-US')}, which is over the limit of {MAX_CELLS.toLocaleString('en-US')}. Reduce the paths or the horizon.
             </p>
           )}
         </>
       }
     >
       <FormSection title="Setup" icon={SlidersHorizontal} help="What to simulate and how many paths. More paths are smoother but slower. The horizon is in trading days." min={200}>
-        <SymbolInput id="cb-symbol" label="Symbol" value={s.symbol} onChange={s.setSymbol} help="Ticker of the asset, for example SPY, Apple or Bitcoin." />
+        <SymbolInput id="cb-symbol" label="Symbol" value={s.symbol} onChange={s.setSymbol} help="Ticker of the asset, for example SPY, Apple or Bitcoin." error={dupSymbol ? 'This symbol is also in the extra symbols list. Remove it there or pick another one.' : null} />
         <Field className="lg:col-span-2" label="Engine" htmlFor="cb-engine" help="The simulation model. The card below explains what the selected one assumes.">
           <select
             id="cb-engine"
@@ -271,17 +282,22 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
             onChange={(e) => s.setNPaths(posToN(Number(e.target.value)))}
           />
         </Field>
-        <Field label="Horizon (days)" htmlFor="cb-horizon" help={`How many trading days ahead to simulate (1 to ${HORIZON_MAX.toLocaleString('en-US')}). About 252 trading days make a year.`}>
+        <Field label="Horizon (days)" htmlFor="cb-horizon" error={horizonOk ? null : `Enter a whole number of days from 1 to ${HORIZON_MAX.toLocaleString('en-US')}.`} help={`How many trading days ahead to simulate (1 to ${HORIZON_MAX.toLocaleString('en-US')}). About 252 trading days make a year.`}>
           <input
             id="cb-horizon"
             type="number"
             min={1}
             max={HORIZON_MAX}
             className="field num"
-            value={s.horizon}
+            value={horizonText}
+            aria-invalid={!horizonOk}
             onChange={(e) => {
-              const n = Math.floor(Number(e.target.value))
-              if (Number.isFinite(n) && n > 0) s.setHorizon(n)
+              setHorizonDraft(e.target.value)
+              const n = Number(e.target.value)
+              if (e.target.value.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= HORIZON_MAX) s.setHorizon(n)
+            }}
+            onBlur={() => {
+              if (horizonOk) setHorizonDraft(null)
             }}
           />
         </Field>

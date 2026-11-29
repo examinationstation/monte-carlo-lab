@@ -13,10 +13,19 @@ import {
 import type { SimResult } from '../api/client'
 import { MISSING, engineName, metricName, plainWords, sourceName } from '../lib/words'
 import { friendlyError } from './simulate/friendlyError'
+import { alignHistory, parseRegimes } from '../charts/regime/figures'
 import { useSimStore } from '../state/simStore'
 import type { SimRun } from './useSimulate'
 
 const CHART_H = 440
+
+/** Regimes panel history: states, dates and close prices cut to their common tail (same as the Regime view). */
+export function regimeHistory(reg: Record<string, unknown>, dates: string[], close: number[]) {
+  const info = parseRegimes(reg)
+  if (!info) return { historyDates: dates, historyClose: close, historyStates: reg.history_states }
+  const a = alignHistory(info, dates, close)
+  return { historyDates: a.dates, historyClose: a.close, historyStates: a.states }
+}
 
 /** Lazy: the 3D cloud (and its density maths) is only fetched when the toggle is used, so the 2D view's cost is unchanged. */
 const loadCloud = () => import('../charts/cloud/PathCloud')
@@ -190,9 +199,8 @@ function Result({ r }: { r: SimResult }) {
         : null,
       regime: has(reg)
         ? {
-            historyDates: r.history_dates ?? [],
-            historyClose: r.history_close ?? [],
-            historyStates: reg!.history_states,
+            // The API sends every fitted state but at most 500 prices: align all three on their common tail.
+            ...regimeHistory(reg!, r.history_dates ?? [], r.history_close ?? []),
             labels: reg!.labels,
             futureDates: r.future_dates,
             regimeShare: reg!.regime_share,

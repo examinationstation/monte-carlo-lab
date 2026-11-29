@@ -117,6 +117,22 @@ export function capFigure(fig: FigureJson, maxChars = MAX_FIGURE_CHARS): { figur
 
 const VIEW_STATE_KEYS = new Set(['uirevision', 'datarevision', 'editrevision', 'selectionrevision', 'width', 'height', 'autosize', 'dragmode', 'selections', 'selectdirection', 'activeselection'])
 
+/** Layout keys the theme decides (colours, fonts, backgrounds, gridlines). Dropped from the key so a theme toggle is not a new chart. */
+const THEME_KEYS = new Set([
+  'font', 'tickfont', 'titlefont', 'paper_bgcolor', 'plot_bgcolor', 'bgcolor', 'bordercolor', 'gridcolor', 'linecolor', 'zerolinecolor',
+  'hoverlabel', 'modebar', 'template', 'colorway', 'activecolor', 'spikecolor', 'tickcolor', 'color',
+])
+
+function stripTheme(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(stripTheme)
+  if (v && typeof v === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (!THEME_KEYS.has(k)) out[k] = stripTheme(x)
+    return out
+  }
+  return v
+}
+
 function stripViewState(layout: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(layout)) {
@@ -127,7 +143,7 @@ function stripViewState(layout: Record<string, unknown>): Record<string, unknown
       out[k] = rest
     } else out[k] = v
   }
-  return out
+  return stripTheme(out) as Record<string, unknown>
 }
 
 function canon(v: unknown): string {

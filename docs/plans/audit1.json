@@ -1,0 +1,25 @@
+{
+  "goal": "Every folder of the Omega Monte Carlo Lab is audited for hidden bugs, broken edge cases and silent failures; every CONFIRMED bug is fixed with the smallest clean change plus a regression test; all gates stay green (tsc, oxlint 0 errors, vitest, backend pytest fast tier and full, build, bundle, Playwright); a fresh verifier signs off; the user gets a report grouped by severity.",
+  "final_verify": [
+    "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run; npm run build; npm run check:bundle; npx playwright test",
+    "backend: .venv/Scripts/python.exe -m pytest (full)",
+    "git diff --stat shows only fixes, tests and docs"
+  ],
+  "waves": [
+    {
+      "wave": "A (audit, read-only)",
+      "tasks": [
+        { "id": "a1-backend-api-data", "title": "Audit backend api, jobs, store, data, core", "owns": ["docs/audit/a1-backend-api-data.md"], "reads": ["backend/api/**", "backend/core/**", "backend/data/**", "backend/tests/**"], "depends_on": [], "verify": "report written", "hard": true },
+        { "id": "a2-engines-metrics", "title": "Audit engines and metrics", "owns": ["docs/audit/a2-engines-metrics.md"], "reads": ["backend/engines/**", "backend/metrics/**", "backend/tests/**"], "depends_on": [], "verify": "report written", "hard": true },
+        { "id": "a3-models-backtest", "title": "Audit models, backtest, strategies_user", "owns": ["docs/audit/a3-models-backtest.md"], "reads": ["backend/models/**", "backend/backtest/**", "backend/strategies_user/**", "backend/tests/**"], "depends_on": [], "verify": "report written", "hard": true },
+        { "id": "a4-frontend-shell", "title": "Audit frontend shell, kit, gallery, state, api client, charts plumbing, home, workers", "owns": ["docs/audit/a4-frontend-shell.md"], "reads": ["frontend/src/App.tsx", "frontend/src/main.tsx", "frontend/src/components/**", "frontend/src/lib/**", "frontend/src/gallery/**", "frontend/src/state/**", "frontend/src/api/**", "frontend/src/charts/common.tsx", "frontend/src/charts/usePlotly.ts", "frontend/src/charts/plotTheme.ts", "frontend/src/charts/terrain/**", "frontend/src/views/home/**", "frontend/src/views/gallery/**", "frontend/src/views/Nav.tsx", "frontend/src/views/registry.tsx", "frontend/src/workers/**"], "depends_on": [], "verify": "report written", "hard": true },
+        { "id": "a5-frontend-sim-predict", "title": "Audit simulate, distribution, compare, convergence, regime, forecast views and charts", "owns": ["docs/audit/a5-frontend-sim-predict.md"], "reads": ["frontend/src/views/**", "frontend/src/charts/**"], "depends_on": [], "verify": "report written", "hard": true },
+        { "id": "a6-frontend-strategy-tooling", "title": "Audit backtest, optimiser, history, console views, e2e config and scripts", "owns": ["docs/audit/a6-frontend-strategy-tooling.md"], "reads": ["frontend/src/views/backtest/**", "frontend/src/views/optimiser/**", "frontend/src/views/history/**", "frontend/src/views/console/**", "frontend/src/charts/backtest/**", "frontend/src/charts/optimiser/**", "frontend/e2e/**", "frontend/playwright.config.ts", "frontend/vite.config.ts", "frontend/scripts/**", "scripts/**", "README.md", ".env.example"], "depends_on": [], "verify": "report written", "hard": true }
+      ]
+    },
+    {
+      "wave": "B (fix)",
+      "tasks": "Written after triage of wave A: one fixer per disjoint file set, recorded in docs/audit/FIXPLAN.md"
+    }
+  ]
+}

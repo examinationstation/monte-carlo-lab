@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import bisect
 import time
+from dataclasses import replace
 from datetime import date, timedelta
 from functools import lru_cache
 from typing import Any, Optional
@@ -50,7 +51,9 @@ def _http_from_data_error(e: Exception) -> HTTPException:
         return HTTPException(422, str(e))
     if isinstance(e, _UNAVAILABLE):
         return HTTPException(503, str(e))
-    return HTTPException(404, str(e))
+    if isinstance(e, data.NoData):
+        return HTTPException(404, str(e))
+    return HTTPException(422, str(e))  # bad frame / too few rows / bad prices: caller or data problem
 
 
 def load_or_http(symbol: str, start: date, end: date, source: str) -> PriceData:
@@ -180,7 +183,11 @@ def _load_multi(req: SimRequest, start: date, end: date):
     cal_class = "crypto" if mix == "crypto" else "equity"
     last_common = returns.index[-1]
     S0 = np.array([float(d.frame["adj_close"].loc[last_common]) for d in datas], dtype=float)
-    return datas[0], returns, S0, warns, last_common.date(), ppy, cal_class
+    primary = datas[0]
+    if any(d.is_sample for d in datas):  # A1-4: a SAMPLE companion must show the SAMPLE badge
+        parts = [f"{d.symbol}:{d.source}" for d in datas]
+        primary = replace(primary, is_sample=True, source="mixed (" + ", ".join(parts) + ")")
+    return primary, returns, S0, warns, last_common.date(), ppy, cal_class
 
 
 def _fit(engine, returns, ppy: int | None = None) -> FitResult:

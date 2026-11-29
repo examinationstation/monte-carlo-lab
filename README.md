@@ -28,12 +28,14 @@ On the first run the script creates `backend\.venv` (Python 3.12), installs `bac
 - Node.js LTS with npm (`npm ci` installs the frontend from the lockfile)
 - Microsoft Edge, only for the Playwright end-to-end tests
 
-## The 10 views
+## The 12 views
 
 Reach a view from the nav bar, the URL hash (`#/backtest`), or Alt+1 to Alt+0. Press `?` for shortcuts. The header shows an "API ok/offline" indicator (polls `/health` every 10 s); long simulations run in the background with progress and Cancel.
 
 | View | What it does |
 |---|---|
+| Home | The start page: what the lab does and a way into each view |
+| Gallery | Saved charts and snapshots, to look at again and compare |
 | Simulate | Path fan for one symbol under one of 13 engines, with a 3D path-cloud toggle |
 | Distribution | Terminal-price histogram and KDE, draggable VaR/CVaR lines, target and stop probability calculator |
 | Compare | Overlay fans from several engines, a tail-metric table, and calibration scores on history |

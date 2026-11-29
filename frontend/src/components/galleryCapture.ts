@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { addToGallery, galleryContentKey, setPinned, useGalleryItems } from '../gallery/store'
+import { addToGallery, galleryContentKey, isKeptForVisitOnly, setPinned, useGalleryItems } from '../gallery/store'
 import type { ChartCapture, GalleryOrigin, TableCapture } from '../gallery/types'
 import { plainWords } from '../lib/words'
 import { toast } from './Toast'
@@ -78,6 +78,7 @@ export function useChartGallery(body: RefObject<HTMLElement | null>, opts: Chart
   viewRef.current = view
   const lastData = useRef<unknown>(null)
   const lastKey = useRef<string | null>(null)
+  const lastMeta = useRef<string | null>(null)
   const [key, setKey] = useState<string | null>(null)
   const { items } = useGalleryItems()
   const item = key ? items.find((i) => i.contentKey === key) : undefined
@@ -106,10 +107,13 @@ export function useChartGallery(body: RefObject<HTMLElement | null>, opts: Chart
 
   const capture = useCallback(() => {
     const el = body.current?.querySelector<PlotlyEl>('.js-plotly-plot')
-    if (!el || lastData.current === el.data) return // a camera move or a resize: same data
+    const o0 = optsRef.current
+    const meta = `${o0.title}${o0.subtitle ?? ''}${o0.origin?.symbol ?? ''}${o0.origin?.runLabel ?? ''}${viewRef.current}`
+    if (!el || (lastData.current === el.data && lastMeta.current === meta)) return // a camera move or a resize: same data, same labels
     const c = build()
     if (!c) return
     lastData.current = el.data
+    lastMeta.current = meta
     const k = galleryContentKey(c)
     setKey(k)
     if (lastKey.current === k) return
@@ -159,6 +163,17 @@ export function useChartGallery(body: RefObject<HTMLElement | null>, opts: Chart
     }
   }, [body, capture, rebindKey])
 
+  // A new title, subtitle or origin on the same drawn data is a new capture (no redraw will announce it).
+  const metaSig = `${opts.title}|${opts.subtitle ?? ''}|${opts.origin?.symbol ?? ''}|${opts.origin?.runLabel ?? ''}`
+  const firstMeta = useRef(true)
+  useEffect(() => {
+    if (firstMeta.current) {
+      firstMeta.current = false
+      return
+    }
+    return idle(capture)
+  }, [metaSig, capture])
+
   const pinned = !!item?.pinned
   const toggle = useCallback(async () => {
     const c = build()
@@ -173,11 +188,15 @@ export function useChartGallery(body: RefObject<HTMLElement | null>, opts: Chart
       toast('The chart is still drawing. Try again in a moment.', 'info')
       return
     }
-    await addToGallery(c, { pin: true })
-    toast('Saved to your gallery.')
+    const saved = await addToGallery(c, { pin: true })
+    toast(saveMessage(saved?.id))
   }, [build, items, key])
 
   return { pinned, toggle, ready: key != null }
+}
+
+export function saveMessage(id: string | undefined): string {
+  return id && isKeptForVisitOnly(id) ? 'Saved for this visit only. This browser could not store it, so it will be gone after a reload.' : 'Saved to your gallery.'
 }
 
 export interface TableCaptureOptions {
@@ -212,7 +231,7 @@ export function useTableGallery(opts: TableCaptureOptions) {
     }
   }, [view])
   const [key, setKey] = useState<string | null>(null)
-  const sig = opts.rows ? `${opts.title}|${opts.rows.length}|${JSON.stringify(opts.rows.slice(0, 60))}` : ''
+  const sig = opts.rows ? `${opts.title}|${opts.subtitle ?? ''}|${opts.origin?.symbol ?? ''}|${opts.origin?.runLabel ?? ''}|${opts.columns.map((c) => `${c.key}:${c.label}`).join(',')}|${opts.rows.length}|${JSON.stringify(opts.rows.slice(0, 60))}` : ''
   useEffect(() => {
     const c = build()
     if (!c) return
@@ -231,8 +250,8 @@ export function useTableGallery(opts: TableCaptureOptions) {
       toast(existing.pinned ? 'Removed from your saved items.' : 'Saved to your gallery.')
       return
     }
-    await addToGallery(c, { pin: true })
-    toast('Saved to your gallery.')
+    const saved = await addToGallery(c, { pin: true })
+    toast(saveMessage(saved?.id))
   }, [build, items])
   return { pinned: !!item?.pinned, toggle, ready: key != null }
 }

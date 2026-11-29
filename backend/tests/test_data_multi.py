@@ -60,7 +60,7 @@ def test_load_many_second_symbol_fails_is_named(monkeypatch):
     monkeypatch.setattr(sources, "fetch_yfinance", fetch)
     with pytest.raises(DataError, match=r"^QQQ: yfinance: no data") as ei:
         data.load_many(["SPY", "QQQ"], date(2021, 1, 4), date(2021, 1, 29), source="yfinance")
-    assert type(ei.value) is DataError
+    assert type(ei.value) is data.NoData  # A1-7: empty range is NoData (404); other DataErrors are 422
 
 
 def test_equity_crypto_alignment_known_example():

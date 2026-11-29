@@ -6,7 +6,7 @@ import {
   Advanced, Button, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, Icon, InfoTip, JobProgress, NumberField, Notice, PageHeader, SampleBadge, Section,
   Skeleton, StatGrid, StatTile, TableCard, TextField, WarningList, CheckField, type ChartMode,
 } from '../../components'
-import { ApiError, api, type EngineInfo, type Forecast, type ForecastRequest, type SimRequest, type SimResult } from '../../api/client'
+import { ApiError, api, isRunStatusBody, type EngineInfo, type Forecast, type ForecastRequest, type SimRequest, type SimResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import { FanOverlay, engineColor } from '../../charts/compare/FanOverlay'
 import { VERDICT_TEXT, coverageSE, dmVerdict, engineMetrics } from '../../charts/compare/metrics'
@@ -16,6 +16,7 @@ import { detectWebGL } from '../../charts/usePlotly'
 import { useThemeTokens, type ThemeTokens } from '../../charts/plotTheme'
 import { MISSING, engineName, fmtDate, minus, modelName, plainWords } from '../../lib/words'
 import { friendlyError } from '../simulate/friendlyError'
+import { estimateSimulate, SYNC_MAX_SECONDS } from '../useSimulate'
 
 const MIN_ENGINES = 2
 const MAX_ENGINES = 5
@@ -26,6 +27,57 @@ type RunState = 'pending' | 'running' | 'done' | 'error' | 'cancelled'
 const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? MISSING : minus(`${(v * 100).toFixed(d)}%`))
 const px = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? MISSING : minus(v.toLocaleString('en-US', { maximumFractionDigits: 2 })))
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
+const wantsBackground = (e: unknown) => e instanceof ApiError && e.status === 422 && /background/i.test(e.message)
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => { clearTimeout(t); reject(new DOMException('Aborted', 'AbortError')) }, { once: true })
+  })
+
+/** Background run polled once a second until it ends. Cancel (abort) also cancels the job on the server. */
+export async function pollBackground(req: SimRequest, signal: AbortSignal | undefined, pollMs = 1000): Promise<SimResult> {
+  const acc = await api.simulateBackground(req, signal)
+  try {
+    for (;;) {
+      await sleep(pollMs, signal)
+      const r = await api.run<SimResult>(acc.run_id)
+      if (!isRunStatusBody(r)) return r as SimResult
+      if (r.status === 'done') return (await api.run<SimResult>(acc.run_id)) as SimResult
+      if (r.status === 'error') throw new ApiError(500, r.message || 'Run failed.')
+      if (r.status === 'cancelled') throw new DOMException('Cancelled', 'AbortError')
+    }
+  } catch (e) {
+    if (isAbort(e)) void api.cancelRun(acc.run_id).catch(() => {})
+    throw e
+  }
+}
+
+/** Gallery origin of the engine runs, read from the results themselves; the form values only fill in before any result. */
+export function runOriginOf(results: SimResult[], form: { symbol: string; nPaths: number; horizon: number }) {
+  const first = results[0]
+  return {
+    symbol: first?.data.symbol ?? form.symbol,
+    runLabel: `${results.map((r) => engineName(r.engine)).join(', ')}, ${(first?.n_paths ?? form.nPaths).toLocaleString('en-US')} paths, ${first?.horizon_days ?? form.horizon} days`,
+  }
+}
+
+/** Gallery origin of the calibration, read from the forecast that was run. */
+export function calOriginOf(fc: Forecast | undefined, form: { symbol: string; engines: string[] }) {
+  const engines = (fc?.request as { engines?: string[] } | undefined)?.engines ?? form.engines
+  return { symbol: fc?.data.symbol ?? form.symbol, runLabel: `Calibration of ${engines.map((e) => engineName(e)).join(', ')} against the random walk` }
+}
+
+/** Same sync or background choice as the Path Fan: estimate first, and a 422 "use background" switches over. */
+export async function simulateAuto(req: SimRequest, signal?: AbortSignal): Promise<SimResult> {
+  const est = await estimateSimulate(req, signal)
+  if (est.est_seconds > SYNC_MAX_SECONDS) return pollBackground(req, signal)
+  try {
+    return await api.simulate(req, signal)
+  } catch (e) {
+    if (wantsBackground(e)) return pollBackground(req, signal)
+    throw e
+  }
+}
 
 /** Plain-English explanations of every metric on this page. */
 const HELP = {
@@ -244,7 +296,7 @@ export default function CompareView() {
         display_paths: DISPLAY_PATHS,
       } as SimRequest
       try {
-        const r = await api.simulate(req, ctl.current.signal)
+        const r = await simulateAuto(req, ctl.current.signal)
         acc.push(r)
         setResults([...acc])
         setStates((s) => ({ ...s, [eng]: 'done' }))
@@ -279,12 +331,13 @@ export default function CompareView() {
   const varList = metrics.map((m) => m.var95).filter((v) => Number.isFinite(v))
   const varMin = varList.length ? Math.min(...varList) : null
   const varMax = varList.length ? Math.max(...varList) : null
-  const runOrigin = { symbol: sym, runLabel: `${results.map((r) => engineName(r.engine)).join(', ')}, ${(nPaths ?? 0).toLocaleString('en-US')} paths, ${horizon ?? 0} days` }
+  // Captions come from the runs that produced the results, not from the live form.
+  const runOrigin = runOriginOf(results, { symbol: sym, nPaths: nPaths ?? 0, horizon: horizon ?? 0 })
 
   const fc = job.status === 'done' ? job.result : undefined
   const calPoints = useMemo(() => (fc ? calibrationPoints(fc) : []), [fc])
   const disable3d = !webgl ? 'Needs WebGL' : !has3d(calPoints) ? 'Needs the band series from the API' : false
-  const calOrigin = { symbol: sym, runLabel: `Calibration of ${selected.map((e) => engineName(e)).join(', ')} against the random walk` }
+  const calOrigin = calOriginOf(fc, { symbol: sym, engines: selected })
 
   const tailColumns = [
     { key: 'engine', label: 'Engine' },

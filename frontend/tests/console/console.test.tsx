@@ -182,3 +182,13 @@ describe('console sections', () => {
     }
   })
 })
+
+describe('audit A6-4 verdict word', () => {
+  test('reads the Verdict line and whole words only', async () => {
+    const { verdictWord } = await import('../../src/views/console/index')
+    expect(verdictWord('# R\n\n**Verdict: PASS**\n| a | FAIL |', null)).toBe('PASS')
+    expect(verdictWord('Verdict: **FAIL**', 'PASS')).toBe('FAIL')
+    expect(verdictWord('', '| 1a | pytest | PASS | 106 tests, no failures |')).toBe('PASS')
+    expect(verdictWord('no verdict line', 'nothing')).toBeNull()
+  })
+})

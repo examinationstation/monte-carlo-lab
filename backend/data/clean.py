@@ -8,7 +8,7 @@ import pandas as pd
 
 from core.types import PRICE_COLUMNS
 
-from .errors import DataError
+from .errors import DataError, NoData
 
 JUMP_THRESHOLD = 0.5
 
@@ -30,7 +30,7 @@ def finalize(raw: pd.DataFrame, symbol: str, start: date, end: date) -> tuple[pd
     warnings: list[str] = []
     no_data = f"no data for {symbol} between {start} and {end}"
     if raw is None or len(raw) == 0:
-        raise DataError(no_data)
+        raise NoData(no_data)
 
     df = raw.copy()
     df.columns = [str(c).strip().lower().replace(" ", "_") for c in df.columns]
@@ -77,7 +77,7 @@ def finalize(raw: pd.DataFrame, symbol: str, start: date, end: date) -> tuple[pd
             warnings.append(f"dropped {n_bad} row(s) with non-positive open/high/low")
 
     if len(df) == 0:
-        raise DataError(no_data)
+        raise NoData(no_data)
     if (df["adj_close"] <= 0).any() or (df["close"] <= 0).any():
         raise DataError(f"non-positive price for {symbol} between {start} and {end}")
     if len(df) < 2:

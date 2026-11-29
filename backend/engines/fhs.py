@@ -45,10 +45,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from core.types import EngineResult, FitResult, ProgressFn
+from core.types import EngineResult, FitResult, ProgressFn, ppy_of
 from engines._arch import _single_thread
 from engines.garch import BOUNDARY_PERSISTENCE
-from engines._util import annualised, check_returns, log_paths_to_price
+from engines._util import (
+    VAR_CAP_DAILY, VAR_CAP_WARNING, annualised, check_returns, log_paths_to_price, ppy_from_fit,
+)
 from engines.rng import BLOCK, Streams, path_chunks
 
 MAX_CHUNK_CELLS = 2_000_000
@@ -141,8 +143,9 @@ class FHS:
         history = {
             "persistence": float(persistence),
             "long_run_vol_annualised": (
-                None if long_run_var is None else annualised(float(np.sqrt(long_run_var)), 252)
+                None if long_run_var is None else annualised(float(np.sqrt(long_run_var)), ppy_of(returns))
             ),
+            "periods_per_year": ppy_of(returns),
             "resid_skew": skew,
             "resid_kurtosis": exkurt,        # excess kurtosis (0 for a normal)
             "n_resid": int(z.size),
@@ -213,7 +216,7 @@ class FHS:
         warnings: list[str] = []
         if np.sqrt(s2_1) > HIGH_SIGMA_DAILY:
             warnings.append(
-                f"initial sigma={np.sqrt(s2_1):.4g} daily ≈ {annualised(np.sqrt(s2_1), 252):.0%} "
+                f"initial sigma={np.sqrt(s2_1):.4g} daily ≈ {annualised(np.sqrt(s2_1), ppy_from_fit(fit)):.0%} "
                 "annualised — unusually high; check units"
             )
         st = Streams(seed)
@@ -241,6 +244,10 @@ class FHS:
                 inc[:, t] = mu - 0.5 * s2 + e
                 s2 = omega + (alpha + gamma * (e < 0)) * (e * e) + beta * s2
                 np.maximum(s2, _VAR_FLOOR, out=s2)
+                if s2.max() > VAR_CAP_DAILY:
+                    np.minimum(s2, VAR_CAP_DAILY, out=s2)
+                    if VAR_CAP_WARNING not in warnings:
+                        warnings.append(f"fhs: {VAR_CAP_WARNING}")
             paths[a:b, 1:] = log_paths_to_price(S0, inc, warnings)
             var_paths[a:b, 1:] = v
             done += k

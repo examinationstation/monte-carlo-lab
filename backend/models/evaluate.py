@@ -21,7 +21,7 @@ import pandas as pd
 
 from core.types import DEFAULT_N_SAMPLES, ForecastOut, OriginRecord, ProgressFn
 
-from ._common import target_paths
+from ._common import cancel_hook, check_cancel, target_paths
 from .registry import get_model
 
 
@@ -55,7 +55,7 @@ def select_origins(n_rows: int, holdout_days: int, step: int, max_origins: int, 
 def rolling_origin(frame: pd.DataFrame, ppy: int, model_name: str, horizon: int, holdout_days: int,
                    step: int, n_samples: int = DEFAULT_N_SAMPLES, seed: int = 0, max_origins: int = 60,
                    model_options: dict | None = None, progress: ProgressFn | None = None,
-                   keep_samples: int = 500) -> list[OriginRecord]:
+                   keep_samples: int = 500, cancel=None) -> list[OriginRecord]:
     """Fit/predict a fresh model at each origin and attach the realised path.
 
     Every origin has a fully observed target (origin <= n_rows-1-horizon).
@@ -65,7 +65,16 @@ def rolling_origin(frame: pd.DataFrame, ppy: int, model_name: str, horizon: int,
     Records are ordered by origin. record.origin is frame.index[i]; actual is NaN beyond the end
     of the frame; samples are an evenly spaced subsample of at most `keep_samples` rows;
     fit_seconds times fit() only. Raises KeyError / NotImplementedError from get_model, and
-    ValueError if the frame leaves no valid origin."""
+    ValueError if the frame leaves no valid origin. `cancel` (callable -> bool) is polled before
+    every origin and, through the ambient hook, once per epoch inside deep-model training; when it
+    returns True backtest.Cancelled is raised."""
+    with cancel_hook(cancel):
+        return _rolling_origin(frame, ppy, model_name, horizon, holdout_days, step, n_samples, seed,
+                               max_origins, model_options, progress, keep_samples)
+
+
+def _rolling_origin(frame, ppy, model_name, horizon, holdout_days, step, n_samples, seed, max_origins,
+                    model_options, progress, keep_samples):
     opts = dict(model_options or {})
     h = int(horizon)
     probe = get_model(model_name, **opts)
@@ -77,6 +86,7 @@ def rolling_origin(frame: pd.DataFrame, ppy: int, model_name: str, horizon: int,
     records: list[OriginRecord] = []
     every = max(1, len(origins) // 50)
     for j, i in enumerate(origins):
+        check_cancel()
         train = frame.iloc[: i + 1]                                 # the ONLY rows the model sees
         model = get_model(model_name, **opts)
         t0 = time.perf_counter()

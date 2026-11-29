@@ -81,3 +81,46 @@ describe('grid editor in the Backtest Studio', () => {
     expect(screen.queryByTestId('grid-count')).toBeNull()
   })
 })
+
+describe('audit A6-1, A6-3, A6-7, A6-9', () => {
+  it('de-duplicates values and counts distinct combinations', async () => {
+    render(<BacktestView />)
+    await screen.findByRole('form', { name: 'Backtest settings' })
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'cpcv' } })
+    const fast = screen.getByTestId('grid-row-fast')
+    fireEvent.change(within(fast).getByLabelText('Add a value for Fast Window'), { target: { value: '10, 10, 20' } })
+    fireEvent.click(within(fast).getByRole('button', { name: 'Add to Fast Window' }))
+    expect(within(fast).getAllByRole('listitem').filter((li) => li.textContent === '10')).toHaveLength(1)
+    expect(screen.getByTestId('grid-count')).toHaveTextContent('1 parameter tuned, 2 combinations')
+  })
+  it('rejects non numbers, zero, negative windows and decimal commas with a message', () => {
+    const onChange = vi.fn()
+    render(<GridEditor value="{}" onChange={onChange} params={['fast']} defaults={{ fast: [10] }} />)
+    const box = screen.getByLabelText('Add a value for Fast Window')
+    for (const bad of ['abc', '0', '-3', '10, 0,5']) {
+      fireEvent.change(box, { target: { value: bad } })
+      fireEvent.click(screen.getByRole('button', { name: 'Add to Fast Window' }))
+      expect(screen.getByTestId('grid-error-fast')).toBeInTheDocument()
+    }
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.change(box, { target: { value: '15' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Fast Window' }))
+    expect(onChange).toHaveBeenCalledWith('{"fast":[15]}')
+  })
+  it('warns above the backend cap', () => {
+    const list = Array.from({ length: 50 }, (_, i) => i + 1)
+    render(<GridEditor value={JSON.stringify({ fast: list, slow: list })} onChange={() => undefined} params={['fast', 'slow']} />)
+    expect(screen.getByTestId('grid-too-big')).toHaveTextContent('2,500')
+  })
+  it('resets the grid when the strategy changes', async () => {
+    render(<BacktestView />)
+    await screen.findByRole('form', { name: 'Backtest settings' })
+    fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'cpcv' } })
+    const fast = screen.getByTestId('grid-row-fast')
+    fireEvent.change(within(fast).getByLabelText('Add a value for Fast Window'), { target: { value: '10' } })
+    fireEvent.click(within(fast).getByRole('button', { name: 'Add to Fast Window' }))
+    expect(screen.getByTestId('grid-count')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Strategy'), { target: { value: STRATEGIES[1].name } })
+    expect(screen.queryByTestId('grid-count')).toBeNull()
+  })
+})

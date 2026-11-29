@@ -429,8 +429,8 @@ export default function ConvergenceView() {
       </div>
       </Section>
       )}
-      <QmcVsMc base={base} engineInfo={info} />
-      <SeedStability base={base} />
+      <QmcVsMc key={`qmc-${lastSim.run_id}`} base={base} engineInfo={info} />
+      <SeedStability key={`seed-${lastSim.run_id}`} base={base} />
     </div>
   )
 }

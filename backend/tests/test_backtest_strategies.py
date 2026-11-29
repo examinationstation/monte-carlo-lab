@@ -34,9 +34,18 @@ def _pos(name, frame, **params):
 
 # ------------------------------------------------------------------ registry
 def test_names_cover_schema_literal():
+    # StrategyName is Annotated[Union[Literal[built-ins], str], validator] (audit A3-02: plugins may be named):
+    # every built-in literal must still be a registered strategy.
     from api.schemas import StrategyName
-    from typing import get_args
-    assert set(get_args(StrategyName)) <= set(registry.names())
+    from typing import Literal, get_args, get_origin
+
+    def literals(tp):
+        if get_origin(tp) is Literal:
+            return set(get_args(tp))
+        return set().union(*(literals(a) for a in get_args(tp))) if get_args(tp) else set()
+
+    builtins = {x for x in literals(StrategyName) if isinstance(x, str)}
+    assert builtins and builtins <= set(registry.names())
 
 
 def test_validate_params_fills_defaults_and_rejects_unknown():

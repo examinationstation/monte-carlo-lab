@@ -184,3 +184,19 @@ describe('lit 3D (Wave 9)', () => {
     expect(surf.lightposition).toEqual(surfaceLighting().lightposition)
   })
 })
+
+describe('audit A6-1 and A6-8', () => {
+  it('parseList de-duplicates and the cell count is distinct', async () => {
+    const { parseList } = await import('../../src/views/optimiser/space')
+    expect(parseList('10, 10, 20, 10')).toEqual([10, 20])
+    const rows = smaRows().map((r, i) => ({ ...r, list: i === 0 ? '10, 10, 20' : '100, 150' }))
+    expect(checkSpace(rows, 'grid').cells).toBe(4)
+  })
+  it('rejects a decimal bound on an integer parameter', () => {
+    const rows = smaRows().map((r) => ({ ...r, lo: '5.5', hi: '50.5' }))
+    const c = checkSpace(rows, 'random')
+    expect(c.ok).toBe(false)
+    expect(c.errors.fast).toMatch(/whole number/)
+    expect(checkSpace(rows.map((r) => ({ ...r, lo: '5', hi: '50' })), 'random').ok).toBe(true)
+  })
+})

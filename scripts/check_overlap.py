@@ -6,7 +6,6 @@ Usage: backend\\.venv\\Scripts\\python.exe scripts/check_overlap.py docs/plans/w
 """
 from __future__ import annotations
 
-import fnmatch
 import json
 import sys
 from pathlib import PurePosixPath
@@ -21,28 +20,56 @@ def clean(p: str) -> str:
     return p
 
 
-def static_prefix(p: str) -> PurePosixPath:
-    parts = []
-    for part in PurePosixPath(p).parts:
-        if GLOB_CHARS & set(part):
-            break
-        parts.append(part)
-    return PurePosixPath(*parts) if parts else PurePosixPath(".")
+def _segments(p: str) -> list:
+    """Segments of a pattern, where a trailing literal (a file or directory) owns
+    everything below it, so it gets an implicit trailing `**`."""
+    raw = p.replace("\\", "/").strip("/")
+    segs = [x for x in raw.split("/") if x not in ("", ".")]
+    if not segs or segs[-1] == "**" or not (GLOB_CHARS & set(segs[-1])):
+        if not segs or segs[-1] != "**":
+            segs.append("**")
+    return segs
+
+
+def _seg_meet(p: str, q: str) -> bool:
+    """True if some single path segment matches both glob segments (* and ?)."""
+    from functools import lru_cache
+
+    @lru_cache(maxsize=None)
+    def f(i: int, j: int) -> bool:
+        if i == len(p) and j == len(q):
+            return True
+        if i < len(p) and p[i] == "*" and (f(i + 1, j) or (j < len(q) and f(i, j + 1))):
+            return True
+        if j < len(q) and q[j] == "*" and (f(i, j + 1) or (i < len(p) and f(i + 1, j))):
+            return True
+        if i == len(p) or j == len(q) or p[i] == "*" or q[j] == "*":
+            return False
+        if p[i] in "?[" or q[j] in "?[" or p[i] == q[j]:
+            return f(i + 1, j + 1)
+        return False
+
+    return f(0, 0)
 
 
 def overlaps(a: str, b: str) -> bool:
-    a, b = clean(a), clean(b)
-    ga, gb = bool(GLOB_CHARS & set(a)), bool(GLOB_CHARS & set(b))
-    if not ga and not gb:
-        pa, pb = PurePosixPath(a), PurePosixPath(b)
-        return pa == pb or pa in pb.parents or pb in pa.parents
-    if ga and not gb:
-        return fnmatch.fnmatch(b, a) or PurePosixPath(b) in static_prefix(a).parents or PurePosixPath(b) == static_prefix(a)
-    if gb and not ga:
-        return overlaps(b, a)
-    # both globs: conservative - overlap if static prefixes nest
-    sa, sb = static_prefix(a), static_prefix(b)
-    return sa == sb or sa in sb.parents or sb in sa.parents
+    """Can some path match both patterns? `**` matches zero or more segments."""
+    sa, sb = _segments(a), _segments(b)
+    from functools import lru_cache
+
+    @lru_cache(maxsize=None)
+    def g(i: int, j: int) -> bool:
+        if i == len(sa) and j == len(sb):
+            return True
+        if i < len(sa) and sa[i] == "**" and (g(i + 1, j) or (j < len(sb) and g(i, j + 1))):
+            return True
+        if j < len(sb) and sb[j] == "**" and (g(i, j + 1) or (i < len(sa) and g(i + 1, j))):
+            return True
+        if i == len(sa) or j == len(sb) or sa[i] == "**" or sb[j] == "**":
+            return False
+        return _seg_meet(sa[i], sb[j]) and g(i + 1, j + 1)
+
+    return g(0, 0)
 
 
 def main(path: str) -> int:
@@ -50,7 +77,11 @@ def main(path: str) -> int:
         plan = json.load(f)
     bad = []
     for wave in plan["waves"]:
-        tasks = wave["tasks"]
+        tasks = wave.get("tasks")
+        if not isinstance(tasks, list):
+            print("NOTE: wave %s skipped: 'tasks' is not a list" % wave.get("wave"))
+            continue
+        tasks = [t for t in tasks if isinstance(t, dict)]
         for t in tasks:
             for k in ("id", "owns", "verify"):
                 if k not in t:

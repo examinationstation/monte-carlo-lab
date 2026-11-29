@@ -159,6 +159,16 @@ describe('Forecast view', () => {
     expect(err).toHaveTextContent('no data for ZZZZ')
   })
 
+  it('A5-10 shows a failed run in plain words, not with a raw field id', async () => {
+    mocks.forecast.mockRejectedValue(new ApiError(422, 'horizon_days: must be positive'))
+    render(<ForecastView />)
+    await screen.findByRole('checkbox', { name: /Drift/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    const err = await screen.findByTestId('error-state')
+    expect(err.textContent).not.toContain('horizon_days')
+    expect(err).toHaveTextContent('must be positive')
+  })
+
   it('shows Cancelled (not an error) when a running forecast is cancelled', async () => {
     mocks.forecast.mockImplementation(() => new Promise(() => {}))
     render(<ForecastView />)

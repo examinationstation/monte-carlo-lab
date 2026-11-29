@@ -44,8 +44,8 @@ import pandas as pd
 from scipy import optimize, stats
 from scipy.special import gammaln, kve
 
-from core.types import EngineResult, FitResult, ProgressFn
-from engines._util import annualised, check_returns, log_paths_to_price
+from core.types import EngineResult, FitResult, ProgressFn, ppy_of
+from engines._util import annualised, check_returns, log_paths_to_price, ppy_from_fit
 from engines._arch import _single_thread
 from engines.rng import BLOCK, Streams
 
@@ -103,13 +103,13 @@ def _check_run_args(S0, horizon: int, n_paths: int, antithetic: bool, qmc: bool,
 def _run(
     engine_name: str, params_used: dict[str, float], std: float, S0: float, horizon: int,
     n_paths: int, seed: int, increments: Callable[[Streams, int, int, np.ndarray], np.ndarray],
-    progress: ProgressFn | None,
+    progress: ProgressFn | None, ppy: int = 252,
 ) -> EngineResult:
     streams = Streams(seed)
     chunks, warnings, n = streams.normal_chunks("z", n_paths, horizon, False, False,
                                                 max_cells=MAX_CHUNK_CELLS)
     if std > HIGH_STD_DAILY:
-        warnings.append(f"{engine_name}: daily std {std:.4g} ≈ {annualised(std, 252):.0%} "
+        warnings.append(f"{engine_name}: daily std {std:.4g} ≈ {annualised(std, ppy):.0%} "
                         "annualised — unusually high; check units")
     paths = np.empty((n, horizon + 1), dtype=np.float32)
     paths[:, 0] = S0
@@ -246,7 +246,8 @@ class VarianceGamma:
                   "n_obs": int(r.size), "loglik": ll}
         history = {"method": method, "skew_fitted": float(sk_fit), "excess_kurtosis_fitted": float(ek_fit),
                    "skew_sample": skew, "excess_kurtosis_sample": exk, "loglik": ll,
-                   "mu_fitted": None if not np.isfinite(mu_fitted) else float(mu_fitted)}
+                   "mu_fitted": None if not np.isfinite(mu_fitted) else float(mu_fitted),
+                   "periods_per_year": ppy_of(returns)}
         return FitResult(params=params, state=None, history=history, warnings=warns)
 
     def simulate(self, fit: FitResult, S0, horizon: int, n_paths: int, seed: int,
@@ -279,7 +280,7 @@ class VarianceGamma:
             return G
 
         return _run("vg", {"mu": mu, "sigma": sigma, "nu": nu, "theta": theta}, std, S0, horizon,
-                    n_paths, seed, inc, progress)
+                    n_paths, seed, inc, progress, ppy_from_fit(fit))
 
 
 # --------------------------------------------------------------------------- NIG
@@ -345,7 +346,8 @@ class NIG:
         history = {"skew_fitted": float(sk), "excess_kurtosis_fitted": float(ek),
                    "skew_sample": float(stats.skew(r)), "excess_kurtosis_sample": float(stats.kurtosis(r)),
                    "loglik": ll,
-                   "mu_fitted": None if not np.isfinite(mu_fitted) else float(mu_fitted)}
+                   "mu_fitted": None if not np.isfinite(mu_fitted) else float(mu_fitted),
+                   "periods_per_year": ppy_of(returns)}
         return FitResult(params=params, state=None, history=history, warnings=warns)
 
     def simulate(self, fit: FitResult, S0, horizon: int, n_paths: int, seed: int,
@@ -376,4 +378,4 @@ class NIG:
             return X
 
         return _run("nig", {"mu": mu, "alpha": alpha, "beta": beta, "delta": delta}, std, S0,
-                    horizon, n_paths, seed, inc, progress)
+                    horizon, n_paths, seed, inc, progress, ppy_from_fit(fit))

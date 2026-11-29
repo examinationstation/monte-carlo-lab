@@ -74,17 +74,27 @@ export function useElapsedSeconds(running = true): number {
   return s
 }
 
-/** Calls `onEscape` on Escape while `active`. */
+/** Open layers in the order they opened; only the last one answers Escape. */
+const escapeLayers: symbol[] = []
+
+/** Calls `onEscape` on Escape while `active`. With several layers open (a dialog over a fullscreen chart), only the topmost reacts. */
 export function useEscape(active: boolean, onEscape: () => void) {
   const ref = useRef(onEscape)
   ref.current = onEscape
   useEffect(() => {
     if (!active) return
+    const me = Symbol('escape-layer')
+    escapeLayers.push(me)
     const h = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') ref.current()
+      if (e.key !== 'Escape' || escapeLayers[escapeLayers.length - 1] !== me) return
+      ref.current()
     }
     window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
+    return () => {
+      window.removeEventListener('keydown', h)
+      const i = escapeLayers.indexOf(me)
+      if (i >= 0) escapeLayers.splice(i, 1)
+    }
   }, [active])
 }
 

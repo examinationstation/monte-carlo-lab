@@ -62,6 +62,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
+from backtest import Cancelled
+
 from core.types import ForecastOut
 from metrics.forecast import crps_samples
 
@@ -189,6 +191,8 @@ class Ensemble:
         for n in self.members:
             try:
                 fitted[n] = get_model(n, **self.member_options.get(n, {})).fit(frame, self.ppy)
+            except Cancelled:
+                raise
             except Exception as exc:                     # noqa: BLE001 - any member failure drops it
                 self._fit_warnings.append(f"member {n} dropped (fit failed: {exc})")
         if not fitted:
@@ -241,6 +245,8 @@ class Ensemble:
                 recs[n] = {r.origin: r for r in rs if np.isfinite(r.actual[hw - 1])}
                 if not recs[n]:
                     raise ValueError("no calibration origins with an observed target")
+            except Cancelled:
+                raise
             except Exception as exc:                     # noqa: BLE001
                 warns.append(f"member {n} dropped (calibration failed: {exc})")
         if not recs:

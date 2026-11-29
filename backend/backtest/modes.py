@@ -117,17 +117,36 @@ def _score_matrix(R: np.ndarray, metric: str, ppy: int) -> np.ndarray:
     raise ValueError(f"unknown metric {metric!r}")
 
 
-def _select_best(R: np.ndarray, idx: np.ndarray, metric: str, ppy: int) -> int:
+def _select_best(R: np.ndarray, idx: np.ndarray, metric: str, ppy: int) -> Optional[int]:
     """Index of the config with the best `metric` over the rows `idx` of R (n, M) ONLY.
-    Undefined scores lose; ties go to the first config. (Tests spy on this function.)"""
+    Undefined scores lose; ties go to the first config. None when NO config has a defined
+    score (nothing is selected; callers stay flat and warn). (Tests spy on this function.)"""
     sc = _score_matrix(R[np.asarray(idx, dtype=np.int64)], metric, ppy)
+    if not np.isfinite(sc).any():
+        return None
     sc = np.where(np.isfinite(sc), sc, -np.inf)
     return int(np.argmax(sc))
 
 
+def _no_selection_warning(folds_none: list[int]) -> str:
+    return (f"fold(s) {sorted(set(folds_none))}: no config had a defined train score, so nothing was "
+            "selected and the strategy stays flat there (the training window is probably shorter "
+            "than the strategy warm-up, or the train returns are all flat)")
+
+
+def _unique(vals: list[Any]) -> list[Any]:
+    out: list[Any] = []
+    for v in vals:
+        if v not in out:
+            out.append(v)
+    return out
+
+
 def expand_grid(grid: dict[str, list[Any]]) -> list[dict[str, Any]]:
+    """Cartesian product. Repeated values of one parameter are collapsed (order kept): a repeated
+    value is the same configuration, not a new trial."""
     keys = list(grid)
-    return [dict(zip(keys, vals)) for vals in itertools.product(*(grid[k] for k in keys))]
+    return [dict(zip(keys, vals)) for vals in itertools.product(*(_unique(list(grid[k])) for k in keys))]
 
 
 def _strategy(strategy):
@@ -195,7 +214,8 @@ def _evaluate(frame, strategy, params, mp, *, costs, sizing, sizing_params, allo
 def _stitch(frame, TG: np.ndarray, assign: list[tuple[np.ndarray, int]]) -> pd.Series:
     t = np.zeros(len(frame))
     for rows, k in assign:
-        t[rows] = TG[rows, k]
+        if k is not None:                       # None = no selection: stay flat
+            t[rows] = TG[rows, k]
     return pd.Series(t, index=frame.index)
 
 
@@ -208,7 +228,7 @@ def _record(out: BacktestOut, sels: list[dict], folds: list[Fold], trials: _Tria
     (walk_forward with several refits per fold: the last selection in the fold)."""
     last: dict[int, dict] = {}
     for s in sels:
-        last[s["fold"]] = dict(trials.full[s["config"]])
+        last[s["fold"]] = dict(trials.full[s["config"]]) if s["config"] is not None else {}
     for f in folds:
         f.params = last.get(f.fold, {})
     out.meta["selections"] = sels
@@ -247,6 +267,7 @@ def _walk_forward(frame, strategy, params, mp, *, costs, sizing, sizing_params, 
     metric = mp["select_metric"]
     assign: list[tuple[np.ndarray, int]] = []
     sels: list[dict] = []
+    none_folds: list[int] = []
     for f in folds:
         a, b = int(f.test_idx[0]), int(f.test_idx[-1])
         for s in range(a, b + 1, refit):
@@ -255,15 +276,20 @@ def _walk_forward(frame, strategy, params, mp, *, costs, sizing, sizing_params, 
             lo = 0 if scheme == "anchored" else s - train_bars
             train = np.arange(lo, s - LABEL_SPAN, dtype=np.int64)       # never reaches row s
             k = _select_best(tr.R, train, metric, ppy)
+            if k is None:
+                none_folds.append(f.fold)
             rows = np.arange(s, e, dtype=np.int64)
             assign.append((rows, k))
-            sels.append({"fold": f.fold, "config": k, "params": dict(tr.cells[k]), "rows": (s, e)})
+            sels.append({"fold": f.fold, "config": k, "params": dict(tr.cells[k]) if k is not None else {},
+                         "rows": (s, e)})
         _prog(progress, 60 + 30.0 * (f.fold + 1) / len(folds), f"fold {f.fold + 1}/{len(folds)}")
     start = int(folds[0].test_idx[0])
     target = _stitch(frame, tr.TG, assign)
     main = _stitched_run(frame, target, start, costs=costs, ppy=ppy, asset_class=asset_class,
                          allow_short=allow_short)
     _record(main, sels, folds, tr)
+    if none_folds:
+        warns.append(_no_selection_warning(none_folds))
     net = main.returns.to_numpy()
     fold_sh = [_sharpe(net[f.test_idx - start], ppy) for f in folds]
     return ModeResult(main=main, folds=folds, fold_sharpes=fold_sh, trials=tr.matrix(), warnings=warns)
@@ -278,17 +304,22 @@ def _purged_kfold(frame, strategy, params, mp, *, costs, sizing, sizing_params, 
     folds = splits.purged_kfold(n, int(mp["n_splits"]), int(mp["embargo_bars"]))
     metric = mp["select_metric"]
     assign, sels = [], []
+    none_folds: list[int] = []
     for f in folds:
         _check(cancel)
         k = _select_best(tr.R, f.train_idx, metric, ppy)
+        if k is None:
+            none_folds.append(f.fold)
         assign.append((f.test_idx, k))
-        sels.append({"fold": f.fold, "config": k, "params": dict(tr.cells[k]),
+        sels.append({"fold": f.fold, "config": k, "params": dict(tr.cells[k]) if k is not None else {},
                      "rows": (int(f.test_idx[0]), int(f.test_idx[-1]) + 1)})
         _prog(progress, 60 + 30.0 * (f.fold + 1) / len(folds), f"fold {f.fold + 1}/{len(folds)}")
     target = _stitch(frame, tr.TG, assign)
     main = _stitched_run(frame, target, 0, costs=costs, ppy=ppy, asset_class=asset_class,
                          allow_short=allow_short)
     _record(main, sels, folds, tr)
+    if none_folds:
+        warns.append(_no_selection_warning(none_folds))
     net = main.returns.to_numpy()
     fold_sh = [_sharpe(net[f.test_idx], ppy) for f in folds]
     return ModeResult(main=main, folds=folds, fold_sharpes=fold_sh, trials=tr.matrix(), warnings=warns)
@@ -304,16 +335,19 @@ def _cpcv(frame, strategy, params, mp, *, costs, sizing, sizing_params, allow_sh
     folds, paths = splits.cpcv(n, N, int(mp["n_test_groups"]), int(mp["embargo_bars"]))
     groups = np.array_split(np.arange(n, dtype=np.int64), N)       # same partition as splits.cpcv
     metric = mp["select_metric"]
-    chosen: list[int] = []
+    chosen: list[Optional[int]] = []
     sels, fold_sh = [], []
+    none_folds: list[int] = []
     for f in folds:
         _check(cancel)
         k = _select_best(tr.R, f.train_idx, metric, ppy)
         chosen.append(k)
-        sels.append({"fold": f.fold, "config": k, "params": dict(tr.cells[k]),
+        if k is None:
+            none_folds.append(f.fold)
+        sels.append({"fold": f.fold, "config": k, "params": dict(tr.cells[k]) if k is not None else {},
                      "rows": tuple(int(g) for g in f.test_groups)})
         # per-split OOS Sharpe of the SELECTED config's own series on the test rows
-        fold_sh.append(_sharpe(tr.R[f.test_idx, k], ppy))
+        fold_sh.append(_sharpe(tr.R[f.test_idx, k], ppy) if k is not None else None)
         _prog(progress, 60 + 20.0 * (f.fold + 1) / len(folds), f"split {f.fold + 1}/{len(folds)}")
     path_sharpes: list[float] = []
     main = None
@@ -331,6 +365,8 @@ def _cpcv(frame, strategy, params, mp, *, costs, sizing, sizing_params, allow_sh
         _prog(progress, 80 + 18.0 * (pi + 1) / len(paths), f"path {pi + 1}/{len(paths)}")
     _record(main, sels, folds, tr)
     main.meta["n_paths"] = len(paths)
+    if none_folds:
+        warns.append(_no_selection_warning(none_folds))
     return ModeResult(main=main, folds=folds, fold_sharpes=fold_sh, sharpe_distribution=path_sharpes,
                       sharpe_distribution_kind="cpcv_paths",
                       trials=tr.matrix(), warnings=warns)

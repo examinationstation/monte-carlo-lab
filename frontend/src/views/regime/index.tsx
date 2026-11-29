@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarClock, Gauge, Layers, Radar, RefreshCw, Repeat2, Shuffle, Table2, Timer, TriangleAlert, Waves } from 'lucide-react'
-import { api, ApiError, type SimRequest } from '../../api/client'
+import { api, type SimRequest, type SimResult } from '../../api/client'
+import { useJob } from '../../api/useJob'
+import { estimateSimulate, SYNC_MAX_SECONDS } from '../useSimulate'
 import {
   Button, ChartCard, EmptyState, ErrorState, Icon, InfoTip, JobProgress, PageHeader, SampleBadge, Section, StatGrid, StatTile, TableCard, WarningList, type ChartMode,
 } from '../../components'
@@ -57,10 +59,7 @@ const SampleBanner = () => (
 export default function RegimeView() {
   const lastSim = useResultStore((s) => s.lastSim)
   const setLastSim = useResultStore((s) => s.setLastSim)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<ApiError | null>(null)
   const [mode, setMode] = useState<ChartMode>('2d')
-  const ctl = useRef<AbortController | null>(null)
   const camera = useRef<HTMLDivElement | null>(null)
   const tokens = useThemeTokens()
   const webgl = useMemo(() => detectWebGL(), [])
@@ -73,23 +72,26 @@ export default function RegimeView() {
   const ppy = lastSim?.data.periods_per_year ?? 252
   const cloud = useMemo(() => (history ? regimeCloud(history, ppy) : []), [history, ppy])
 
-  const runHmm = async () => {
-    if (!lastSim) return
-    ctl.current?.abort()
-    const c = new AbortController()
-    ctl.current = c
-    setBusy(true)
-    setError(null)
-    try {
-      const r = await api.simulate(hmmRequest(lastSim.request as SimRequest), c.signal)
-      setLastSim(r)
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setError(e instanceof ApiError ? e : new ApiError(0, e instanceof Error ? e.message : String(e)))
-    } finally {
-      setBusy(false)
-    }
+  // Same estimate, sync or background path as the Path Fan, so a big last run does not hit a permanent 422.
+  const job = useJob<SimRequest, SimResult>({
+    estimate: estimateSimulate,
+    run: api.simulate,
+    runBackground: api.simulateBackground,
+    fetchResult: (id) => api.run<SimResult>(id) as Promise<SimResult>,
+    label: 'Regimes',
+    syncMaxSeconds: SYNC_MAX_SECONDS,
+  })
+  const busy = job.status === 'estimating' || job.status === 'running' || job.status === 'cancelling'
+  const error = job.status === 'error' ? job.error : null
+  const { result: jobResult } = job
+  useEffect(() => {
+    if (jobResult) setLastSim(jobResult)
+  }, [jobResult, setLastSim])
+  const runHmm = () => {
+    if (!lastSim || busy) return
+    void job.start(hmmRequest(lastSim.request as SimRequest))
   }
-  const cancel = () => ctl.current?.abort()
+  const cancel = () => job.cancel()
 
   const goSimulate = () => {
     location.hash = '#/simulate'
@@ -111,7 +113,7 @@ export default function RegimeView() {
 
   const sampleBadge = lastSim.data.is_sample ? <SampleBadge /> : undefined
   const progress = busy && (
-    <JobProgress label="Regimes" pct={null} stage="Fitting the regimes and simulating" onCancel={cancel} />
+    <JobProgress label="Regimes" pct={job.runId ? job.progress.pct : null} stage={job.runId && job.progress.stage ? job.progress.stage : 'Fitting the regimes and simulating'} onCancel={cancel} />
   )
 
   if (!info) {
@@ -119,13 +121,16 @@ export default function RegimeView() {
       <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <PageHeader view="regime" chips={sampleBadge} />
         {progress}
-        {error && <ErrorState title="The regime run failed" detail={friendlyError(error.message)} onRetry={() => void runHmm()} />}
-        <EmptyState
-          icon={Radar}
-          title="The last run did not use the Hidden Markov Regimes engine"
-          hint={`Regimes come from the Hidden Markov Regimes engine only; the last run used ${engineName(lastSim.engine)}. Run the same symbol (${lastSim.data.symbol}) with that engine to see the regimes. The result becomes the current simulation.`}
-          actions={[{ label: `Run Hidden Markov Regimes on ${lastSim.data.symbol}`, icon: Waves, onClick: () => void runHmm() }]}
-        />
+        {error && <ErrorState title="The regime run failed" detail={friendlyError(error.message)} onRetry={() => runHmm()} />}
+        {/* Hidden while a run is in flight: a second click would restart it (A5-6). */}
+        {!busy && (
+          <EmptyState
+            icon={Radar}
+            title="The last run did not use the Hidden Markov Regimes engine"
+            hint={`Regimes come from the Hidden Markov Regimes engine only; the last run used ${engineName(lastSim.engine)}. Run the same symbol (${lastSim.data.symbol}) with that engine to see the regimes. The result becomes the current simulation.`}
+            actions={[{ label: `Run Hidden Markov Regimes on ${lastSim.data.symbol}`, icon: Waves, onClick: () => runHmm() }]}
+          />
+        )}
       </div>
     )
   }
@@ -156,14 +161,14 @@ export default function RegimeView() {
         view="regime"
         chips={sampleBadge}
         actions={
-          <Button icon={RefreshCw} loading={busy} onClick={() => void runHmm()}>
+          <Button icon={RefreshCw} loading={busy} onClick={() => runHmm()}>
             Run the regimes again
           </Button>
         }
       />
       {isSample && <SampleBanner />}
       {progress}
-      {error && <ErrorState title="The regime run failed" detail={friendlyError(error.message)} onRetry={() => void runHmm()} />}
+      {error && <ErrorState title="The regime run failed" detail={friendlyError(error.message)} onRetry={() => runHmm()} />}
 
       <Section id="regime-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-5">
       <p className="text-sm text-muted" data-testid="regime-heading">

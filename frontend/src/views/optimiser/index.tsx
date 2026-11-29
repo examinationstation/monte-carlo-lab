@@ -97,6 +97,8 @@ export default function OptimiserView() {
 
   const check = useMemo(() => checkSpace(rows, method), [rows, method])
   const searched = rows.filter((r) => r.search).map((r) => r.name)
+  const xEff = searched.includes(xParam) ? xParam : ''
+  const yEff = searched.includes(yParam) ? yParam : ''
   const busy = job.status === 'estimating' || job.status === 'running' || job.status === 'cancelling'
   const symbolOk = symbol.trim() !== ''
   const numbersOk = oos != null && oos >= 0 && oos <= 0.7 && nTrials != null && nTrials >= 1 && (method === 'grid' || (nIter != null && nIter >= 1 && nIter <= 2000))
@@ -113,8 +115,8 @@ export default function OptimiserView() {
       method,
       ...(method === 'grid' ? {} : { n_iter: nIter! }),
       objective,
-      ...(xParam ? { x_param: xParam } : {}),
-      ...(yParam ? { y_param: yParam } : {}),
+      ...(xEff ? { x_param: xEff } : {}),
+      ...(yEff ? { y_param: yEff } : {}),
       oos_fraction: oos!,
       costs: { commission_bps: commission ?? 0, slippage_bps: slippage ?? 0, spread_bps: spread ?? 0, impact_coef: impact ?? 0, borrow_bps_annual: borrow ?? 0, funding_bps_daily: funding ?? 0, notional: notional && notional > 0 ? notional : 100000 },
     } as OptimiseRequest

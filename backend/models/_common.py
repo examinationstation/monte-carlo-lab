@@ -19,12 +19,38 @@ LAST (after everything that can raise).
 """
 from __future__ import annotations
 
-from typing import Any
+import contextlib
+import contextvars
+from typing import Any, Callable, Optional
 
 import numpy as np
 import pandas as pd
 
 from core.types import FORECAST_QUANTILES, ForecastOut
+
+# Ambient cancel hook: rolling_origin(cancel=...) installs it, long fits (deep models, per epoch)
+# and nested rolling_origin calls (ensemble calibration) poll it. Raises backtest.Cancelled.
+_CANCEL: contextvars.ContextVar[Optional[Callable[[], bool]]] = contextvars.ContextVar("model_cancel", default=None)
+
+
+def check_cancel() -> None:
+    fn = _CANCEL.get()
+    if fn is not None and fn():
+        from backtest import Cancelled
+        raise Cancelled("cancelled")
+
+
+@contextlib.contextmanager
+def cancel_hook(fn: Optional[Callable[[], bool]]):
+    """Install `fn` as the ambient cancel hook (None keeps an already installed one)."""
+    if fn is None:
+        yield
+        return
+    tok = _CANCEL.set(fn)
+    try:
+        yield
+    finally:
+        _CANCEL.reset(tok)
 from core.types import log_returns as _price_log_returns
 
 

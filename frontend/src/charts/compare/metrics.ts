@@ -13,9 +13,9 @@ export interface EngineMetrics {
   annVol: number | null
 }
 
-/** Annualised vol from the pooled daily log returns of display_paths (252 equity / 365 crypto). */
+/** Annualised vol from the pooled daily log returns of display_paths (the run's periods_per_year: 252 equity, 365 crypto). */
 export function annualisedVol(r: SimResult): number | null {
-  const ppy = r.data.asset_class === 'crypto' ? 365 : 252
+  const ppy = r.data.periods_per_year > 0 ? r.data.periods_per_year : r.data.asset_class === 'crypto' ? 365 : 252
   let n = 0
   let s = 0
   let ss = 0
