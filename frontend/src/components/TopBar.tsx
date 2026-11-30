@@ -456,18 +456,18 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
         ref={headerRef}
         data-testid="top-bar"
         data-compact={compact}
-        className={`nav-shell mx-auto flex max-w-[1320px] items-center gap-1.5 pl-3 pr-2 sm:pl-4 sm:pr-3 ${compact ? 'h-14' : 'h-16'} transition-[height] duration-200`}
+        className={`nav-shell mx-auto flex max-w-[1480px] items-center gap-1.5 pl-3 pr-2 sm:pl-4 sm:pr-3 ${compact ? 'h-14' : 'h-16'} transition-[height] duration-200`}
       >
         <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className="mr-1 shrink-0 rounded-full no-underline">
-          <span className="hidden min-[1536px]:inline">
+          <span className="hidden min-[1680px]:inline">
             <Brand />
           </span>
-          <span className="min-[1536px]:hidden">
+          <span className="min-[1680px]:hidden">
             <Brand compact />
           </span>
         </a>
         {!narrow && (
-          <nav aria-label="Views" className="flex min-w-0 items-center gap-0.5">
+          <nav aria-label="Views" className="flex shrink-0 items-center gap-0.5">
             {link('home', 'Home')}
             {MENU_GROUPS.map((g) => {
               const on = open === g
@@ -516,11 +516,11 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             type="button"
             onClick={onPalette}
             aria-label="Open command palette"
-            className="btn btn-sm gap-2 text-muted max-[1535px]:size-9 max-[1535px]:min-h-9 max-[1535px]:px-0"
+            className="btn btn-sm gap-2 text-muted max-[1679px]:size-9 max-[1679px]:min-h-9 max-[1679px]:px-0"
           >
             <Icon icon={Search} size={15} />
-            <span className="hidden min-[1536px]:inline">Search</span>
-            <span className="kbd hidden min-[1536px]:inline">Ctrl K</span>
+            <span className="hidden min-[1680px]:inline">Search</span>
+            <span className="kbd hidden min-[1680px]:inline">Ctrl K</span>
           </button>
           <span className="hidden min-[1100px]:inline-flex">
             <ApiHealth />
