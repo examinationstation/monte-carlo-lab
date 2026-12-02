@@ -13,6 +13,9 @@ import { snapshotHash, snapshotKey } from './snapshot-hash.mjs'
 const OUT = path.resolve('.snapshot')
 const APP = 'http://localhost:5173'
 
+// Runs created from here on belong to this recording; prune-snapshot.mjs keeps only those.
+const STARTED = new Date().toISOString()
+const uiRuns = new Set()
 fs.rmSync(OUT, { recursive: true, force: true })
 fs.mkdirSync(OUT, { recursive: true })
 let saved = 0
@@ -29,7 +32,10 @@ page.on('response', async (res) => {
   if (!u.pathname.startsWith('/api/')) return
   const req = res.request()
   try {
-    save(req.method(), u.pathname.slice(4) + u.search, req.postData(), res.status(), await res.json())
+    const p = u.pathname.slice(4) + u.search
+    const m = /^\/runs\/([^/?]+)$/.exec(u.pathname.slice(4))
+    if (m) uiRuns.add(decodeURIComponent(m[1])) // a run the pages opened: prune-snapshot.mjs must keep it
+    save(req.method(), p, req.postData(), res.status(), await res.json())
   } catch { /* non-JSON answers are not needed */ }
 })
 const view = (id) => page.locator(`[data-view="${id}"]`)
@@ -96,7 +102,7 @@ await step('run details', async () => {
     const res = await page.request.get(`${APP}/api/runs/${encodeURIComponent(id)}`)
     if (res.ok()) save('GET', `/runs/${encodeURIComponent(id)}`, null, res.status(), await res.json())
   }
-  fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ recorded: new Date().toISOString().slice(0, 10), runs: list.length }))
+  fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify({ recorded: new Date().toISOString().slice(0, 10), started: STARTED, uiRuns: [...uiRuns], runs: list.length }))
 })
 await browser.close()
 console.log(`saved ${saved} answers to ${OUT}`)
