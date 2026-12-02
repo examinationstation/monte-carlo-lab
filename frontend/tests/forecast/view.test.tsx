@@ -124,15 +124,15 @@ describe('Forecast view', () => {
     expect(within(board).getByRole('columnheader', { name: 'Coverage of the 90 percent band (expected 0.90)' })).toBeInTheDocument()
     expect(within(board).getByRole('columnheader', { name: 'Lower score than Random Walk' })).toBeInTheDocument()
     expect(within(board).queryByRole('columnheader', { name: 'Beats RW' })).toBeNull()
-    expect(screen.getByText('Lower score alone is not evidence; see the Diebold Mariano test.')).toBeInTheDocument()
+    expect(screen.getByText(/Lower score alone is not evidence; see the Diebold Mariano test\./)).toBeInTheDocument() // now in the table's info tip
     expect(screen.getByTestId('significance-summary')).toHaveTextContent('0.05/3 = 0.0167')
 
     expect(screen.getByTestId('conformal-table')).toHaveTextContent('applied to 4 of 25 origins')
     expect(screen.getByTestId('pit-chart')).toBeInTheDocument()
     expect(screen.getByTestId('crps-horizon')).toBeInTheDocument()
     expect(screen.getAllByLabelText('Export PNG').length).toBeGreaterThanOrEqual(3)
-    expect(screen.getByLabelText('Export Full results table CSV')).toBeInTheDocument()
-    expect(screen.getByLabelText('Export Full results table PNG')).toBeInTheDocument()
+    expect(screen.getByLabelText('Export Full results CSV')).toBeInTheDocument()
+    expect(screen.getByLabelText('Export Full results PNG')).toBeInTheDocument()
   })
 
   it('drill-down pages through /origins for the selected model', async () => {
@@ -212,7 +212,8 @@ describe('Forecast view (Wave 8 redesign)', () => {
       expect(screen.getByRole('group', { name: `${g} models` })).toBeInTheDocument()
     }
     const deep = screen.getByRole('group', { name: 'Deep learning models' })
-    expect(within(deep).getAllByText('slower: trains at every origin').length).toBeGreaterThanOrEqual(1) // gru is available
+    expect(within(deep).getAllByText('slow').length).toBeGreaterThanOrEqual(1) // gru is available: a badge on the card
+    expect(screen.getAllByText('slower: trains at every origin').length).toBeGreaterThanOrEqual(1) // the reason is in the info tip
     expect(within(deep).getByRole('checkbox', { name: 'LSTM Neural Network' })).toBeDisabled()
     expect(within(deep).getByText(/unavailable: needs torch/)).toBeInTheDocument()
     expect(screen.queryByTestId('deep-note')).toBeNull()

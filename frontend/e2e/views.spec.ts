@@ -95,7 +95,7 @@ test.describe('after a GBM simulation', () => {
     // Convergence: SE chart.
     await goHash(page, 'convergence')
     const conv = view(page, 'convergence')
-    const se = conv.getByRole('region', { name: /^Standard error against the number of paths/ })
+    const se = conv.getByRole('region', { name: /^Standard error by paths/ })
     await expect(se).toBeVisible()
     await expectPlots(se)
 

@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from 'lucide-react'
-import { Icon, TextField } from '../../components'
+import { Icon, InfoTip, TextField } from '../../components'
 import { paramLabel } from '../backtest/catalog'
 import { MAX_GRID_CELLS, MAX_SPACE_PARAMS, checkSpace, type Method, type ParamRow } from './space'
 
@@ -17,13 +17,15 @@ export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; meth
       <legend className="flex items-center gap-2 text-sm font-semibold">
         <Icon icon={SlidersHorizontal} size={16} className="text-accent" />
         Search space
+        <InfoTip
+          text={`${
+            method === 'grid'
+              ? 'Grid Search: list the values to try for each searched parameter, separated by commas.'
+              : 'Random and Adaptive Search: give a range from a low value to a high value for each searched parameter.'
+          } Parameters that are not searched use the base value.`}
+          label="About the search space"
+        />
       </legend>
-      <p className="text-xs text-muted">
-        {method === 'grid'
-          ? 'Grid Search: list the values to try for each searched parameter, separated by commas.'
-          : 'Random and Adaptive Search: give a range from a low value to a high value for each searched parameter.'}{' '}
-        Parameters that are not searched use the base value below.
-      </p>
       {rows.length === 0 && <p className="text-sm text-muted">No parameters for this strategy.</p>}
       <div className="grid min-w-0 gap-2.5">
         {rows.map((r) => {

@@ -67,7 +67,7 @@ async function checkView(page: Page, id: ViewId, theme: Theme, width: number) {
   expect(await page.locator('html').getAttribute('data-theme'), `${label}: theme attribute`).toBe(theme)
   await expect(page.locator(`[data-view="${id}"] h1`).first(), `${label}: h1`).toBeVisible()
   await noHorizontalScroll(page, label)
-  // The disclaimer: the global footer is on every view; Home also carries it in the page itself.
+  // The disclaimer: the global footer says Not investment advice on every view.
   await expect(page.getByText(/not investment advice/i).first(), `${label}: disclaimer`).toBeVisible()
 }
 
@@ -113,7 +113,7 @@ test.describe('subset at 768 and 1280 px, both themes', () => {
 })
 
 test.describe('disclaimer on every view', () => {
-  test('each view shows "not investment advice" inside the page itself, not only in the footer', async ({ page }) => {
+  test('each view carries a disclaimer inside the page itself (the Research only pill) and the footer says not investment advice', async ({ page }) => {
     await backendReady(page)
     await page.setViewportSize({ width: 1280, height: HEIGHT })
     await page.goto('/#/home')
@@ -121,7 +121,8 @@ test.describe('disclaimer on every view', () => {
       await page.evaluate((v) => { location.hash = `/${v}` }, id)
       const v = page.locator(`[data-view="${id}"]`)
       await expect(v).toBeVisible()
-      await expect(v.getByText(/not investment advice/i).first(), `${id}: in-view disclaimer`).toBeVisible()
+      await expect(v.getByText(/research only|not investment advice/i).first(), `${id}: in-view disclaimer`).toBeVisible() // the pill, or a view's own line
+      await expect(page.locator('footer').getByText(/not investment advice/i), `${id}: footer disclaimer`).toBeVisible()
     }
   })
 })

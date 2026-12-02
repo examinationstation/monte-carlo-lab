@@ -150,7 +150,7 @@ function SymbolInput({ id, label, value: symbol, onChange: setSymbol, onCommit, 
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              className={`flex cursor-pointer items-center justify-between gap-2 rounded-[10px_3px_10px_3px] px-2 py-1.5 text-sm ${i === active ? 'bg-hover' : 'hover:bg-hover'}`}
+              className={`flex cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2 py-1.5 text-sm ${i === active ? 'bg-hover' : 'hover:bg-hover'}`}
               onMouseDown={(e) => {
                 e.preventDefault()
                 pick(h)
@@ -182,7 +182,6 @@ function Toggle({ label, help, checked, disabled, title, onChange }: { label: st
   )
 }
 
-const CAP_TONE = (ok: boolean) => (ok ? 'up' : 'neutral') as 'up' | 'neutral'
 
 /** The Path Fan settings form (replaces the old command bar). Element ids (`cb-*`) are stable for tests and e2e. */
 export function SimForm({ onRun, running }: { onRun: () => void; running: boolean }) {
@@ -208,6 +207,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
   const antiOk = info ? info.supports_antithetic : true
   const qmcOk = info ? info.supports_qmc : true
   const meta = engineMeta(s.engine)
+  const engineTip = `${engineLabel(s.engine)}: ${meta.plain || plainWords(info?.description)}${info ? ` Antithetic draws: ${antiOk ? 'supported' : 'not supported'}. Quasi Monte Carlo: ${qmcOk ? 'supported' : 'not supported'}.` : ''}`
 
   // Ctrl+Enter runs from anywhere, but never while pending or over the size limit.
   const runRef = useRef(onRun)
@@ -227,9 +227,8 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
 
   return (
     <ControlCard
-      title="Simulation settings"
+      title="Simulation"
       icon={SlidersHorizontal}
-      description="Defaults are filled in."
       ariaLabel="Simulation settings"
       onSubmit={() => {
         if (canRun) onRun()
@@ -239,9 +238,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
           <Button type="submit" variant="primary" icon={Play} loading={running} disabled={!canRun}>
             {running ? 'Running' : 'Run'}
           </Button>
-          <span className="text-xs text-muted">
-            or press <kbd className="kbd">Ctrl</kbd> + <kbd className="kbd">Enter</kbd>
-          </span>
+          <InfoTip text="Press Ctrl and Enter to run from anywhere." />
           {tooBig && (
             <p role="alert" data-testid="size-hint" className="w-full text-xs text-warn">
               Paths times horizon{multi ? ' times assets' : ''} is {cells.toLocaleString('en-US')}, which is over the limit of {MAX_CELLS.toLocaleString('en-US')}. Reduce the paths or the horizon.
@@ -250,9 +247,9 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
         </>
       }
     >
-      <FormSection title="Setup" icon={SlidersHorizontal} help="What to simulate and how many paths. More paths are smoother but slower. The horizon is in trading days." min={200}>
+      <FormSection bare title="Setup" min={200}>
         <SymbolInput id="cb-symbol" label="Symbol" value={s.symbol} onChange={s.setSymbol} help="Ticker of the asset, for example SPY, Apple or Bitcoin." error={dupSymbol ? 'This symbol is also in the extra symbols list. Remove it there or pick another one.' : null} />
-        <Field className="lg:col-span-2" label="Engine" htmlFor="cb-engine" help="The simulation model. The card below explains what the selected one assumes.">
+        <Field className="lg:col-span-2" label="Engine" htmlFor="cb-engine" help="The simulation model. The (i) next to its family explains what it assumes.">
           <select
             id="cb-engine"
             className="field"
@@ -303,7 +300,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
         </Field>
         <div
           data-testid="engine-info"
-          className="glass lozenge flex min-w-0 items-start gap-3 p-3"
+          className="glass lozenge flex min-w-0 items-center gap-3 p-3"
           style={{ gridColumn: '1 / -1' }}
         >
           <span className="coin" aria-hidden="true">
@@ -311,13 +308,10 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <strong className="text-sm">{engineLabel(s.engine)}</strong>
               <Badge tone="accent">{meta.family}</Badge>
-              {info && <Badge tone={CAP_TONE(antiOk)} title="Supports antithetic variates">Antithetic {antiOk ? 'yes' : 'no'}</Badge>}
-              {info && <Badge tone={CAP_TONE(qmcOk)} title="Supports quasi Monte Carlo with Sobol sequences">Quasi Monte Carlo {qmcOk ? 'yes' : 'no'}</Badge>}
               {multi && <Badge tone="info">Several assets</Badge>}
+              <InfoTip text={engineTip} />
             </div>
-            <p className="mt-1 text-sm text-muted">{meta.plain || plainWords(info?.description)}</p>
           </div>
         </div>
 
@@ -361,7 +355,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
         )}
       </FormSection>
 
-      <Advanced persistKey="simulate-form" hint="Dates, source, seed and price levels">
+      <Advanced persistKey="simulate-form">
         <div className="grid min-w-0 gap-5">
           <FormSection title="Market data" icon={CalendarRange} help="Which price history the model learns from. Leave the dates empty to use everything available.">
         <Field label="Start" htmlFor="cb-start" help="First day of history to learn from (optional).">
@@ -378,7 +372,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
           </select>
         </Field>
           </FormSection>
-          <FormSection title="Variance and seed" icon={Dices} help="Antithetic and quasi Monte Carlo draws reduce noise for the same number of paths. The same seed and settings always give the same paths.">
+          <FormSection title="Variance" icon={Dices} help="Antithetic and quasi Monte Carlo draws reduce noise for the same number of paths. The same seed and settings always give the same paths.">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2 pb-1">
           <Toggle
             label="Antithetic"
@@ -414,11 +408,11 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
           </div>
         </Field>
           </FormSection>
-          <FormSection title="Price levels, optional" icon={Target} help="Add a target and a stop to learn how likely the price is to touch them on the way.">
-        <Field label="Target price (optional)" htmlFor="cb-target" help="A price you hope to reach. The result shows the chance the path touches it at any point.">
+          <FormSection title="Price levels" icon={Target} help="Add a target and a stop to learn how likely the price is to touch them on the way.">
+        <Field label="Target price" htmlFor="cb-target" help="A price you hope to reach. The result shows the chance the path touches it at any point.">
           <input id="cb-target" type="number" min={0} step="any" className="field num" value={s.target ?? ''} onChange={(e) => s.setTarget(parseOptNumber(e.target.value))} />
         </Field>
-        <Field label="Stop price (optional)" htmlFor="cb-stop" help="A price you want to avoid. The result shows the chance the path touches it at any point.">
+        <Field label="Stop price" htmlFor="cb-stop" help="A price you want to avoid. The result shows the chance the path touches it at any point.">
           <input id="cb-stop" type="number" min={0} step="any" className="field num" value={s.stop ?? ''} onChange={(e) => s.setStop(parseOptNumber(e.target.value))} />
         </Field>
           </FormSection>

@@ -46,7 +46,7 @@ describe('form generation', () => {
     expect(screen.getByLabelText('Training Bars')).toHaveValue(504)
     expect(screen.getByLabelText('Window Scheme')).toHaveValue('rolling')
     expect(screen.getByTestId('grid-editor')).toBeInTheDocument() // the parameter grid is a structured editor, not a JSON box
-    expect(within(screen.getByTestId('grid-row-fast')).getByText('No values: the default is used.')).toBeInTheDocument()
+    expect(within(screen.getByTestId('grid-row-fast')).getByText('Uses default')).toBeInTheDocument()
     expect(screen.getByLabelText('Notional (account size)')).toHaveValue(100000)
     expect(screen.getByText(/depends on notional versus the asset/)).toBeInTheDocument()
     expect(screen.getByText(/Window sizes are in rows/)).toBeInTheDocument()
@@ -78,12 +78,14 @@ describe('form generation', () => {
 })
 
 describe('pickers and help', () => {
-  it('strategy cards select the strategy, with a one-line explanation each', async () => {
+  it('strategy cards select the strategy, with a short line on the card and the full explanation in an info tip', async () => {
     await ready()
     const cards = screen.getByRole('radiogroup', { name: 'Strategy cards' })
     expect(within(cards).getAllByRole('radio')).toHaveLength(4)
     expect(within(cards).getByRole('radio', { name: /Moving Average Crossover/ })).toHaveAttribute('aria-checked', 'true')
-    expect(cards).toHaveTextContent(/Long when the fast moving average is above the slow one/)
+    expect(cards).toHaveTextContent('Fast above slow')
+    expect(within(cards).getByRole('button', { name: 'About Moving Average Crossover' })).toBeInTheDocument()
+    expect(screen.getByText(/Long when the fast moving average is above the slow one/)).toBeInTheDocument() // the info tip text
     fireEvent.click(within(cards).getByRole('radio', { name: /Bollinger Bands/ }))
     expect(screen.getByLabelText('Strategy')).toHaveValue('bollinger')
     expect(screen.getByLabelText('Period')).toHaveValue(20)
@@ -91,9 +93,10 @@ describe('pickers and help', () => {
   it('mode cards are grouped, explained and drive the Mode select', async () => {
     await ready()
     const cards = screen.getByRole('radiogroup', { name: 'Validation mode cards' })
-    expect(within(cards).getByText('Out of sample tests')).toBeInTheDocument()
+    expect(within(cards).getByText('Out of sample')).toBeInTheDocument()
     expect(within(cards).getByText('Simulated paths')).toBeInTheDocument()
-    expect(within(cards).getByText('Significance and stress')).toBeInTheDocument()
+    expect(within(cards).getByText('Significance')).toBeInTheDocument()
+    expect(screen.getByText('Judge the strategy only on data it was never tuned on.')).toBeInTheDocument() // the group info tip
     fireEvent.click(within(cards).getByRole('radio', { name: /Monte Carlo Paths/ }))
     expect(screen.getByLabelText('Mode')).toHaveValue('mc_paths')
     expect(screen.getByLabelText('Number of Paths')).toHaveValue(200)

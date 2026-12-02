@@ -34,8 +34,7 @@ export function QuantileFanCard({ series, isSample, symbol, runLabel }: { series
       title="Quantile fan"
       icon={Layers3}
       testId="quantile-fan"
-      subtitle={`${shown || 'A model'}: how the 5% to 95% range widens with the horizon.`}
-      info="Final origin forecast. Each row is a quantile level the model produced (5%, 25%, point forecast, 75%, 95%). The surface height is the forecast price at that horizon. A wider gap between the ridge and the edge means more uncertainty. Drag to rotate in 3D."
+      info="How the 5% to 95% range widens with the horizon, from the final origin forecast. Each row is a quantile level the model produced (5%, 25%, point forecast, 75%, 95%). The surface height is the forecast price at that horizon. A wider gap between the ridge and the edge means more uncertainty. Drag to rotate in 3D."
       summary={summary}
       mode={mode}
       onModeChange={setPicked}

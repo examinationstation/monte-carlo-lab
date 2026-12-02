@@ -73,7 +73,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
           aria-label="Search commands"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Jump to a view, switch theme, change ticker..."
+          placeholder="Search views and commands"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {

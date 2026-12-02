@@ -1,7 +1,7 @@
 import { BadgeCheck, ChartColumn, Crosshair, Mountain, OctagonX, Scale, ShieldAlert, SlidersHorizontal, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import {
-  Advanced, Badge, ChartCard, ControlCard, EmptyState, Field, FormSection, Icon, NumberField, PageHeader, SampleBadge, Section, Segmented, StatGrid, StatTile, WarningList,
+  Advanced, ChartCard, InfoTip, ControlCard, EmptyState, Field, FormSection, Icon, NumberField, PageHeader, SampleBadge, Section, Segmented, StatGrid, StatTile, WarningList,
   type ChartMode,
 } from '../../components'
 import { DensitySurfaceChart } from '../../charts/distribution/DensitySurfaceChart'
@@ -68,24 +68,16 @@ export default function DistributionView() {
     <section aria-label="Distribution" className="grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader
         view="distribution"
-        chips={
-          <>
-            {isSample && <SampleBadge />}
-            <Badge tone="accent">{sim.data.symbol}</Badge>
-            <Badge>{engineName(sim.engine)}</Badge>
-            <Badge>{sim.n_paths.toLocaleString('en-US')} paths · {sim.horizon_days} days</Badge>
-          </>
-        }
+        chips={isSample ? <SampleBadge /> : undefined}
       />
 
       <Section id="dist-settings" title="Settings" icon={SlidersHorizontal} reveal={false}>
       <ControlCard
-        title="Risk settings"
+        title="Risk"
         icon={SlidersHorizontal}
-        description="Set the confidence level or drag the Value at Risk line."
         ariaLabel="Distribution settings"
       >
-        <FormSection title="Confidence" icon={ShieldAlert} help="How sure you want to be. At 95%, the Value at Risk line is the end price that only 5 in 100 paths fall below.">
+        <FormSection title="Confidence" icon={ShieldAlert} help="How sure you want to be. At 95%, the Value at Risk line is the end price that only 5 in 100 paths fall below. You can also drag that line on the chart.">
           <div className="flex min-w-0 flex-wrap items-end gap-3" style={{ gridColumn: '1 / -1' }}>
             <Segmented
               label="Confidence preset"
@@ -94,7 +86,7 @@ export default function DistributionView() {
               onChange={(v) => setConfPct(Number(v))}
             />
             <div className="min-w-[220px] flex-1">
-              <Field label="Confidence level" htmlFor="dist-conf" hint="Tab here, then use the arrow keys (0.1% steps).">
+              <Field label="Confidence level" htmlFor="dist-conf" help="Tab here, then use the arrow keys (0.1% steps).">
                 <div className="flex items-center gap-3">
                   <input
                     id="dist-conf"
@@ -112,27 +104,26 @@ export default function DistributionView() {
             </div>
           </div>
         </FormSection>
-        <Advanced persistKey="distribution-form" hint="Target and stop" defaultOpen={touchSet}>
-        <FormSection title="Target and stop" icon={Crosshair} help="Enter prices to read off how likely the simulation ends at or beyond them.">
+        <Advanced persistKey="distribution-form" defaultOpen={touchSet}>
+        <FormSection title="Levels" icon={Crosshair} help="Enter prices to read off how likely the simulation ends at or beyond them.">
           <div className="grid min-w-0 gap-1.5">
-            <NumberField label="Target price" value={target} onChange={setTarget} min={0} step="any" hint={`Today's price is ${fmtPrice(S0)}`} />
-            <div data-testid="p-target" className="text-sm">
-              Chance the price ends at or above the target: <strong className="num text-up">{fmtPct(probs.pAbove, 1)}</strong>{' '}
-              <span className="text-xs text-muted">estimated from the histogram</span>
+            <NumberField label="Target price" value={target} onChange={setTarget} min={0} step="any" hint={`Today ${fmtPrice(S0)}`} help="Chance estimates come from the histogram." />
+            <div data-testid="p-target" className="text-sm" title="Chance the price ends at or above the target, estimated from the histogram">
+              At or above target: <strong className="num text-up">{fmtPct(probs.pAbove, 1)}</strong>
             </div>
           </div>
           <div className="grid min-w-0 gap-1.5">
             <NumberField label="Stop price" value={stop} onChange={setStop} min={0} step="any" />
-            <div data-testid="p-stop" className="text-sm">
-              Chance the price ends at or below the stop: <strong className="num text-down">{fmtPct(probs.pBelow, 1)}</strong>{' '}
-              <span className="text-xs text-muted">estimated from the histogram</span>
+            <div data-testid="p-stop" className="text-sm" title="Chance the price ends at or below the stop, estimated from the histogram">
+              At or below stop: <strong className="num text-down">{fmtPct(probs.pBelow, 1)}</strong>
             </div>
           </div>
           {touchSet && (
             <div className="glass lozenge p-3 text-sm" data-testid="api-touch" style={{ gridColumn: '1 / -1' }}>
-              <strong>Exact path based chances from the run</strong> (touching at any step, so they are at least as large as the end of horizon chances above):
-              {sim.request.target != null && <> target {fmtPrice(sim.request.target)}: chance of touching {fmtPct(sim.stats.p_touch_target, 1)}.</>}
-              {sim.request.stop != null && <> stop {fmtPrice(sim.request.stop)}: chance of touching {fmtPct(sim.stats.p_touch_stop, 1)}.</>}
+              <strong>Touch chance</strong>
+              <InfoTip text="Exact, path based, from the run. Touching at any step makes these at least as large as the end of horizon chances above." />
+              {sim.request.target != null && <> target {fmtPrice(sim.request.target)}: {fmtPct(sim.stats.p_touch_target, 1)}.</>}
+              {sim.request.stop != null && <> stop {fmtPrice(sim.request.stop)}: {fmtPct(sim.stats.p_touch_stop, 1)}.</>}
             </div>
           )}
         </FormSection>
@@ -172,15 +163,15 @@ export default function DistributionView() {
       <Section id="dist-histogram" title="Where paths end" icon={ChartColumn} reveal={false} className="grid min-w-0 gap-5">
       <ChartCard
         title="Terminal price distribution"
-        subtitle={`${sim.data.symbol} · ${sim.horizon_days} days · histogram of ${sim.n_paths.toLocaleString('en-US')} paths`}
+        subtitle={`${sim.data.symbol} · ${sim.horizon_days} days · ${sim.n_paths.toLocaleString('en-US')} paths`}
         icon={ChartColumn}
-        info="Where the simulated paths end. Taller bars mean more paths finished at that price. The dashed line is Value at Risk and the long dashed line is Expected Shortfall: both mark the bad tail. Drag the Value at Risk line to change the confidence level."
+        info="Taller bars mean more paths ended at that price. The dashed line is Value at Risk and the long dashed line is Expected Shortfall. Drag the Value at Risk line to change the confidence level."
         summary={`Value at Risk ${c}% price ${fmtPrice(vc.varPrice)}, Expected Shortfall ${c}% price ${fmtPrice(vc.cvarPrice)}, today ${fmtPrice(S0)}.`}
         galleryOrigin={origin}
         isSample={isSample}
         height={HIST_H}
         testId="panel-distribution"
-        footer={<span data-testid="hist-note">Client side, estimated from the histogram (bin width {fmtPrice(binW)}).</span>}
+        footer={<span data-testid="hist-note">Histogram estimate, bin width {fmtPrice(binW)}</span>}
       >
         {({ height }) => (
           <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden' }}>
@@ -203,15 +194,13 @@ export default function DistributionView() {
         <div className="min-w-0">
           {apiRef ? (
             <>
-              <strong>API reference (exact, from all paths):</strong> Value at Risk {apiRef.tag}% {fmtPct(apiRef.v)}, Expected Shortfall {apiRef.tag}% {fmtPct(apiRef.c)}.{' '}
-              <span data-testid="agree" className={agree ? 'text-up' : 'text-warn'}>
-                {agree
-                  ? `The histogram figure agrees with the API within half a bin width (tolerance plus or minus ${fmtPrice(binW / 2)}).`
-                  : `The histogram figure differs from the API by more than half a bin width (tolerance plus or minus ${fmtPrice(binW / 2)}).`}
+              <strong>API exact:</strong> Value at Risk {apiRef.tag}% {fmtPct(apiRef.v)}, Expected Shortfall {apiRef.tag}% {fmtPct(apiRef.c)}.{' '}
+              <span data-testid="agree" className={agree ? 'text-up' : 'text-warn'} title={`Tolerance plus or minus ${fmtPrice(binW / 2)} (half a bin width)`}>
+                {agree ? 'Histogram agrees within half a bin.' : 'Histogram differs by more than half a bin.'}
               </span>
             </>
           ) : (
-            <>The API computes Value at Risk and Expected Shortfall only at 95% and 99%. Choose one of those levels to compare against the exact value.</>
+            <>The API gives exact values only at 95% and 99%. Pick one to compare.</>
           )}
         </div>
       </div>
@@ -221,9 +210,8 @@ export default function DistributionView() {
       <Section id="dist-surface" title="Density over time" icon={Mountain} reveal={false} className="grid min-w-0 gap-5">
       <ChartCard
         title="Density across horizons"
-        subtitle={`Return density by horizon, from ${sim.display_paths.length.toLocaleString('en-US')} display paths`}
         icon={Mountain}
-        info="Each slice is the spread of possible returns at one horizon. Early slices are tall and narrow (outcomes are still close to today); later slices flatten and widen as uncertainty grows. The line on the surface follows the median return; the dotted floor lines are the 5th and 95th percentiles."
+        info="Each slice is the spread of returns at one horizon: tall and narrow early, flat and wide later. The surface line follows the median return; dotted floor lines are the 5th and 95th percentiles. Return is the end price over the starting price, minus 1, per horizon, from the display paths. Drag to rotate, scroll to zoom."
         summary="Surface of return density by horizon, computed from the displayed simulation paths."
         galleryOrigin={origin}
         mode={webgl ? surfaceMode : '2d'}
@@ -235,7 +223,6 @@ export default function DistributionView() {
         isSample={isSample}
         height={SURFACE_H}
         testId="panel-density-surface"
-        footer="Return is the end price divided by the starting price, minus 1, per horizon. Drag to rotate, scroll to zoom."
       >
         {({ height }) => <DensitySurfaceChart paths={sim.display_paths} S0={S0} height={height} flat={surfaceFlat} cameraRef={surfaceRef} />}
       </ChartCard>

@@ -1,6 +1,6 @@
 import type { RunKind, RunStatus } from '../../api/client'
 import {
-  ENGINE_NAMES, METHOD_NAMES, MISSING, MODE_NAMES, MODEL_NAMES, STRATEGY_NAMES, engineName, fmtDate as longDate, fmtDateTime, metricName, modeName,
+  ENGINE_NAMES, METHOD_NAMES, MISSING, MODE_NAMES, MODEL_NAMES, STRATEGY_NAMES, engineName, fmtDateTime, metricName, modeName,
   modelName, paramName, plainWords, runKindName, runStatusName, strategyName, titleCase,
 } from '../../lib/words'
 
@@ -44,7 +44,7 @@ export function fmtDate(iso: string): string {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** "5 minutes ago" style label for a timestamp; older than a month is a long date. Unreadable text is sanitised. */
+/** "5 minutes ago" style label for a timestamp, up to "3 years ago" (the full date is the cell tooltip). Unreadable text is sanitised. */
 export function fmtRelative(iso: string, now: number = Date.now()): string {
   const t = new Date(iso).getTime()
   if (Number.isNaN(t)) return plainWords(iso, false)
@@ -56,7 +56,9 @@ export function fmtRelative(iso: string, now: number = Date.now()): string {
   if (h < 24) return `${plural(h, 'hour', 'hours')} ago`
   const d = Math.round(h / 24)
   if (d < 30) return `${plural(d, 'day', 'days')} ago`
-  return longDate(new Date(t))
+  const mo = Math.round(d / 30)
+  if (mo < 12) return `${plural(mo, 'month', 'months')} ago`
+  return `${plural(Math.round(d / 365), 'year', 'years')} ago`
 }
 
 /** Join names as "A", "A and B" or "A, B and C". */

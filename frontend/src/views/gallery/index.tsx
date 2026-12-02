@@ -1,6 +1,6 @@
-import { Search, Sparkles, Trash } from 'lucide-react'
+import { Eye, LayoutGrid, Search, Sparkles, Tag, Trash } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Chip, Icon } from '../../components'
+import { AdviceChip, Button, Chip, Icon, IconButton } from '../../components'
 import { clearUnpinned, removeFromGallery, setPinned, useGalleryItems } from '../../gallery/store'
 import type { GalleryItem } from '../../gallery/types'
 import { GROUP_INFO, VIEW_BY_ID, type ViewId } from '../meta'
@@ -27,15 +27,13 @@ function Hero({ charts, tables, saved }: { charts: number; tables: number; saved
     <header className="gx-hero" data-testid="gallery-hero">
       <p className="gx-eyebrow" data-testid="gallery-eyebrow">{GROUP_INFO[VIEW_BY_ID.gallery.group].label}</p>
       <h1 className="gx-title">Your gallery</h1>
-      <p className="gx-lede">
-        Every chart and prediction table you make is kept here, right in your browser, so you can come back, compare and share what you found. Nothing leaves your computer.
-      </p>
-      <div className="gx-coins" aria-label="What is in your gallery">
+      <p className="gx-lede">Every chart and table you make, kept in your browser.</p>
+      <div className="gx-coins" aria-label="Gallery counts">
         <span className="gx-coin" data-testid="gallery-count-charts"><b>{charts.toLocaleString('en-US')}</b><span>{charts === 1 ? 'chart' : 'charts'}</span></span>
         <span className="gx-coin" data-testid="gallery-count-tables"><b>{tables.toLocaleString('en-US')}</b><span>{tables === 1 ? 'table' : 'tables'}</span></span>
         <span className="gx-coin" data-testid="gallery-count-saved"><b>{saved.toLocaleString('en-US')}</b><span>saved</span></span>
       </div>
-      <p className="gx-note">Research and education tool. Not investment advice.</p>
+      <div className="gx-note"><AdviceChip /></div>
     </header>
   )
 }
@@ -106,8 +104,8 @@ export default function GalleryView() {
       {ready && items.length === 0 ? (
         <section className="gx-empty" data-testid="gallery-empty" aria-labelledby="gx-empty-title">
           <Icon icon={Sparkles} size={30} />
-          <h2 id="gx-empty-title">Your gallery is empty, for now</h2>
-          <p>Run a simulation, a forecast or a backtest and every chart and prediction table will appear here on its own. Try one of these to get started.</p>
+          <h2 id="gx-empty-title">Your gallery is empty</h2>
+          <p>Run something and it appears here.</p>
           <div className="gx-cta">
             <Button variant="primary" onClick={() => go('simulate')}>{VIEW_BY_ID.simulate.label}</Button>
             <Button onClick={() => go('forecast')}>{VIEW_BY_ID.forecast.label}</Button>
@@ -116,7 +114,7 @@ export default function GalleryView() {
         </section>
       ) : (
         <>
-          <section className="gx-bar" aria-label="Find items in your gallery">
+          <section className="gx-bar" aria-label="Find items">
             <div className="gx-row">
               <label className="gx-well">
                 <Icon icon={Search} size={16} />
@@ -124,25 +122,25 @@ export default function GalleryView() {
                   type="search"
                   value={filters.query}
                   onChange={(e) => patch({ query: e.target.value })}
-                  placeholder="Search by title, view or run"
+                  placeholder="Search"
                   aria-label="Search the gallery"
                 />
               </label>
               <select className="gx-select" aria-label="Sort order" value={filters.sort} onChange={(e) => patch({ sort: e.target.value === 'oldest' ? 'oldest' : 'newest' })}>
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
               </select>
-              <Button variant="ghost" icon={Trash} disabled={unsaved === 0} onClick={() => setClearing(true)}>Clear unsaved items</Button>
+              <IconButton variant="ghost" icon={Trash} label="Clear unsaved items" disabled={unsaved === 0} onClick={() => setClearing(true)} />
             </div>
             <div className="gx-row" role="group" aria-label="Show">
-              <span className="gx-caption">Show</span>
+              <span className="gx-caption" aria-hidden="true"><Icon icon={LayoutGrid} size={16} /></span>
               {KIND_CHIPS.map((k) => (
                 <Chip key={k.id} selected={filters.kind === k.id} onClick={() => patch({ kind: k.id })}>{k.label}</Chip>
               ))}
             </div>
             {views.length > 0 && (
               <div className="gx-row" role="group" aria-label="View">
-                <span className="gx-caption">View</span>
+                <span className="gx-caption" aria-hidden="true"><Icon icon={Eye} size={16} /></span>
                 <Chip selected={filters.view === 'all'} onClick={() => patch({ view: 'all' })}>Every view</Chip>
                 {views.map((v) => (
                   <Chip key={v} selected={filters.view === v} onClick={() => patch({ view: filters.view === v ? 'all' : v })}>{viewName(v)}</Chip>
@@ -151,7 +149,7 @@ export default function GalleryView() {
             )}
             {tickers.length > 0 && (
               <div className="gx-row" role="group" aria-label="Ticker">
-                <span className="gx-caption">Ticker</span>
+                <span className="gx-caption" aria-hidden="true"><Icon icon={Tag} size={16} /></span>
                 <Chip selected={filters.ticker === 'all'} onClick={() => patch({ ticker: 'all' })}>Every ticker</Chip>
                 {tickers.map((t) => (
                   <Chip key={t} mono selected={filters.ticker === t} onClick={() => patch({ ticker: filters.ticker === t ? 'all' : t })}>{t}</Chip>
@@ -169,8 +167,7 @@ export default function GalleryView() {
             </div>
           ) : shown.length === 0 ? (
             <section className="gx-empty" data-testid="gallery-no-match">
-              <h2>Nothing matches yet</h2>
-              <p>No item fits these filters. Try a different word, or show everything again.</p>
+              <h2>Nothing matches</h2>
               <div className="gx-cta">
                 {isFiltered(filters) && <Button variant="primary" onClick={() => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })}>Show everything</Button>}
               </div>

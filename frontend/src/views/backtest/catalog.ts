@@ -7,49 +7,52 @@ import { paramName } from '../../lib/words'
 /** Presentation data for the strategy and mode pickers. The catalogue itself (names, params) comes from the API. */
 export interface StrategyMeta {
   icon: LucideIcon
-  /** One plain-English line. */
+  /** At most four words, shown on the card. */
+  short: string
+  /** One plain-English line, shown in the info tip. */
   blurb: string
 }
 
 export const STRATEGY_META: Record<string, StrategyMeta> = {
-  buy_hold: { icon: Anchor, blurb: 'Buy once and never trade. The baseline.' },
-  sma_cross: { icon: TrendingUp, blurb: 'Long when the fast moving average is above the slow one, otherwise flat.' },
-  ema_cross: { icon: Activity, blurb: 'Like the moving average crossover, but reacts faster.' },
-  rsi_mr: { icon: Gauge, blurb: 'Bet on a bounce after a sharp fall.' },
-  bollinger: { icon: Waves, blurb: 'Trade breakouts from the volatility band.' },
-  momentum_12_1: { icon: Rocket, blurb: 'Hold the past year’s winners and skip the last month.' },
-  vol_target: { icon: Target, blurb: 'Always invested, sized down when the market gets choppy.' },
-  mc_signal: { icon: Dices, blurb: 'Trade only when the simulated odds look good.' },
+  buy_hold: { icon: Anchor, short: 'The baseline', blurb: 'Buy once and never trade. The baseline.' },
+  sma_cross: { icon: TrendingUp, short: 'Fast above slow', blurb: 'Long when the fast moving average is above the slow one, otherwise flat.' },
+  ema_cross: { icon: Activity, short: 'Faster crossover', blurb: 'Like the moving average crossover, but reacts faster.' },
+  rsi_mr: { icon: Gauge, short: 'Bounce after falls', blurb: 'Bet on a bounce after a sharp fall.' },
+  bollinger: { icon: Waves, short: 'Band breakouts', blurb: 'Trade breakouts from the volatility band.' },
+  momentum_12_1: { icon: Rocket, short: 'Past year winners', blurb: 'Hold the past year’s winners and skip the last month.' },
+  vol_target: { icon: Target, short: 'Sized by volatility', blurb: 'Always invested, sized down when the market gets choppy.' },
+  mc_signal: { icon: Dices, short: 'Simulated odds', blurb: 'Trade only when the simulated odds look good.' },
 }
-export const FALLBACK_STRATEGY_META: StrategyMeta = { icon: Sparkles, blurb: 'A strategy from the catalogue.' }
+export const FALLBACK_STRATEGY_META: StrategyMeta = { icon: Sparkles, short: '', blurb: 'A strategy from the catalogue.' }
 export const strategyMeta = (name: string): StrategyMeta => STRATEGY_META[name] ?? FALLBACK_STRATEGY_META
 
 export interface ModeMeta {
   icon: LucideIcon
+  short: string
   blurb: string
   group: ModeGroupId
 }
 export type ModeGroupId = 'oos' | 'sim' | 'sig' | 'plain'
 
 export const MODE_GROUPS: { id: ModeGroupId; title: string; blurb: string; icon: LucideIcon }[] = [
-  { id: 'oos', title: 'Out of sample tests', blurb: 'Judge the strategy only on data it was never tuned on.', icon: Footprints },
+  { id: 'oos', title: 'Out of sample', blurb: 'Judge the strategy only on data it was never tuned on.', icon: Footprints },
   { id: 'sim', title: 'Simulated paths', blurb: 'Replay the strategy on thousands of synthetic futures.', icon: Dices },
-  { id: 'sig', title: 'Significance and stress', blurb: 'Is the edge real, and does it survive a crash?', icon: Flame },
+  { id: 'sig', title: 'Significance', blurb: 'Is the edge real, and does it survive a crash?', icon: Flame },
   { id: 'plain', title: 'Single run', blurb: 'One plain pass over the history.', icon: Zap },
 ]
 
 export const MODE_META: Record<string, ModeMeta> = {
-  split: { icon: Scissors, blurb: 'Tune on part, test on the rest. Quick, but the weakest.', group: 'oos' },
-  walk_forward: { icon: Footprints, blurb: 'Tune on a rolling window, the honest default.', group: 'oos' },
-  purged_kfold: { icon: Layers, blurb: 'Cross validation with a gap to stop leakage.', group: 'oos' },
-  cpcv: { icon: Combine, blurb: 'Many train and test combinations: the spread of Sharpe and the Probability of Backtest Overfitting.', group: 'oos' },
-  mc_paths: { icon: Dices, blurb: 'Run on synthetic paths: equity bands and the odds of ruin.', group: 'sim' },
-  trade_bootstrap: { icon: RefreshCw, blurb: 'Resample the trades to see how lucky it was.', group: 'sim' },
-  permutation: { icon: Shuffle, blurb: 'Shuffle returns to see how often no skill does as well.', group: 'sig' },
-  stress: { icon: Flame, blurb: 'Replay named crashes against the benchmark.', group: 'sig' },
-  event: { icon: Zap, blurb: 'One pass, bar by bar, as a sanity check.', group: 'plain' },
+  split: { icon: Scissors, short: 'Quick, weakest', blurb: 'Tune on part, test on the rest. Quick, but the weakest.', group: 'oos' },
+  walk_forward: { icon: Footprints, short: 'Honest default', blurb: 'Tune on a rolling window, the honest default.', group: 'oos' },
+  purged_kfold: { icon: Layers, short: 'Gap stops leakage', blurb: 'Cross validation with a gap to stop leakage.', group: 'oos' },
+  cpcv: { icon: Combine, short: 'Many combinations', blurb: 'Many train and test combinations: the spread of Sharpe and the Probability of Backtest Overfitting.', group: 'oos' },
+  mc_paths: { icon: Dices, short: 'Synthetic futures', blurb: 'Run on synthetic paths: equity bands and the odds of ruin.', group: 'sim' },
+  trade_bootstrap: { icon: RefreshCw, short: 'Resampled trades', blurb: 'Resample the trades to see how lucky it was.', group: 'sim' },
+  permutation: { icon: Shuffle, short: 'Shuffled returns', blurb: 'Shuffle returns to see how often no skill does as well.', group: 'sig' },
+  stress: { icon: Flame, short: 'Named crashes', blurb: 'Replay named crashes against the benchmark.', group: 'sig' },
+  event: { icon: Zap, short: 'Bar by bar', blurb: 'One pass, bar by bar, as a sanity check.', group: 'plain' },
 }
-export const FALLBACK_MODE_META: ModeMeta = { icon: FlaskConical, blurb: '', group: 'plain' }
+export const FALLBACK_MODE_META: ModeMeta = { icon: FlaskConical, short: '', blurb: '', group: 'plain' }
 export const modeMeta = (name: string, description = ''): ModeMeta => {
   const m = MODE_META[name]
   return m ?? { ...FALLBACK_MODE_META, blurb: description }

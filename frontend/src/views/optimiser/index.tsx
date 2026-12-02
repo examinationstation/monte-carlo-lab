@@ -1,14 +1,14 @@
-import { BarChart3, Coins, Database, Grid3x3, Play, Rocket, Search, SlidersHorizontal, Target } from 'lucide-react'
+import { BarChart3, Coins, Database, Grid3x3, ListFilter, Play, Rocket, Search, SlidersHorizontal, Target } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { api, type OptimiseRequest, type OptimiseResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import {
-  Advanced, Button, Chip, ControlCard, EmptyState, ErrorState, FormSection, JobProgress, NumberField, Notice, PageHeader, POPULAR_SYMBOLS,
+  Advanced, Button, Chip, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, JobProgress, NumberField, Notice, PageHeader, POPULAR_SYMBOLS,
   Section, SelectField, Segmented, Skeleton, TextField,
 } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { methodName, objectiveName, plainWords, strategyName } from '../../lib/words'
-import { STRATEGY_META, paramLabel } from '../backtest/catalog'
+import { paramLabel } from '../backtest/catalog'
 import { Disclosure } from '../backtest/Disclosure'
 import { StrategyPicker } from '../backtest/Pickers'
 import { OptimiseResults } from './Results'
@@ -124,7 +124,6 @@ export default function OptimiserView() {
   }
 
   const names = strategies.length > 0 ? strategies.map((s) => s.name) : FALLBACK_STRATEGIES
-  const stratInfo = strategies.find((s) => s.name === strategy)
   const axisSelect = (label: string, value: string, onChange: (v: string) => void, help: string) => (
     <SelectField label={label} help={help} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Automatic</option>
@@ -149,17 +148,18 @@ export default function OptimiserView() {
       <PageHeader view="optimiser" />
       <Section id="settings" title="Setup" icon={SlidersHorizontal} reveal={false}>
       <ControlCard
-        title="Optimiser settings"
+        title="Settings"
+        ariaLabel="Optimiser settings"
         icon={Search}
-        description="Search settings, then check they hold out of sample."
         onSubmit={run}
         actions={
           <>
             <Button type="submit" variant="primary" icon={Play} disabled={!canRun} loading={busy}>
               Run optimiser
             </Button>
-            <span className="max-w-prose text-xs text-muted">
-              Research and education only, not investment advice. Searching inflates results on the tuning data; read the plateau, the out of sample result, the Deflated Sharpe Ratio and the Probability of Backtest Overfitting.
+            <span className="inline-flex items-center gap-1 text-xs text-muted">
+              Not investment advice. Searching inflates tuning results.
+              <InfoTip text="Research and education only. Searching inflates results on the tuning data; read the plateau, the out of sample result, the Deflated Sharpe Ratio and the Probability of Backtest Overfitting." label="About the warning" />
             </span>
           </>
         }
@@ -175,17 +175,10 @@ export default function OptimiserView() {
           </div>
         </FormSection>
 
-        <FormSection title="Pick a strategy" icon={Rocket} help="The trading rule whose settings will be searched.">
+        <FormSection title="Trading rule" icon={Rocket} help="The strategy whose settings will be searched. Pick a card, or use the list in the collapsed section.">
           <div className="grid min-w-0 gap-3" style={{ gridColumn: '1 / -1' }}>
             <StrategyPicker strategies={names.map((n) => ({ name: n }))} value={strategy} onChange={setStrategy} />
           </div>
-          <SelectField label="Strategy" help="The trading rule whose settings will be searched." value={strategy} onChange={(e) => setStrategy(e.target.value)} hint={STRATEGY_META[strategy]?.blurb ?? (stratInfo?.description ? plainWords(stratInfo.description, false) : undefined)}>
-            {names.map((n) => (
-              <option key={n} value={n}>
-                {strategyName(n)}
-              </option>
-            ))}
-          </SelectField>
         </FormSection>
         {catalogueError && (
           <p role="alert" className="text-sm text-down">
@@ -193,8 +186,9 @@ export default function OptimiserView() {
           </p>
         )}
 
-        <FormSection title="How to search" icon={Target} help="Method, objective and the settings to vary.">
-          <div className="grid min-w-0 content-start gap-1.5" style={{ gridColumn: '1 / -1' }}>
+        <FormSection title="Search" icon={Target} help="Method, objective and the settings to vary.">
+          <div className="flex min-w-0 flex-wrap items-center gap-2" style={{ gridColumn: '1 / -1' }}>
+            <span className="text-xs font-medium text-muted">Method</span>
             <Segmented
               label="Method"
               value={method}
@@ -205,21 +199,32 @@ export default function OptimiserView() {
                 { value: 'optuna', label: methodName('optuna') },
               ]}
             />
-            <p className="text-xs text-muted">{METHOD_HELP[method]}</p>
+            <InfoTip text={METHOD_HELP[method]} label="About the method" />
           </div>
           {method !== 'grid' && (
             <NumberField label="Iterations" help="How many settings to try. More is slower and counts as more trials." value={nIter} onChange={setNIter} min={1} max={2000} step={1} />
           )}
-          <div className="grid min-w-0 content-start gap-1.5" style={{ gridColumn: '1 / -1' }}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2" style={{ gridColumn: '1 / -1' }}>
+            <span className="text-xs font-medium text-muted">Objective</span>
             <Segmented label="Objective" value={objective} onChange={(v) => setObjective(v as typeof objective)} options={OBJECTIVES.map((o) => ({ value: o, label: objectiveName(o) }))} />
-            <p className="text-xs text-muted">{OBJECTIVE_HELP[objective]}</p>
+            <InfoTip text={OBJECTIVE_HELP[objective]} label="About the objective" />
           </div>
           <div className="grid min-w-0" style={{ gridColumn: '1 / -1' }}>
             <SpaceEditor rows={rows} method={method} onChange={setRows} />
           </div>
         </FormSection>
 
-        <Advanced persistKey="optimiser-form" hint="dates, validation, costs">
+        <Advanced persistKey="optimiser-form">
+          <FormSection title="Lists" icon={ListFilter} help="The same choice as the cards, as a dropdown list.">
+            <SelectField label="Strategy" help="The strategy whose settings will be searched." value={strategy} onChange={(e) => setStrategy(e.target.value)}>
+              {names.map((n) => (
+                <option key={n} value={n}>
+                  {strategyName(n)}
+                </option>
+              ))}
+            </SelectField>
+          </FormSection>
+
           <FormSection title="Dates" icon={Database} help="Blank start means ten years back; blank end means today.">
             <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} help="First day of history. Blank means ten years back." />
             <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} help="Last day of history. Blank means today." />
@@ -284,7 +289,7 @@ export default function OptimiserView() {
       )}
       {job.status === 'cancelled' && (
         <Notice testId="cancelled">
-          <strong>Cancelled.</strong> Adjust the settings and run again.
+          <strong>Cancelled.</strong>
         </Notice>
       )}
       {job.status === 'error' && job.error && <ErrorState title="Optimiser failed" detail={job.error.message} onRetry={run} />}
@@ -292,8 +297,8 @@ export default function OptimiserView() {
         <EmptyState
           icon={BarChart3}
           title="No optimisation yet"
-          hint="Pick a strategy and search space, then run. The surface, the plateau, the out of sample result, the Deflated Sharpe Ratio and the Probability of Backtest Overfitting appear here."
-          actions={[{ label: 'Reset to SPY and Grid Search', icon: Play, variant: 'secondary', onClick: quick }]}
+          hint="Pick a strategy and search space, then run. The surface, plateau, out of sample result, Deflated Sharpe Ratio and Probability of Backtest Overfitting appear here."
+          actions={[{ label: 'Reset defaults', icon: Play, onClick: quick }]}
         />
       )}
       {job.status === 'done' && job.result && <OptimiseResults r={job.result} />}

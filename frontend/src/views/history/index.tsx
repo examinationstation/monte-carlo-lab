@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, isRunStatusBody, type RunDiff as RunDiffBody, type RunKind, type RunSummary } from '../../api/client'
-import { Activity, CircleAlert, CircleCheck, Filter, GitCompareArrows, History, Layers, ListChecks, SearchX } from 'lucide-react'
-import { Button, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, PageHeader, Plate, SelectField, Section, Skeleton, StatGrid, StatTile, TextField } from '../../components'
+import { Activity, CircleAlert, CircleCheck, Filter, GitCompareArrows, History, Layers, ListChecks, Search, SearchX, Waypoints } from 'lucide-react'
+import { Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Plate, Section, Skeleton, StatGrid, StatTile } from '../../components'
 import { plainWords } from '../../lib/words'
 import { RunDetail, type RunDetailState } from './RunDetail'
 import { RunDiffView } from './RunDiff'
@@ -12,7 +12,7 @@ import { isActive, KIND_LABEL, matchesSymbol } from './summary'
 export const POLL_MS = 5000
 export const MAX_DIFF = 2
 const LIST_LIMIT = 100
-export const PAGE_SIZE = 25
+export const PAGE_SIZE = 15
 
 const KINDS: RunKind[] = ['simulate', 'forecast', 'backtest', 'optimise']
 
@@ -135,26 +135,39 @@ export default function HistoryView() {
     <section aria-label="Run history" className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="history" />
 
-      <Section id="filters" title="Filters" icon={Filter}>
-      <ControlCard title="Find runs" icon={Filter} description={<span className="inline-flex items-center gap-1">Look through your saved runs and tick two to compare. <InfoTip text="Pick two runs with the checkboxes, then press Compare selected. Press the question mark key anywhere for shortcut help." /></span>}>
-        <FormSection title="Narrow the list" min={200}>
-          <SelectField label="Kind" value={kind} onChange={(e) => { setKind(e.target.value as RunKind | 'all'); setShown(PAGE_SIZE) }}>
-            <option value="all">All kinds</option>
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {KIND_LABEL[k]}
-              </option>
-            ))}
-          </SelectField>
-          <TextField
-            label="Search symbol"
-            type="search"
-            placeholder="For example SPY or AAPL"
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE) }}
-          />
-        </FormSection>
-      </ControlCard>
+      <Section id="filters" title="Filters" icon={Filter} reveal={false}>
+        <div className="glass flex flex-wrap items-center gap-3 !p-3">
+          <div className="relative inline-flex items-center">
+            <span className="pointer-events-none absolute left-3 text-muted"><Icon icon={Filter} size={15} /></span>
+            <select
+              aria-label="Kind"
+              title="Kind of run"
+              className="field !pl-9"
+              value={kind}
+              onChange={(e) => { setKind(e.target.value as RunKind | 'all'); setShown(PAGE_SIZE) }}
+            >
+              <option value="all">All</option>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="relative inline-flex min-w-[10rem] flex-1 items-center sm:max-w-xs">
+            <span className="pointer-events-none absolute left-3 text-muted"><Icon icon={Search} size={15} /></span>
+            <input
+              aria-label="Search symbol"
+              title="Search by symbol, for example SPY or AAPL"
+              type="search"
+              placeholder="Symbol"
+              className="field !pl-9"
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setShown(PAGE_SIZE) }}
+            />
+          </div>
+          <InfoTip text="Look through your saved runs and tick two to compare. Press the question mark key anywhere for shortcut help." />
+        </div>
       </Section>
 
       <Section id="overview" title="Overview" icon={Layers} reveal={false} className="grid gap-5">
@@ -168,20 +181,21 @@ export default function HistoryView() {
           icon={History}
           title="No saved runs yet"
           hint="Each finished run is saved here."
+          actions={[{ label: 'Run a simulation', icon: Waypoints, onClick: () => { window.location.hash = '#/simulate' } }]}
         />
       )}
 
       {rows !== null && rows.length > 0 && (
         <StatGrid min={150}>
-          <StatTile label="Runs kept" value={rows.length} icon={Layers} help="How many runs are loaded here (the most recent ones, up to 100)." />
-          <StatTile label="Finished" value={count((r) => r.status === 'done')} icon={CircleCheck} tone="up" help="Runs that completed and stored a result." />
-          <StatTile label="In flight" value={count((r) => isActive(r.status))} icon={Activity} tone="accent" help="Runs that are queued or still computing." />
-          <StatTile label="Failed or stopped" value={count((r) => r.status === 'error' || r.status === 'cancelled')} icon={CircleAlert} tone="warn" help="Runs that ended with an error or were cancelled." />
+          <StatTile label="Total" value={rows.length} icon={Layers} help="How many runs are loaded here (the most recent ones, up to 100)." />
+          <StatTile label="Done" value={count((r) => r.status === 'done')} icon={CircleCheck} tone="up" help="Runs that completed and stored a result." />
+          <StatTile label="Active" value={count((r) => isActive(r.status))} icon={Activity} tone="accent" help="Runs that are queued or still computing." />
+          <StatTile label="Failed" value={count((r) => r.status === 'error' || r.status === 'cancelled')} icon={CircleAlert} tone="warn" help="Runs that ended with an error or were cancelled." />
         </StatGrid>
       )}
 
       {rows !== null && rows.length > 0 && visible.length === 0 && (
-        <EmptyState icon={SearchX} title="No runs match this filter" hint="Clear the symbol search or choose All kinds." />
+        <EmptyState icon={SearchX} title="No runs match this filter" hint="Clear the symbol search or choose All." actions={[{ label: 'Clear filters', onClick: () => { setQuery(''); setKind('all'); setShown(PAGE_SIZE) } }]} />
       )}
 
       </Section>
@@ -206,7 +220,7 @@ export default function HistoryView() {
             </div>
           )}
           {actionError !== null && <ErrorState title="Cancel failed" detail={actionError} />}
-          <Plate label="Compare two runs" icon={GitCompareArrows} level={3} tone="info" bodyClassName="flex flex-wrap items-center gap-3 !p-3 !pt-7 text-sm sm:!p-4 sm:!pt-8">
+          <Plate label="Compare" icon={GitCompareArrows} level={3} tone="info" bodyClassName="flex flex-wrap items-center gap-3 !p-3 !pt-7 text-sm sm:!p-4 sm:!pt-8">
             <span data-testid="diff-count" className="text-muted">
               {checked.length} of {MAX_DIFF} selected for diff
             </span>
@@ -224,7 +238,7 @@ export default function HistoryView() {
       )}
 
       {(diffError !== null || diff !== null || detail !== null) && (
-        <Section id="detail" title="Diff and detail" icon={GitCompareArrows} reveal={false} className="grid gap-5">
+        <Section id="detail" title="Detail" icon={GitCompareArrows} reveal={false} className="grid gap-5">
           {diffError !== null && <ErrorState title="Diff failed" detail={diffError} />}
           {diff !== null && <RunDiffView diff={diff} />}
 

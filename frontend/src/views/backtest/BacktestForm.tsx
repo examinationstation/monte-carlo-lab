@@ -1,9 +1,9 @@
-import { BarChart3, Coins, Database, FlaskConical, Play, Rocket, Scale } from 'lucide-react'
+import { BarChart3, Coins, Database, FlaskConical, ListFilter, Play, Rocket, Scale } from 'lucide-react'
 import {
-  Advanced, Button, Chip, CheckField, ControlCard, FormSection, NumberField, POPULAR_SYMBOLS, SelectField, TextField,
+  Advanced, Button, Chip, CheckField, ControlCard, FormSection, InfoTip, NumberField, POPULAR_SYMBOLS, SelectField, TextField,
 } from '../../components'
 import { engineName, fmtRange, metricName, modeName, plainWords, sizingName, strategyName } from '../../lib/words'
-import { HELP, STRATEGY_META, MODE_META, paramLabel } from './catalog'
+import { HELP, paramLabel } from './catalog'
 import { Disclosure } from './Disclosure'
 import { GridEditor } from './GridEditor'
 import { ModePicker, StrategyPicker } from './Pickers'
@@ -82,8 +82,9 @@ export function ParamFields({
           const chosen = Array.isArray(values[k]) ? (values[k] as string[]) : []
           return (
             <fieldset key={k} className="grid min-w-0 gap-2" style={FULL}>
-              <legend className="mb-1 text-xs font-medium text-muted">
-                {label}: {help ?? 'none selected means all that overlap the data'}
+              <legend className="mb-1 flex items-center gap-1 text-xs font-medium text-muted">
+                {label}
+                <InfoTip text={help ?? 'None selected means all that overlap the data.'} label={`About ${label}`} />
               </legend>
               <div className="grid gap-x-4 gap-y-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))' }}>
                 {(scenarios ?? []).map((s) => (
@@ -116,7 +117,7 @@ export function ParamFields({
             label={`${label} as JSON text`}
             value={typeof values[k] === 'string' ? (values[k] as string) : JSON.stringify(values[k] ?? def)}
             onChange={(e) => set(k, e.target.value)}
-            hint={help ?? 'An empty pair of braces uses the strategy default search space'}
+            help={help ?? 'An empty pair of braces uses the strategy default search space.'}
             className="sm:col-span-2"
           />
         )
@@ -125,8 +126,7 @@ export function ParamFields({
   )
 }
 
-const N_TRIALS_HINT =
-  'Used by the Deflated Sharpe Ratio. Counts trials you tried elsewhere. The result also reports how many distinct configurations the trial log holds, and the count the ratio actually used.'
+const N_TRIALS_HINT = 'Trials tried elsewhere'
 
 export function BacktestForm({
   form, setForm, strategies, modes, scenarios, onRun, running, estSeconds,
@@ -157,9 +157,9 @@ export function BacktestForm({
   const costSummary = `${c.commission_bps ?? 'not set'} basis points commission · ${c.slippage_bps ?? 'not set'} slippage · ${c.spread_bps ?? 'not set'} spread`
   return (
     <ControlCard
-      title="Backtest settings"
+      title="Settings"
+      ariaLabel="Backtest settings"
       icon={FlaskConical}
-      description="Pick a strategy and how strictly to judge it."
       onSubmit={onRun}
       testId="backtest-form"
       actions={
@@ -167,15 +167,15 @@ export function BacktestForm({
           <Button type="submit" variant="primary" icon={Play} loading={running} disabled={running}>
             Run backtest
           </Button>
-          <span className="text-xs text-muted">
-            <kbd className="kbd">Ctrl</kbd> and <kbd className="kbd">Enter</kbd> also run it
-            {estSeconds != null && Number.isFinite(estSeconds) && estSeconds > 0 ? ` · last estimate ${Math.round(estSeconds)} seconds` : ''}
-          </span>
+          <InfoTip text="Ctrl and Enter also run it." label="Keyboard shortcut" />
+          {estSeconds != null && Number.isFinite(estSeconds) && estSeconds > 0 && (
+            <span className="num text-xs text-muted">{`Estimate ${Math.round(estSeconds)} seconds`}</span>
+          )}
         </>
       }
     >
       <FormSection title="Data" icon={Database} help="Prices to test on, from adjusted closes.">
-        <TextField label="Symbol" help={HELP.symbol} value={form.symbol} onChange={(e) => patch({ symbol: e.target.value })} hint="For example SPY, Apple or Bitcoin" />
+        <TextField label="Symbol" help={HELP.symbol} value={form.symbol} onChange={(e) => patch({ symbol: e.target.value })} placeholder="For example SPY, Apple or Bitcoin" />
         <div className="flex flex-wrap gap-1.5" style={FULL} role="group" aria-label="Quick tickers">
           {POPULAR_SYMBOLS.map((s) => (
             <Chip key={s} mono selected={form.symbol.trim().toUpperCase() === s} onClick={() => patch({ symbol: s })}>
@@ -185,31 +185,17 @@ export function BacktestForm({
         </div>
       </FormSection>
 
-      <FormSection title="Pick a strategy" icon={Rocket} help="The trading rule being tested. Pick a card or use the list; the settings below belong to it.">
+      <FormSection title="Trading rule" icon={Rocket} help="The strategy being tested. Pick a card, or use the lists in the collapsed section; the settings below belong to it.">
         <div style={FULL} className="grid min-w-0 gap-3">
           <StrategyPicker strategies={strategies} value={form.strategy} onChange={pickStrategy} />
         </div>
-        <SelectField label="Strategy" help={HELP.strategy} value={form.strategy} onChange={(e) => pickStrategy(e.target.value)} hint={STRATEGY_META[form.strategy]?.blurb ?? (strat?.description ? plainWords(strat.description, false) : undefined)}>
-          {strategies.map((s) => (
-            <option key={s.name} value={s.name}>
-              {strategyName(s.name)}
-            </option>
-          ))}
-        </SelectField>
         <ParamFields idPrefix="strategy" defaults={strat?.defaults ?? {}} values={form.strategyParams} onChange={(strategyParams) => patch({ strategyParams })} strategy={form.strategy} engines={engines} />
       </FormSection>
 
-      <FormSection title="How to validate it" icon={FlaskConical} help="Out of sample modes score only untuned data. Simulation and significance modes ask how lucky the result was.">
+      <FormSection title="Validation" icon={FlaskConical} help="Out of sample modes score only untuned data. Simulation and significance modes ask how lucky the result was. Window sizes are in rows (trading bars), not calendar days.">
         <div style={FULL} className="grid min-w-0 gap-3">
           <ModePicker modes={modes} value={form.mode} onChange={pickMode} />
         </div>
-        <SelectField label="Mode" help={HELP.mode} value={form.mode} onChange={(e) => pickMode(e.target.value)} hint={MODE_META[form.mode]?.blurb ?? (mode?.description ? plainWords(mode.description, false) : undefined)}>
-          {modes.map((m) => (
-            <option key={m.name} value={m.name}>
-              {modeName(m.name)}
-            </option>
-          ))}
-        </SelectField>
         {form.mode === 'split' && (
           <p role="alert" className="glass px-3 py-2 text-sm font-semibold text-warn" style={FULL} data-testid="split-warning">
             <span aria-hidden="true">{'⚠ '}</span>
@@ -220,10 +206,26 @@ export function BacktestForm({
           idPrefix="mode" defaults={mode?.params ?? {}} props={mode?.props} values={form.modeParams} onChange={(modeParams) => patch({ modeParams })}
           engines={engines} scenarios={scenarios} strategyInfo={strat}
         />
-        <p className="text-xs text-muted" style={FULL}>Window sizes are in rows (trading bars), not calendar days.</p>
       </FormSection>
 
-      <Advanced persistKey="backtest-form" hint="dates, sizing, costs, benchmark, seed">
+      <Advanced persistKey="backtest-form">
+        <FormSection title="Lists" icon={ListFilter} help="The same choices as the cards, as dropdown lists.">
+          <SelectField label="Strategy" help={HELP.strategy} value={form.strategy} onChange={(e) => pickStrategy(e.target.value)}>
+            {strategies.map((s) => (
+              <option key={s.name} value={s.name}>
+                {strategyName(s.name)}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Mode" help={HELP.mode} value={form.mode} onChange={(e) => pickMode(e.target.value)}>
+            {modes.map((m) => (
+              <option key={m.name} value={m.name}>
+                {modeName(m.name)}
+              </option>
+            ))}
+          </SelectField>
+        </FormSection>
+
         <FormSection title="Dates" icon={Database} help="A blank start means 10 years back; a blank end means today.">
           <TextField label="Start" help={HELP.start} type="date" value={form.start} onChange={(e) => patch({ start: e.target.value })} hint="Blank means 10 years back" />
           <TextField label="End" help={HELP.end} type="date" value={form.end} onChange={(e) => patch({ end: e.target.value })} hint="Blank means today" />

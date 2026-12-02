@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight, RotateCcw, Settings2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { SimResult } from '../api/client'
-import { Badge, Field, Icon, IconButton, Plate } from '../components'
+import { Field, Icon, IconButton, Plate } from '../components'
 import { minus } from '../lib/words'
 import { useSimStore } from '../state/simStore'
 import { groupParams, paramInfo, paramLabel } from './simulate/engineMeta'
@@ -32,7 +32,7 @@ function ParamRow({ name, fitted, ppy, engine, exact = true }: { name: string; f
         <span className="flex items-center gap-1 text-xs font-medium text-muted">
           {label} (read only)
         </span>
-        <code className="num glass !rounded-[10px_3px_10px_3px] break-all px-2 py-1.5 text-xs">{minus(compact(fitted))}</code>
+        <code className="num glass !rounded-[10px] break-all px-2 py-1.5 text-xs">{minus(compact(fitted))}</code>
       </div>
     )
   }
@@ -113,17 +113,11 @@ export function EngineParams({ result }: { result: SimResult | undefined }) {
       >
         <Icon icon={open ? ChevronDown : ChevronRight} size={16} className="text-muted" />
         <Icon icon={Settings2} size={16} className="text-accent" />
-        <span>Engine parameters{nOverrides > 0 ? ` (${nOverrides} override${nOverrides > 1 ? 's' : ''})` : ''}</span>
-        <span className="ml-auto hidden text-xs font-normal text-muted sm:inline">Fitted from history, edit to run what if cases</span>
+        <span title="Fitted from history. Edit to run what if cases.">Engine parameters{nOverrides > 0 ? ` (${nOverrides} override${nOverrides > 1 ? 's' : ''})` : ''}</span>
       </button>
       {open &&
         (keys.length > 0 && result ? (
           <div className="mt-4 grid gap-5">
-            <p className="text-xs text-muted">
-              Fitted to the price history. Edit one and press Run for a what if case; edits are marked
-              <Badge tone="warn" className="mx-1">override</Badge>
-              and can be reset.
-            </p>
             {groups.map((g) => (
               <div key={g.group} role="group" aria-label={g.group} className="grid min-w-0 gap-3">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
@@ -139,7 +133,7 @@ export function EngineParams({ result }: { result: SimResult | undefined }) {
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-muted">Run this engine on this symbol to see its fitted parameters.</p>
+          <p className="mt-3 text-sm text-muted">Run this engine to see its parameters.</p>
         ))}
     </Plate>
   )

@@ -73,7 +73,8 @@ const simulateCalls = () => fetchMock.mock.calls.filter((c) => String(c[0]) === 
 
 test('shows the empty state initially', () => {
   render(<App />)
-  expect(screen.getByText('Pick a symbol and press Run')).toBeInTheDocument()
+  expect(screen.getByText('Pick a symbol and run')).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: /^Try / })).toHaveLength(1)
 })
 
 test('Run posts the store request to /api/simulate and renders stat cards', async () => {
@@ -411,10 +412,12 @@ test('every stat tile explains itself in plain English', async () => {
 })
 
 test('the empty state offers one-click quick starts that set the form and run', async () => {
+  useSimStore.getState().setSymbol('BTC/USD')
+  useSimStore.getState().setHorizon(90)
   render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Try BTC/USD over 90 days' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Try SPY' }))
   await waitFor(() => expect(simulateCalls()).toHaveLength(1))
   const body = JSON.parse(simulateCalls()[0][1].body)
-  expect(body.data.symbol).toBe('BTC/USD')
-  expect(body.horizon_days).toBe(90)
+  expect(body.data.symbol).toBe('SPY')
+  expect(body.horizon_days).toBe(252)
 })

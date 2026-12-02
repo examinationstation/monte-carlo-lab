@@ -1,14 +1,14 @@
 import { useId, useMemo } from 'react'
 import { hashString } from '../../gallery/internal/normalise'
 
-/** Warm "sunrise" colour pairs for the decorative covers. */
+/** Cool colour triples for the decorative covers, taken from the theme tokens (indigo, violet, sky and mint). */
 const PAIRS: [string, string, string][] = [
-  ['#f59e0b', '#ef4444', '#7c3aed'],
-  ['#fb7185', '#db2777', '#4338ca'],
-  ['#fbbf24', '#f97316', '#be185d'],
-  ['#a78bfa', '#6366f1', '#0f766e'],
-  ['#34d399', '#0ea5e9', '#6d28d9'],
-  ['#fb923c', '#e11d48', '#312e81'],
+  ['var(--accent-1)', 'var(--accent-2)', 'var(--accent-3)'],
+  ['var(--accent-2)', 'var(--accent-1)', 'var(--c5)'],
+  ['var(--accent-3)', 'var(--accent-1)', 'var(--accent-2)'],
+  ['var(--accent-1)', 'var(--accent-3)', 'var(--c3)'],
+  ['var(--accent-2)', 'var(--accent-3)', 'var(--accent-1)'],
+  ['var(--c3)', 'var(--accent-1)', 'var(--accent-2)'],
 ]
 
 function rng(seed: number): () => number {
@@ -48,9 +48,9 @@ export function Cover({ seed, is3d }: { seed: string; is3d?: boolean }) {
       <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-testid="gallery-cover">
         <defs>
           <linearGradient id={`${uid}g`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={art.pair[0]} />
-            <stop offset="0.55" stopColor={art.pair[1]} />
-            <stop offset="1" stopColor={art.pair[2]} />
+            <stop offset="0" style={{ stopColor: art.pair[0] }} />
+            <stop offset="0.55" style={{ stopColor: art.pair[1] }} />
+            <stop offset="1" style={{ stopColor: art.pair[2] }} />
           </linearGradient>
           <filter id={`${uid}b`} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="26" />
@@ -59,7 +59,7 @@ export function Cover({ seed, is3d }: { seed: string; is3d?: boolean }) {
         <rect width="480" height="300" fill={`url(#${uid}g)`} />
         <g filter={`url(#${uid}b)`} opacity="0.7">
           {art.blobs.map((b, i) => (
-            <circle key={i} cx={b.x} cy={b.y} r={b.r} fill={b.c} />
+            <circle key={i} cx={b.x} cy={b.y} r={b.r} style={{ fill: b.c }} />
           ))}
         </g>
         {art.ridges.map((p, i) => (

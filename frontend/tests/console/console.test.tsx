@@ -51,9 +51,26 @@ describe('console', () => {
     expect(screen.getByTestId('decisions-count')).toHaveTextContent('42')
   })
 
-  test('says it is a view of the project documents that cannot be edited', async () => {
+  test('says it is a view of the project documents that cannot be edited, in an info tip', async () => {
     render(<ConsoleView />)
-    expect(await screen.findByText(/view of the project documents that you cannot edit/)).toBeInTheDocument()
+    await screen.findByTestId('wave-progress')
+    expect(screen.getByText(/view of the project documents that you cannot edit/)).not.toBeVisible() // tooltip text, hidden until hover
+    expect(screen.getByRole('button', { name: 'About this page' })).toBeInTheDocument()
+  })
+
+  test('the summary shows waves and verdicts; the long texts sit in collapsed disclosures', async () => {
+    render(<ConsoleView />)
+    await screen.findByTestId('wave-progress')
+    const table = screen.getByRole('table', { name: 'Wave status from the project plan' })
+    expect(table.closest('details')).toBeNull() // the wave table is the summary, always visible
+    const rows = within(table).getAllByTestId('wave-row')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveAttribute('title', expect.stringContaining('Backend verified'))
+    expect(within(rows[2]).getByText('In progress')).toBeInTheDocument()
+    const body = screen.getByTestId('report-body')
+    expect(body.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(within(screen.getByRole('list', { name: 'Report list' })).getByRole('button', { name: /wave3/ }))
+    expect(screen.getByTestId('report-body').closest('details')).toHaveAttribute('open')
   })
 
   test('lists reports newest first and shows the first one rendered as markdown', async () => {

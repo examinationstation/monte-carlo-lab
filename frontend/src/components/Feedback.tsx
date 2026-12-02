@@ -4,13 +4,13 @@ import { Button } from './Button'
 import { formatDuration, useElapsedSeconds } from './hooks'
 import { Icon, type LucideIcon } from './icons'
 import { Plate } from './Plate'
-import { Tilt } from './motion/Tilt'
+import { InfoTip } from './Tooltip'
 
 const shimmer: CSSProperties = {
   background: 'linear-gradient(90deg, var(--panel) 25%, var(--panel-border) 50%, var(--panel) 75%)',
   backgroundSize: '200% 100%',
   animation: 'omega-shimmer 1.4s linear infinite',
-  borderRadius: 10,
+  borderRadius: 12,
 }
 
 /** Loading placeholder: a block of `lines` bars (or one block of `height` px). */
@@ -33,7 +33,11 @@ export interface EmptyAction {
   variant?: 'primary' | 'secondary'
 }
 
-/** What the view shows before it has data: say what to do next, and offer quick-start buttons. */
+/**
+ * What the view shows before it has data (Wave 11): ONE short line (the title) and ONE primary button. Pass one action.
+ * The `hint` moves into an info tooltip next to the title when there is an action; with no action (a real notice such
+ * as an API message) it stays visible as small muted text, because messages are never removed.
+ */
 export function EmptyState({
   title, hint, action, icon = Inbox, actions, testId = 'empty-state',
 }: {
@@ -47,13 +51,16 @@ export function EmptyState({
   testId?: string
 }) {
   return (
-    <Tilt max={2.5} className="min-w-0" data-testid={testId}>
-      <Plate as="div" flat tone="accent" bodyClassName="place-items-center gap-3 !px-6 !py-10 text-center">
-        <span className="coin !size-16" aria-hidden="true">
-          <Icon icon={icon} size={28} />
+    <div className="min-w-0" data-testid={testId}>
+      <Plate as="div" tone="accent" bodyClassName="place-items-center gap-3 !px-6 !py-8 text-center">
+        <span className="coin !size-12" aria-hidden="true">
+          <Icon icon={icon} size={22} />
         </span>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {hint != null && <p className="max-w-prose text-sm text-muted">{hint}</p>}
+        <div className="flex items-center justify-center gap-1.5">
+          <h2 className="text-base font-medium">{title}</h2>
+          {hint != null && actions && actions.length > 0 && <InfoTip text={hint} />}
+        </div>
+        {hint != null && !(actions && actions.length > 0) && <p className="max-w-prose text-sm text-muted">{hint}</p>}
         {actions && actions.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2 pt-1">
             {actions.map((a, i) => (
@@ -65,14 +72,14 @@ export function EmptyState({
         )}
         {action}
       </Plate>
-    </Tilt>
+    </div>
   )
 }
 
 /** Shows the API's `detail` text verbatim. */
 export function ErrorState({ title = 'Something went wrong', detail, onRetry }: { title?: string; detail: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="glass grid gap-2 border-down/50 p-5" style={{ borderColor: 'color-mix(in srgb, var(--down) 55%, transparent)' }} data-testid="error-state">
+    <div role="alert" className="glass grid gap-2 border-down/50 p-4" style={{ borderColor: 'color-mix(in srgb, var(--down) 55%, transparent)' }} data-testid="error-state">
       <h2 className="flex items-center gap-2 text-base font-semibold text-down">
         <Icon icon={TriangleAlert} size={18} />
         {title}
@@ -133,8 +140,7 @@ export function JobProgress({ pct, stage, onCancel, cancelling, estSeconds, labe
             className="h-full rounded-full"
             style={{
               width: known ? `${v}%` : '35%',
-              background: 'linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent 55%), var(--grad)',
-              boxShadow: '0 0 12px -2px var(--accent-1)',
+              background: 'var(--grad)',
               transition: 'width 0.25s ease',
               animation: known ? undefined : 'omega-pulse 1.2s ease-in-out infinite',
             }}

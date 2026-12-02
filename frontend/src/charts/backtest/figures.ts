@@ -146,7 +146,7 @@ export function monthlyGrid(monthly: Record<string, Record<string, number>>): { 
   return { years, z }
 }
 
-/** Diverging fill, centred at 0: negative orange, zero neutral, positive blue. Same stops as the heatmap colorscale. */
+/** Diverging fill, centred at 0: negative rose, zero neutral, positive blue. Same stops as the heatmap colorscale. */
 export function divergingColors(t: ThemeTokens) {
   return { neg: t.c[5], mid: lerpColor(t.bg, t.text, 0.12), pos: t.c[4] }
 }

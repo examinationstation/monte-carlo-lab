@@ -149,7 +149,7 @@ function Leaderboard({ fc, tokens, origin }: { fc: Forecast; tokens: ThemeTokens
   return (
     <TableCard
       title="Leaderboard"
-      subtitle={`Models scored on a rolling holdout from ${fmtDate(fc.holdout_start)}.`}
+      subtitle={`Holdout from ${fmtDate(fc.holdout_start)}`}
       info="The continuous ranked probability score is the main score (lower is better). The verdict only says better when the difference to a random walk is statistically significant."
       icon={BadgeCheck}
       columns={columns}
@@ -359,26 +359,25 @@ export default function CompareView() {
 
       <Section id="compare-setup" title="Setup" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-5">
       <ControlCard
-        title="Compare engines"
+        title="Compare"
         icon={SlidersHorizontal}
-        description="Same data and seed for every engine."
         onSubmit={() => void run()}
         actions={
           <>
             <Button type="submit" variant="primary" icon={Play} disabled={!inputsOk || !countOk || running} loading={running}>
               Run comparison
             </Button>
-            <span className="text-xs text-muted">Engines run in turn.</span>
+            <InfoTip text="Every engine gets the same data and seed. Engines run in turn." />
           </>
         }
       >
-        <FormSection title="Data and simulation" icon={Activity} help="Every engine gets exactly these settings, so any difference in the results comes from the model, not the inputs.">
+        <FormSection title="Data" icon={Activity} help="Every engine gets exactly these settings, so any difference in the results comes from the model, not the inputs.">
           <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} help="The ticker to simulate, for example SPY, Apple or Bitcoin." />
-          <NumberField label="Horizon (trading days)" value={horizon} onChange={setHorizon} min={1} max={2520} step={1} help="How many trading days ahead each engine simulates. 63 is about three months." />
+          <NumberField label="Horizon (days)" value={horizon} onChange={setHorizon} min={1} max={2520} step={1} help="How many trading days ahead each engine simulates. 63 is about three months." />
           <NumberField label="Paths per engine" value={nPaths} onChange={setNPaths} min={1} max={100000} step="any" help="How many random futures each engine draws. More paths means smoother tail estimates but a longer wait." />
         </FormSection>
 
-        <FormSection title={`Engines (${MIN_ENGINES} to ${MAX_ENGINES}, one asset only)`} icon={GitCompare} help="Pick two to five models. Engines for several assets, such as the copula, are not offered here." min={150}>
+        <FormSection title="Engines" icon={GitCompare} help={`Pick ${MIN_ENGINES} to ${MAX_ENGINES} models. Engines for several assets, such as the copula, are not offered here.`} min={150}>
           {enginesErr ? (
             <ErrorState title="Could not load engines" detail={friendlyError(enginesErr)} />
           ) : engines == null ? (
@@ -400,7 +399,7 @@ export default function CompareView() {
             <span role="alert" className="text-xs text-down">Select between {MIN_ENGINES} and {MAX_ENGINES} engines.</span>
           )}
         </FormSection>
-        <Advanced persistKey="compare-form" hint="Seed">
+        <Advanced persistKey="compare-form">
           <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
             <NumberField label="Seed" value={seed} onChange={setSeed} min={0} step={1} help="The random number starting point. The same seed gives the same result every time." />
           </div>
@@ -408,7 +407,7 @@ export default function CompareView() {
       </ControlCard>
       </Section>
 
-      <Section id="compare-results" title="Engine results" icon={Scale} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="compare-results" title="Results" icon={Scale} reveal={false} className="grid min-w-0 gap-5">
       {running && (
         <div data-testid="run-progress">
           <JobProgress label="Comparison" pct={total > 0 ? (doneCount / total) * 100 : null} stage={`Engine ${Math.min(doneCount + 1, total)} of ${total}`} onCancel={cancel} />
@@ -432,7 +431,6 @@ export default function CompareView() {
         <EmptyState
           icon={GitCompare}
           title="Nothing to compare yet"
-          hint="Pick two to five engines and run."
         />
       )}
 
@@ -441,14 +439,14 @@ export default function CompareView() {
           <StatGrid>
             <StatTile label="Engines compared" value={results.length} icon={GitCompare} tone="accent" help="How many engines finished a simulation on the same data and seed." />
             <StatTile
-              label="Value at Risk 95% range"
+              label="Risk range"
               value={varMin == null || varMax == null ? null : `${pct(varMin)} to ${pct(varMax)}`}
               icon={Gauge}
               tone="warn"
               help={HELP.var95}
             />
             <StatTile
-              label="Engine disagreement on Value at Risk 95%"
+              label="Disagreement"
               value={varMin == null || varMax == null ? null : (varMax - varMin) * 100}
               format={(n) => `${n.toFixed(1)} points`}
               icon={Scale}
@@ -458,9 +456,8 @@ export default function CompareView() {
           </StatGrid>
 
           <ChartCard
-            title="Median and 90% band by engine"
-            subtitle="Median line; shaded band holds 90% of paths."
-            info="Where the lines and bands separate, the engines disagree. Click a legend entry or untick an engine to hide it. The solid line is the median path; the shaded band holds 90 of 100 simulated paths."
+            title="Fan overlay"
+            info="Median and 90% band by engine. Where the lines and bands separate, the engines disagree. Click a legend entry or untick an engine to hide it. The solid line is the median path; the shaded band holds 90 of 100 simulated paths."
             icon={Activity}
             isSample={sampleData}
             galleryOrigin={runOrigin}
@@ -486,8 +483,7 @@ export default function CompareView() {
 
           <TableCard
             title="Tail risk by engine"
-            subtitle="Loss as a share of the starting price (positive means a loss)."
-            info="Compare rows to see which engine is most worried about the bad cases."
+            info="Loss as a share of the starting price; positive means a loss. Compare rows to see which engine is most worried about the bad cases."
             icon={Target}
             columns={tailColumns}
             rows={tailRows}
@@ -540,21 +536,20 @@ export default function CompareView() {
 
       <Section id="compare-calibration" title="Calibration" icon={History} reveal={false} className="grid min-w-0 gap-5">
       <ControlCard
-        title="Calibration on history"
+        title="History test"
         icon={History}
         ariaLabel="Calibration on history"
-        description="Selected engines against a random walk on a rolling holdout."
         onSubmit={calibrate}
         actions={
-          <Button type="submit" variant="primary" icon={Sparkles} disabled={!countOk || !sym || busy} loading={busy}>
-            Run calibration
-          </Button>
+          <>
+            <Button type="submit" variant="primary" icon={Sparkles} disabled={!countOk || !sym || busy} loading={busy}>
+              Run calibration
+            </Button>
+            <InfoTip text="Scores the selected engines against a random walk on a rolling holdout. Does a model's 90% range hold about 90% of the time? A lower score is better." />
+          </>
         }
       >
-        <p className="flex items-center gap-1 text-sm text-muted">
-          Does a model&apos;s 90% range hold about 90% of the time? A lower score is better.
-          <InfoTip text="Engines are scored as Monte Carlo models against a random walk, using the default holdout and horizon. When a model says 90% of outcomes will land in a range, calibration checks whether that really happens about 90% of the time." />
-        </p>
+        {null}
       </ControlCard>
 
       {busy && <JobProgress label="Calibration" pct={job.status === 'running' ? job.progress.pct : null} stage={plainWords(job.progress.stage) || 'Calibrating'} onCancel={job.cancel} cancelling={job.status === 'cancelling'} />}
@@ -563,16 +558,15 @@ export default function CompareView() {
       {fc && (
         <>
           <StatGrid>
-            <StatTile label="Forecast origins for the best model" value={bestByCrps(fc)?.n_origins} icon={History} tone="accent" countUp help="How many rolling forecast start dates were scored for the best model. More origins make every score steadier." />
+            <StatTile label="Origins" value={bestByCrps(fc)?.n_origins} icon={History} tone="accent" countUp help="How many rolling forecast start dates were scored for the best model. More origins make every score steadier." />
             <StatTile label="Holdout start" value={fmtDate(fc.holdout_start)} icon={Target} help="The first date the models were tested on. Everything they predict after this date was hidden from them when they were fitted." />
-            <StatTile label="Best model by score" value={bestByCrps(fc) ? modelName(bestByCrps(fc)!.model) : null} icon={BadgeCheck} tone="up" help={HELP.crps} />
+            <StatTile label="Best model" value={bestByCrps(fc) ? modelName(bestByCrps(fc)!.model) : null} icon={BadgeCheck} tone="up" help={HELP.crps} />
             <StatTile label="Models scored" value={fc.scores.length} icon={Scale} countUp help="Models scored on the same holdout, including the random walk baseline." />
           </StatGrid>
 
           <ChartCard
             title="Calibration map"
-            subtitle="One point per model; nearer the origin is better."
-            info="Left is a sharper forecast (lower score). Down is better calibration (the 90% range really holds about 90% of outcomes). In 3D the height is how wide the model's 90% band is, as a share of its forecast. Colour is the engine family."
+            info="One point per model; nearer the origin is better. Left is a sharper forecast (lower score). Down is better calibration (the 90% range really holds about 90% of outcomes). In 3D the height is how wide the model's 90% band is, as a share of its forecast. Colour is the engine family."
             icon={Scale}
             mode={calMode}
             onModeChange={setCalMode}

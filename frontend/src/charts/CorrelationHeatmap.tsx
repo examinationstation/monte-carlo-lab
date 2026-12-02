@@ -14,7 +14,7 @@ export function correlationFigure(p: CorrelationHeatmapProps): PlotSpec | null {
   if (n === 0 || p.input.length === 0 || p.simulated.length === 0) return null
   const t = readThemeTokens()
   const base = plotBaseLayout(t)
-  // Diverging palette from tokens: c6 (red orange) to bg to c5 (blue).
+  // Diverging palette from tokens: c6 (rose) to bg to c5 (blue).
   const colorscale = [[0, t.c[5]], [0.5, t.bg], [1, t.c[4]]]
   // Same piecewise-linear scale as colorscale, used to pick readable text per cell.
   const fillAt = (v: number) => (v < 0 ? lerpColor(t.bg, t.c[5], -v) : lerpColor(t.bg, t.c[4], v))

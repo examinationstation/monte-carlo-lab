@@ -36,7 +36,7 @@ export function SurfaceChart({ surface, height = 460, isSample, origin }: { surf
     <ChartCard
       title="Parameter surface"
       icon={Mountain}
-      subtitle={has ? `${paramLabel(surface!.x_param)} by ${paramLabel(surface!.y_param)}: objective per cell tried.` : 'The objective over the searched parameters.'}
+      subtitle={has ? `${paramLabel(surface!.x_param)} by ${paramLabel(surface!.y_param)}` : undefined}
       info="A broad, gently sloping plateau means the result does not depend on exact settings. A single sharp spike means it probably does: that is what overfitting looks like. Switch to 3D to see the shape."
       testId="sec-surface"
       mode={mode}

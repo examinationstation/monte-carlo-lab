@@ -111,8 +111,9 @@ describe('Home view', () => {
     setup()
     mount()
     const card = await screen.findByTestId('home-terrain')
-    await waitFor(() => expect(within(card).getByText(/Source: Yahoo Finance. SPY. Data through 20 November 2026./)).toBeInTheDocument())
-    expect(within(card).getByText(/120 display paths from 2,000 simulated/)).toBeInTheDocument()
+    await waitFor(() => expect(within(card).getByText('Yahoo Finance, SPY, data to 20 November 2026')).toBeInTheDocument())
+    // the detail that used to be a paragraph lives in the info tooltip
+    expect(screen.getAllByRole('tooltip', { hidden: true }).map((t) => t.textContent).join(' ')).toMatch(/120 display paths from 2,000 simulated/)
     expect(within(card).queryByText('SAMPLE')).toBeNull()
     const stats = screen.getAllByTestId('home-stat')
     expect(stats).toHaveLength(3)
@@ -130,7 +131,7 @@ describe('Home view', () => {
     mount()
     const card = await screen.findByTestId('home-terrain')
     await waitFor(() => expect(within(card).getByText('SAMPLE')).toBeInTheDocument())
-    expect(within(card).getByText(/Source: Sample Data./)).toBeInTheDocument()
+    expect(within(card).getByText(/Sample Data, SPY/)).toBeInTheDocument()
   })
 
   it('simulates once per session: a remount reuses the result and it is cached in sessionStorage', async () => {
@@ -178,15 +179,29 @@ describe('Home view', () => {
     expect(fetchMock.mock.calls.filter((c) => String(c[0]) === '/api/simulate')).toHaveLength(1)
   })
 
-  it('offers three tall Start here journeys, each linking to its hash route', async () => {
+  it('offers three compact Start here journeys with two word labels, each linking to its hash route', async () => {
     setup()
     mount()
     const cards = await screen.findAllByTestId('journey-card')
     expect(cards.map((c) => c.getAttribute('href'))).toEqual(['#/forecast', '#/backtest', '#/compare'])
-    expect(cards[0]).toHaveTextContent('Explore a forecast')
-    expect(cards[1]).toHaveTextContent('Test a strategy')
+    expect(cards[0]).toHaveTextContent('Explore forecasts')
+    expect(cards[1]).toHaveTextContent('Test strategies')
     expect(cards[2]).toHaveTextContent('Compare models')
-    for (const c of cards) expect(c.querySelector('[data-testid="group-art"]')).not.toBeNull() // each one is illustrated
+    for (const c of cards) {
+      expect(c.textContent!.trim().split(/\s+/)).toHaveLength(2) // a two word label and nothing else
+      expect(c.querySelector('svg')).not.toBeNull() // with an icon
+      expect(c.querySelector('[data-testid="group-art"]')).not.toBeNull() // on a soft wash in its group hue
+    }
+  })
+
+  it('has no paragraphs: a headline of six words or fewer, a greeting, one button, and the product shot', async () => {
+    setup()
+    mount()
+    const plate = await screen.findByTestId('hero-plate')
+    const h1 = within(plate).getByRole('heading', { level: 1 })
+    expect(h1.textContent!.trim().split(/\s+/).length).toBeLessThanOrEqual(6)
+    expect(within(plate).getAllByRole('link')).toHaveLength(1)
+    expect(plate.querySelectorAll('p')).toHaveLength(1) // only the greeting line
   })
 
   it('greets by time of day without a name', async () => {
@@ -205,7 +220,7 @@ describe('Home view', () => {
     setup()
     mount()
     const strip = await screen.findByTestId('gallery-strip')
-    expect(strip).toHaveTextContent('Nothing here yet')
+    expect(strip).toHaveTextContent('Nothing here yet.')
     expect(within(strip).getByRole('link', { name: /Open the gallery/ })).toHaveAttribute('href', '#/gallery')
   })
 
@@ -222,19 +237,19 @@ describe('Home view', () => {
     mount()
     const pending = await screen.findAllByTestId('home-stat-pending')
     expect(pending).toHaveLength(3)
-    expect(pending[0]).toHaveTextContent('Middle price after 126 trading days')
+    expect(pending[0]).toHaveTextContent('Middle price')
     expect(within(pending[0]).getByRole('status', { name: 'Loading value' })).toBeInTheDocument()
     expect(screen.queryAllByTestId('home-stat')).toHaveLength(0)
   })
 
-  it('primary links are ripple/magnetic buttons (ButtonLink) and still plain links', async () => {
+  it('primary links are plain button looking links (ButtonLink): no ripple, no magnetic pull', async () => {
     setup()
     mount()
     const link = await screen.findByRole('link', { name: /Open Path Fan/ })
     expect(link).toHaveAttribute('href', '#/simulate')
     expect(link).toHaveClass('btn', 'btn-primary')
     fireEvent.pointerDown(link, { clientX: 5, clientY: 5 })
-    expect(link).toHaveAttribute('data-ripple')
+    expect(link).not.toHaveAttribute('data-ripple')
   })
 
   it('has a visible Pause / Play automatic rotation button on the terrain card, and Home shows 3 numbers', async () => {
@@ -250,7 +265,7 @@ describe('Home view', () => {
     expect(within(card).getByRole('button', { name: 'Pause automatic rotation' })).toBeInTheDocument()
     expect(screen.getAllByTestId('home-stat')).toHaveLength(3)
     // the disclaimer chip stays
-    expect(screen.getAllByText('Research only · not investment advice').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Research only').length).toBeGreaterThan(0)
   })
 
   it('lists recent runs from /runs and says so when there are none', async () => {
@@ -269,7 +284,7 @@ describe('Home view', () => {
 
     setup((url) => (url.startsWith('/api/runs') ? json([]) : json(result())))
     mount()
-    expect(await screen.findByText(/No runs yet/)).toBeInTheDocument()
+    expect(await screen.findByText('No runs yet.')).toBeInTheDocument()
   })
 
   it('backend down: an honest error with Retry, no invented chart', async () => {

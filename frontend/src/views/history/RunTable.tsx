@@ -1,6 +1,6 @@
 import { ExternalLink, Table2, XCircle } from 'lucide-react'
 import type { RunStatus, RunSummary } from '../../api/client'
-import { Badge, Button, Icon, KIND_ICON, SampleBadge, STATUS_ICON, TableCard, type Tone } from '../../components'
+import { Badge, Icon, IconButton, KIND_ICON, SampleBadge, STATUS_ICON, TableCard, type Tone } from '../../components'
 import { MISSING, plainWords } from '../../lib/words'
 import { fmtDate, fmtRelative, fmtRuntime, isActive, KIND_LABEL, methodLabel, STATUS_LABEL } from './summary'
 
@@ -24,16 +24,20 @@ export function StatusBadge({ status }: { status: RunStatus }) {
 }
 
 const COLUMNS = [
-  { key: 'diff', label: 'Compare' },
+  { key: 'diff', label: 'Pick' },
   { key: 'kind', label: 'Kind' },
   { key: 'symbol', label: 'Symbol' },
   { key: 'method', label: 'Method' },
   { key: 'status', label: 'Status' },
-  { key: 'created', label: 'Created' },
-  { key: 'runtime', label: 'Runtime', align: 'right' as const },
+  { key: 'created', label: 'When' },
+  { key: 'runtime', label: 'Time', align: 'right' as const },
   { key: 'label', label: 'Label' },
   { key: 'actions', label: 'Actions' },
 ]
+
+/** A long run description is cut for the cell; the whole text stays in the cell's tooltip. */
+const LABEL_CHARS = 36
+const shortLabel = (s: string) => (s.length > LABEL_CHARS ? `${s.slice(0, LABEL_CHARS).trimEnd()}…` : s)
 
 export function RunTable({
   rows,
@@ -57,7 +61,7 @@ export function RunTable({
     <TableCard
       title="Saved runs"
       icon={Table2}
-      subtitle="Every finished run is kept here. Tick two runs to compare them."
+      info="Every finished run is kept here. Tick two runs to compare them. Long labels show in full when you point at them."
       columns={COLUMNS}
       rows={[]}
       collect={false}
@@ -107,26 +111,23 @@ export function RunTable({
                     {fmtRelative(r.created_at)}
                   </td>
                   <td className="num-cell whitespace-nowrap" style={mark}>{fmtRuntime(r.runtime_ms)}</td>
-                  <td style={{ ...mark, overflowWrap: 'anywhere' }}>
-                    {label || <span className="text-muted">{MISSING}</span>}
+                  <td style={{ ...mark, overflowWrap: 'anywhere' }} title={label.length > LABEL_CHARS ? label : undefined}>
+                    {label ? shortLabel(label) : <span className="text-muted">{MISSING}</span>}
                     {/sample/i.test(r.label) && <SampleBadge className="ml-2" />}
                   </td>
                   <td style={mark}>
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="secondary" icon={ExternalLink} aria-label={`Open ${name}`} onClick={() => onOpen(r.run_id)}>
-                        Open
-                      </Button>
+                    <div className="flex flex-wrap gap-1">
+                      <IconButton size="sm" variant="secondary" icon={ExternalLink} label={`Open ${name}`} tip="Open" onClick={() => onOpen(r.run_id)} />
                       {isActive(r.status) && (
-                        <Button
+                        <IconButton
                           size="sm"
                           variant="danger"
                           icon={XCircle}
-                          aria-label={`Cancel ${name}`}
+                          label={`Cancel ${name}`}
+                          tip="Cancel"
                           disabled={cancellingId === r.run_id}
                           onClick={() => onCancel(r.run_id)}
-                        >
-                          Cancel
-                        </Button>
+                        />
                       )}
                     </div>
                   </td>

@@ -52,8 +52,8 @@ function ActivePill() {
       data-testid="nav-pill"
       className="absolute inset-0 -z-10 rounded-full"
       style={{
-        background: 'linear-gradient(180deg, color-mix(in srgb, var(--accent-1) 26%, transparent), color-mix(in srgb, var(--accent-2) 14%, transparent))',
-        boxShadow: 'inset 0 1px 0 var(--glass-edge-hi), inset 0 -2px 4px rgb(0 0 0 / 0.18), 0 4px 14px -6px var(--accent-1)',
+        background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent-1) 24%, transparent), color-mix(in srgb, var(--accent-2) 16%, transparent))',
+        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--accent-1) 40%, transparent)',
       }}
       transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
     />
@@ -71,15 +71,15 @@ function ViewCard({ id, current, onGo, compact = false }: { id: ViewId; current:
       data-nav-card={id}
       aria-current={on ? 'page' : undefined}
       onClick={onGo}
-      className={`group flex items-start gap-3 rounded-[16px_6px_16px_6px] border p-3 text-ink no-underline transition-colors ${
+      className={`group flex items-start gap-3 rounded-xl border p-3 text-ink no-underline transition-colors ${
         on ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:border-line-strong hover:bg-hover focus-visible:border-line-strong focus-visible:bg-hover'
       }`}
     >
-      <span className="coin !size-10" aria-hidden="true">
-        <Icon icon={v.icon} size={19} />
+      <span className="coin !size-9" aria-hidden="true">
+        <Icon icon={v.icon} size={17} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-sm font-semibold">
+        <span className="flex items-center gap-2 text-sm font-medium">
           {v.label}
           {key && !compact && <span className="kbd ml-auto hidden text-[11px] sm:inline-block">Alt {key}</span>}
         </span>
@@ -137,16 +137,14 @@ function MegaPanel({
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
       onKeyDown={onKey}
-      className={`panel fixed left-1/2 z-[60] ${items.length > 1 ? 'w-[min(960px,calc(100vw-1.5rem))]' : 'w-[min(640px,calc(100vw-1.5rem))]'} -translate-x-1/2 overflow-hidden`}
+      className={`panel mega fixed left-1/2 z-[60] ${items.length > 1 ? 'w-[min(960px,calc(100vw-1.5rem))]' : 'w-[min(640px,calc(100vw-1.5rem))]'} -translate-x-1/2 overflow-hidden`}
       style={{ top, animation: 'omega-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards' }}
     >
       <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="relative isolate flex min-h-44 flex-col overflow-hidden p-5 max-md:hidden" style={{ background: 'linear-gradient(160deg, color-mix(in srgb, var(--accent-1) 14%, transparent), transparent 70%)' }}>
-          <p className="m-0 text-xs font-bold uppercase tracking-[0.18em] text-accent">{info.label}</p>
-          <p className="mt-2 text-sm leading-snug text-ink">{info.blurb}</p>
-          <div aria-hidden="true" className="relative mt-auto h-24 [mask-image:linear-gradient(180deg,transparent,#000_40%)]">
-            <GroupArt group={group} testId="mega-art" className="absolute inset-0 h-full w-full opacity-90" />
-          </div>
+        <div className="relative isolate flex min-h-36 flex-col overflow-hidden p-5 max-md:hidden">
+          <GroupArt group={group} testId="mega-art" className="pointer-events-none absolute inset-0 -z-10" />
+          <p className="m-0 text-xs font-medium text-accent">{info.label}</p>
+          <p className="mt-1.5 text-sm leading-snug text-ink">{info.blurb}</p>
         </div>
         <div className={`grid content-center gap-1.5 p-3 ${items.length > 1 ? 'sm:grid-cols-2' : ''}`}>
           <p className="m-0 px-2 pt-1 text-sm text-muted sm:col-span-2 md:hidden">{info.blurb}</p>
@@ -210,7 +208,7 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
         href={`#/${id}`}
         onClick={onClose}
         aria-current={on ? 'page' : undefined}
-        className={`flex min-h-12 items-center gap-3 rounded-[16px_6px_16px_6px] border px-3 text-base font-semibold text-ink no-underline ${on ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:bg-hover'}`}
+        className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 text-base font-medium text-ink no-underline ${on ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:bg-hover'}`}
       >
         <span className="coin !size-9" aria-hidden="true">
           <Icon icon={v.icon} size={17} />
@@ -230,9 +228,9 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
       onKeyDown={trap}
       className="fixed inset-0 z-[65] flex flex-col overflow-y-auto"
       style={{
-        background: 'color-mix(in srgb, var(--bg) 90%, transparent)',
-        backdropFilter: 'blur(28px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(28px) saturate(180%)',
+        background: 'color-mix(in srgb, var(--bg) 95%, transparent)',
+        backdropFilter: 'blur(32px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(32px) saturate(180%)',
         animation: 'omega-sheet 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards',
       }}
     >
@@ -250,13 +248,13 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
           const open = acc === g
           const panel = `sheet-${g}`
           return (
-            <div key={g} className="rounded-[18px_6px_18px_6px] border border-line bg-hover/40">
+            <div key={g} className="rounded-2xl border border-line bg-hover/40">
               <button
                 type="button"
                 aria-expanded={open}
                 aria-controls={panel}
                 onClick={() => setAcc(open ? null : g)}
-                className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-[inherit] border-0 bg-transparent px-4 text-left text-base font-bold text-ink"
+                className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-[inherit] border-0 bg-transparent px-4 text-left text-base font-medium text-ink"
               >
                 <span>
                   {GROUP_INFO[g].label}
@@ -283,7 +281,7 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
             }}
           >
             <Icon icon={Search} size={16} />
-            Search commands
+            Search
           </button>
           <button
             type="button"
@@ -294,7 +292,7 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
             }}
           >
             <Icon icon={CircleHelp} size={16} />
-            Keyboard shortcuts
+            Shortcuts
           </button>
         </div>
       </nav>
@@ -504,7 +502,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             <span
               role="status"
               data-testid="job-indicator"
-              className="hidden h-8 items-center gap-1.5 rounded-full border border-cyan/40 bg-cyan/10 px-3 text-xs font-semibold text-accent min-[1100px]:inline-flex"
+              className="hidden h-8 items-center gap-1.5 rounded-full border border-cyan/40 bg-cyan/10 px-3 text-xs font-medium text-accent min-[1100px]:inline-flex"
             >
               <Icon icon={LoaderCircle} size={14} className="animate-spin" />
               {indicator.label}

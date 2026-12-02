@@ -9,7 +9,7 @@ import { paletteForGroup } from './hues'
 
 /**
  * The one full-viewport decorative canvas behind the app (2D context only, never WebGL).
- * Aurora + starfield + isolines in the hue of the current nav `group`, easing between groups.
+ * One dim gradient glow + a very sparse starfield (dark theme only) in the hue of the current nav `group`, easing between groups.
  *  - at most 30 fps, device pixel ratio capped at 1.5
  *  - paused while the tab is hidden
  *  - under reduced motion: ONE static frame (redrawn only on resize / group / theme change)

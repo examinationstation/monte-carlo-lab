@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { Badge, Icon, type LucideIcon } from '../../components'
+import { Badge, Icon, InfoTip, type LucideIcon } from '../../components'
 import { modeName, plainWords, strategyName } from '../../lib/words'
 import { MODE_GROUPS, modeMeta, strategyMeta } from './catalog'
 import type { ModeInfo } from './formModel'
@@ -7,6 +7,9 @@ import type { ModeInfo } from './formModel'
 interface CardProps {
   icon: LucideIcon
   title: string
+  /** At most four words, shown on the card. */
+  short: string
+  /** The full explanation, shown in the info tip. */
   blurb: string
   selected: boolean
   tabbable: boolean
@@ -17,8 +20,9 @@ interface CardProps {
   testId?: string
 }
 
-function PickCard({ icon, title, blurb, selected, tabbable, badge, onSelect, onKeyDown, buttonRef, testId }: CardProps) {
+function PickCard({ icon, title, short, blurb, selected, tabbable, badge, onSelect, onKeyDown, buttonRef, testId }: CardProps) {
   return (
+    <div className="relative min-w-0">
     <button
       ref={buttonRef}
       type="button"
@@ -28,19 +32,27 @@ function PickCard({ icon, title, blurb, selected, tabbable, badge, onSelect, onK
       data-testid={testId}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className={`glass lift group flex min-w-0 cursor-pointer flex-col gap-1.5 p-3 text-left transition-colors ${
+      className={`glass lift group flex h-full w-full min-w-0 cursor-pointer items-center gap-2.5 py-2.5 pl-3 pr-9 text-left transition-colors ${
         selected ? 'bg-[color-mix(in_srgb,var(--accent-1)_16%,var(--glass))] shadow-lift' : ''
       }`}
     >
-      <span className="flex items-center gap-2">
-        <span className="coin !size-9 shrink-0" style={selected ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
-          <Icon icon={icon} size={16} />
-        </span>
-        <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{title}</span>
-        {badge}
+      <span className="coin !size-8 shrink-0" style={selected ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
+        <Icon icon={icon} size={15} />
       </span>
-      <span className="line-clamp-3 text-xs text-muted" title={blurb}>{blurb}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-sm font-semibold [overflow-wrap:anywhere]">{title}</span>
+          {badge}
+        </span>
+        {short && <span className="block text-xs text-muted">{short}</span>}
+      </span>
     </button>
+    {blurb && (
+      <span className="absolute right-2 top-1/2 -translate-y-1/2">
+        <InfoTip text={blurb} label={`About ${title}`} />
+      </span>
+    )}
+    </div>
   )
 }
 
@@ -74,6 +86,7 @@ export function StrategyPicker({ strategies, value, onChange }: { strategies: { 
             key={s.name}
             icon={m.icon}
             title={strategyName(s.name)}
+            short={m.short}
             blurb={m.blurb}
             selected={s.name === value}
             tabbable={s.name === r.tabbable}
@@ -101,12 +114,12 @@ export function ModePicker({ modes, value, onChange }: { modes: ModeInfo[]; valu
     <div role="radiogroup" aria-label="Validation mode cards" className="grid min-w-0 gap-4" data-testid="mode-cards">
       {groups.map((g) => (
         <div key={g.id} className="grid min-w-0 gap-2" data-testid={`mode-group-${g.id}`}>
-          <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
+          <div className="flex items-center gap-1 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Icon icon={g.icon} size={14} className="text-accent" />
               {g.title}
             </span>
-            <span className="text-muted">{g.blurb}</span>
+            <InfoTip text={g.blurb} label={`About ${g.title}`} />
           </div>
           <div className="grid min-w-0 gap-2" style={GRID}>
             {g.modes.map((m) => {
@@ -116,6 +129,7 @@ export function ModePicker({ modes, value, onChange }: { modes: ModeInfo[]; valu
                   key={m.name}
                   icon={meta.icon}
                   title={modeName(m.name)}
+                  short={meta.short}
                   blurb={meta.blurb || plainWords(m.description, false)}
                   selected={m.name === value}
                   tabbable={m.name === r.tabbable}

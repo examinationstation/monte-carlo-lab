@@ -37,7 +37,7 @@ export function LedgerTable({
   testId?: string
   ariaLabel?: string
 }) {
-  if (rows.length === 0) return <p className="m-0 rounded-[16px_4px_16px_4px] border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted">{emptyText}</p>
+  if (rows.length === 0) return <p className="m-0 rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted">{emptyText}</p>
   return (
     <div className="ledger-wrap" style={{ maxHeight }} data-testid={testId}>
       <table className="ledger" aria-label={ariaLabel}>

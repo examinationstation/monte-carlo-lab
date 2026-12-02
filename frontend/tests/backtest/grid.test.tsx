@@ -68,7 +68,7 @@ describe('grid editor in the Backtest Studio', () => {
     fireEvent.change(within(fast).getByLabelText('Add a value for Fast Window'), { target: { value: '5' } })
     fireEvent.click(within(fast).getByRole('button', { name: 'Add to Fast Window' }))
     fireEvent.click(within(fast).getByRole('button', { name: 'Remove 5 from Fast Window' }))
-    expect(within(fast).getByText('No values: the default is used.')).toBeInTheDocument()
+    expect(within(fast).getByText('Uses default')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Run backtest' }))
     await screen.findByTestId('bt-results')
     expect((spy.mock.calls[0][0] as unknown as { mode_params: { param_grid: unknown } }).mode_params.param_grid).toEqual({})
@@ -76,7 +76,7 @@ describe('grid editor in the Backtest Studio', () => {
 
   it('renders one row per strategy parameter and shows the default values as a hint', () => {
     render(<GridEditor value="{}" onChange={() => undefined} params={['fast', 'slow']} defaults={{ fast: [10, 20, 50] }} />)
-    expect(screen.getByTestId('grid-row-fast')).toHaveTextContent('Default values: 10, 20, 50')
+    expect(screen.getByTestId('grid-row-fast')).toHaveTextContent('Default: 10, 20, 50')
     expect(screen.getByTestId('grid-row-slow')).toBeInTheDocument()
     expect(screen.queryByTestId('grid-count')).toBeNull()
   })

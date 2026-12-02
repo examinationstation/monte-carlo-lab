@@ -55,9 +55,9 @@ export function Advanced({ title = 'Advanced', hint, persistKey, defaultOpen = f
         aria-expanded={open}
         aria-controls={panel}
         onClick={toggle}
-        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[inherit] border-0 bg-transparent px-3.5 text-left text-sm font-semibold text-ink hover:bg-hover"
+        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[inherit] border-0 bg-transparent px-3.5 text-left text-sm font-medium text-ink hover:bg-hover"
       >
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover shadow-[inset_0_1px_2px_rgb(0_0_0/0.3)]">
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover">
           <Icon icon={ChevronDown} size={15} className={`text-accent transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </span>
         <span>{title}</span>

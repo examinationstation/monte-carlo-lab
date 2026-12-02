@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Backdrop, BackdropEngine, GROUP_PALETTE, HeroArt, MAX_DPR, MAX_FPS, heroArtSpec, lerpPalette, paletteForGroup } from '../../src/components/backdrop'
 import { PageHeader } from '../../src/components'
-import { VIEWS, VIEW_GROUPS } from '../../src/views/meta'
+import { GROUP_INFO, VIEWS, VIEW_GROUPS } from '../../src/views/meta'
 
 /** A 2D context stub: every method is a no-op, gradients take colour stops. Counts clearRect calls (one per frame). */
 function fakeCtx() {
@@ -87,16 +87,14 @@ test('every nav group has its own palette, and the group of every view resolves'
   const key = (g: (typeof VIEW_GROUPS)[number]) => JSON.stringify(GROUP_PALETTE[g])
   expect(new Set(VIEW_GROUPS.map(key)).size).toBe(VIEW_GROUPS.length)
   for (const v of VIEWS) expect(paletteForGroup(v.group)).toBe(GROUP_PALETTE[v.group])
-  // warm hue families: Overview sunrise amber, Simulate amber to rose, Strategy teal then amber, Predict violet-magenta, Workspace dusk blue
-  const [r, g, b] = GROUP_PALETTE.Overview[0]
-  expect(r).toBeGreaterThan(b) // amber leads
-  expect(r).toBeGreaterThan(g)
-  expect(GROUP_PALETTE.Simulate[0][0]).toBeGreaterThan(200)
-  expect(GROUP_PALETTE.Strategy[0][1]).toBeGreaterThan(GROUP_PALETTE.Strategy[0][0]) // teal
-  expect(GROUP_PALETTE.Strategy[2][0]).toBeGreaterThan(200) // amber has a strong red channel
-  expect(GROUP_PALETTE.Workspace[1][2]).toBeGreaterThan(GROUP_PALETTE.Workspace[1][0]) // dusk blue
-  expect(GROUP_PALETTE.Predict[1][0]).toBeGreaterThan(200) // magenta
-  expect(GROUP_PALETTE.Predict[1][2]).toBeGreaterThan(200)
+  // Midnight Indigo: every hue is a variation of indigo, violet or blue (blue is always the strongest channel, red never leads)
+  for (const g of VIEW_GROUPS) {
+    for (const [r, gr, b] of GROUP_PALETTE[g]) {
+      expect(b, `${g} blue channel leads`).toBeGreaterThan(r)
+      expect(b, `${g} blue channel leads green`).toBeGreaterThan(gr)
+      expect(b).toBeGreaterThanOrEqual(180)
+    }
+  }
 })
 
 test('lerpPalette blends smoothly between two groups', () => {
@@ -127,9 +125,9 @@ test('engine eases toward the new group hue and caps the device pixel ratio and 
   expect(eng.frames).toBe(401)
 })
 
-test('hero art is deterministic per view id, decorative, and different between views', () => {
+test('the hero wash is deterministic per view id, decorative, and different between views', () => {
   expect(heroArtSpec('simulate')).toEqual(heroArtSpec('simulate'))
-  expect(heroArtSpec('simulate').ridges[0].d).not.toBe(heroArtSpec('forecast').ridges[0].d)
+  expect(heroArtSpec('simulate')).not.toEqual(heroArtSpec('forecast'))
   const a = render(<HeroArt seed="regime" />)
   const first = a.container.innerHTML
   a.unmount()
@@ -140,33 +138,50 @@ test('hero art is deterministic per view id, decorative, and different between v
   expect(art.textContent).toBe('') // no labels, no numbers
 })
 
-test('PageHeader sits on its group art scene with a scrim, an eyebrow, and keeps its title, question and advice chip', () => {
+test('PageHeader sits on a soft wash in its group hue (no art band), with an eyebrow, and keeps its title, question and advice chip', () => {
   render(<PageHeader view="simulate" />)
   const header = screen.getByTestId('page-header')
-  const art = header.querySelector('[data-testid="group-art"]')
-  expect(art).not.toBeNull()
-  expect(art).toHaveAttribute('data-group', 'Simulate')
-  expect(art).toHaveAttribute('aria-hidden', 'true')
-  expect(art!.textContent).toBe('') // decorative: no labels, no numbers
+  const wash = header.querySelector('[data-testid="header-wash"]')
+  expect(wash).not.toBeNull()
+  expect(wash).toHaveAttribute('data-group', 'Simulate')
+  expect(wash).toHaveAttribute('aria-hidden', 'true')
+  expect(wash!.textContent).toBe('') // decorative: no labels, no numbers
+  expect(wash!.querySelector('svg')).toBeNull() // a wash, not a scene
   expect(header).toHaveTextContent('Simulate')
-  expect(header.querySelector('[data-testid="hero-scrim"]')).not.toBeNull()
+  expect(header.querySelector('[data-testid="hero-scrim"]')).toBeNull()
+  expect(header.querySelector('[data-testid="hero-art"]')).toBeNull()
   expect(screen.getByRole('heading', { level: 1, name: 'Path Fan' })).toBeInTheDocument()
-  expect(screen.getByText('Research only · not investment advice')).toBeInTheDocument()
+  expect(screen.getByText('Research only')).toBeInTheDocument()
 })
 
-test('every view question is one short line (at most 60 characters)', () => {
+test('every view question is at most 7 words, every blurb and group blurb at most 6 (Wave 11)', () => {
+  const words = (t: string) => t.trim().split(/\s+/).length
   for (const v of VIEWS) {
-    expect(v.question.length, v.id).toBeLessThanOrEqual(60)
+    expect(words(v.question), `${v.id}: ${v.question}`).toBeLessThanOrEqual(7)
+    expect(words(v.blurb), `${v.id}: ${v.blurb}`).toBeLessThanOrEqual(6)
     expect(v.question, v.id).not.toMatch(/\n/)
   }
+  for (const g of VIEW_GROUPS) expect(words(GROUP_INFO[g].blurb), g).toBeLessThanOrEqual(6)
 })
 
-test('hero art has a base layer and a boosted right-hand layer (glow plus bright contours), both decorative', () => {
-  render(<HeroArt seed="backtest" />)
-  const art = screen.getByTestId('hero-art')
-  const boost = screen.getByTestId('hero-boost')
-  expect(art.contains(boost)).toBe(true)
-  expect(boost.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2)
-  expect(boost.querySelectorAll('path').length).toBeGreaterThan(art.querySelectorAll('svg')[0].querySelectorAll('path').length)
-  expect(art.textContent).toBe('')
+test('the one backdrop draws no isolines and no aurora ribbons: a glow and at most a few dozen stars, none on the light theme', () => {
+  const calls = { arc: 0, rect: 0, stroke: 0 }
+  const target: Record<string, unknown> = {
+    drawImage: () => undefined,
+    createRadialGradient: () => ({ addColorStop: () => undefined }),
+    fillRect: () => { calls.rect++ },
+    stroke: () => { calls.stroke++ },
+  }
+  const ctx = new Proxy(target, { get: (t, k: string) => (k in t ? t[k] : () => undefined), set: () => true }) as unknown as CanvasRenderingContext2D
+  const eng = new BackdropEngine(document.createElement('canvas'), ctx)
+  eng.resize(1440, 900, 1)
+  eng.setTarget(GROUP_PALETTE.Overview, false, true)
+  eng.frame(1, 0.03, { scrollY: 0, px: 0.5, py: 0.5 })
+  expect(calls.stroke).toBe(0) // no contour lines
+  expect(calls.rect).toBeLessThanOrEqual(36 + 7 * 3) // stars plus the glow blobs
+  const dark = calls.rect
+  calls.rect = 0
+  eng.setTarget(GROUP_PALETTE.Overview, true, true)
+  eng.frame(1, 0.03, { scrollY: 0, px: 0.5, py: 0.5 })
+  expect(calls.rect).toBeLessThan(dark) // the stars are dark theme only
 })

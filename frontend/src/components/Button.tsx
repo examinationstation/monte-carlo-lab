@@ -1,8 +1,6 @@
 import { LoaderCircle } from 'lucide-react'
-import { useRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
 import { Icon, type LucideIcon } from './icons'
-import { useMagnetic } from './motion/Magnetic'
-import { useRipple } from './motion/Ripple'
 import { Tooltip } from './Tooltip'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -19,20 +17,12 @@ const VARIANT: Record<ButtonVariant, string> = { primary: 'btn-primary', seconda
 
 /**
  * Text button. `type` defaults to "button" (set type="submit" for a form's primary action).
- * Every button ripples on press; primary buttons are also magnetic (6 px pull, mouse only, off under reduced motion).
+ * Wave 11: calm. A press moves it down 1 px; there is no ripple and no magnetic pull.
  */
-export function Button({ variant = 'secondary', size = 'md', icon, loading, disabled, className = '', children, type = 'button', onPointerDown, ...rest }: ButtonProps) {
-  const ref = useRef<HTMLButtonElement>(null)
-  const ripple = useRipple()
-  useMagnetic(ref, variant === 'primary' && !disabled && !loading)
+export function Button({ variant = 'secondary', size = 'md', icon, loading, disabled, className = '', children, type = 'button', ...rest }: ButtonProps) {
   return (
     <button
-      ref={ref}
       type={type}
-      onPointerDown={(e: ReactPointerEvent<HTMLButtonElement>) => {
-        ripple(e)
-        onPointerDown?.(e)
-      }}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={`btn ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} ${className}`}
@@ -46,11 +36,10 @@ export function Button({ variant = 'secondary', size = 'md', icon, loading, disa
 
 /** Icon-only button. `label` is required: it becomes the aria-label AND the tooltip. */
 export function IconButton({
-  icon, label, variant = 'ghost', size = 'md', tooltip = true, tip, children, className = '', onPointerDown, ...rest
+  icon, label, variant = 'ghost', size = 'md', tooltip = true, tip, children, className = '', ...rest
 }: Omit<ButtonProps, 'children' | 'loading'> & { icon: LucideIcon; label: string; tooltip?: boolean; /** Tooltip text when it should differ from the label. */ tip?: ReactNode; children?: ReactNode }) {
-  const ripple = useRipple()
   const b = (
-    <button type="button" aria-label={label} onPointerDown={(e) => { ripple(e); onPointerDown?.(e) }} className={`btn btn-icon ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} ${className}`} {...rest}>
+    <button type="button" aria-label={label} className={`btn btn-icon ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} ${className}`} {...rest}>
       <Icon icon={icon} size={size === 'sm' ? 16 : 18} />
       {children}
     </button>
@@ -59,22 +48,14 @@ export function IconButton({
 }
 
 /**
- * A link that looks and behaves like a Button: `.btn` styling, click ripple and (primary) the 6 px magnetic pull.
+ * A link that looks and behaves like a Button: `.btn` styling (no ripple or magnetic pull since Wave 11).
  * Use it for navigation (`href="#/simulate"`); use Button for actions.
  */
 export function ButtonLink({
-  variant = 'secondary', size = 'md', icon, className = '', children, onPointerDown, ...rest
+  variant = 'secondary', size = 'md', icon, className = '', children, ...rest
 }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> & { variant?: ButtonVariant; size?: 'md' | 'sm'; icon?: LucideIcon; children: ReactNode }) {
-  const ref = useRef<HTMLAnchorElement>(null)
-  const ripple = useRipple()
-  useMagnetic(ref, variant === 'primary')
   return (
     <a
-      ref={ref}
-      onPointerDown={(e) => {
-        ripple(e)
-        onPointerDown?.(e)
-      }}
       className={`btn ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} no-underline ${className}`}
       {...rest}
     >

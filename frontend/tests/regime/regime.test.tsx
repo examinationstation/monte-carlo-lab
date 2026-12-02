@@ -111,7 +111,7 @@ describe('RegimeView', () => {
     expect(within(rows[0]).getByText('+10.1%')).toBeInTheDocument() // 0.0004 * 252
     expect(within(rows[2]).getByText('−50.4%')).toBeInTheDocument() // -0.002 * 252, with a sign
     expect(within(rows[2]).getByText('47.6%')).toBeInTheDocument() // 0.03 * sqrt(252)
-    expect(screen.getByText(/annualised/, { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByText(/Yearly: mean times 252/, { selector: 'p' })).toBeInTheDocument()
     expect(screen.getByTestId('warning-list')).toHaveTextContent('1 warning')
   })
 

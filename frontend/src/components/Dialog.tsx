@@ -55,7 +55,7 @@ export function Dialog({
   return (
     <div
       className={`fixed inset-0 z-[70] flex justify-center p-4 ${align === 'top' ? 'items-start pt-[12vh]' : 'items-center'}`}
-      style={{ background: 'rgb(10 5 24 / 0.62)', backdropFilter: 'blur(4px)' }}
+      style={{ background: 'rgb(5 7 14 / 0.6)', backdropFilter: 'blur(4px)' }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) closeRef.current()
       }}

@@ -132,7 +132,7 @@ export function JumpMenu() {
                   tabIndex={i === idx ? 0 : -1}
                   onKeyDown={(ev) => onItemKey(ev, i)}
                   onClick={() => go(e)}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-[10px_4px_10px_4px] border-0 bg-transparent px-3 py-2 text-left text-sm text-ink hover:bg-hover focus-visible:bg-hover"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-sm text-ink hover:bg-hover focus-visible:bg-hover"
                 >
                   <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--grad)' }} />
                   <span className="min-w-0">{e.title}</span>

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { api, ApiError } from '../../src/api/client'
-import HistoryView, { MAX_DIFF, POLL_MS } from '../../src/views/history/index'
+import HistoryView, { MAX_DIFF, PAGE_SIZE, POLL_MS } from '../../src/views/history/index'
 import { BACKTEST_RESULT, CANCELLED_BODY, DIFF, EMPTY_DIFF, FORECAST_RESULT, RUNNING_BODY, RUNS, SIM_RESULT, SIM_RESULT_SAMPLE } from './fixtures'
 
 let runsSpy: ReturnType<typeof vi.spyOn>
@@ -100,6 +100,8 @@ describe('filters', () => {
     await screen.findByRole('table')
     fireEvent.change(screen.getByLabelText('Search symbol'), { target: { value: 'zzz' } })
     expect(screen.getByText('No runs match this filter')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getAllByTestId('run-row')).toHaveLength(RUNS.length)
   })
 })
 
@@ -340,21 +342,55 @@ describe('polling', () => {
 })
 
 describe('paging', () => {
-  test('shows 25 runs at a time, Show more reveals the rest, and filters reset the page', async () => {
+  test('shows one page of runs at a time, Show more reveals the rest, and filters reset the page', async () => {
     const many = Array.from({ length: 60 }, (_, i) => ({ ...RUNS[0], run_id: `p-${i}`, label: `bulk ${i}`, symbol: i < 30 ? 'SPY' : 'QQQ' }))
     runsSpy.mockResolvedValue(many)
     render(<HistoryView />)
     await screen.findByRole('table')
-    expect(screen.getAllByTestId('run-row')).toHaveLength(25)
-    expect(screen.getByTestId('paging-info')).toHaveTextContent('Showing 25 of 60 runs')
+    expect(PAGE_SIZE).toBeLessThanOrEqual(25)
+    expect(screen.getAllByTestId('run-row')).toHaveLength(PAGE_SIZE)
+    expect(screen.getByTestId('paging-info')).toHaveTextContent(`Showing ${PAGE_SIZE} of 60 runs`)
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
-    expect(screen.getAllByTestId('run-row')).toHaveLength(50)
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(screen.getAllByTestId('run-row')).toHaveLength(PAGE_SIZE * 2)
+    for (let i = 0; i < 6 && screen.queryByRole('button', { name: 'Show more' }); i++) fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
     expect(screen.getAllByTestId('run-row')).toHaveLength(60)
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Search symbol'), { target: { value: 'qqq' } })
-    expect(screen.getAllByTestId('run-row')).toHaveLength(25)
-    expect(screen.getByTestId('paging-info')).toHaveTextContent('Showing 25 of 30 runs')
+    expect(screen.getAllByTestId('run-row')).toHaveLength(PAGE_SIZE)
+    expect(screen.getByTestId('paging-info')).toHaveTextContent(`Showing ${PAGE_SIZE} of 30 runs`)
+  })
+})
+
+describe('minimal wording', () => {
+  test('column headers are one or two words and the filters are icons with accessible names', async () => {
+    render(<HistoryView />)
+    const table = await screen.findByRole('table', { name: 'Saved runs' })
+    const heads = within(table).getAllByRole('columnheader').map((h) => h.textContent ?? '')
+    expect(heads).toHaveLength(9)
+    for (const h of heads) expect(h.trim().split(/\s+/).length).toBeLessThanOrEqual(2)
+    expect(screen.getByLabelText('Kind')).toBeInTheDocument()
+    expect(screen.getByLabelText('Search symbol')).toBeInTheDocument()
+    expect(screen.queryByText('Narrow the list')).not.toBeInTheDocument()
+    expect(screen.queryByText('Look through your saved runs and tick two to compare.')).not.toBeInTheDocument()
+  })
+
+  test('long run descriptions are cut in the cell and kept whole in its tooltip', async () => {
+    const long = 'a very long description of this run that keeps going well past the cell width'
+    runsSpy.mockResolvedValue([{ ...RUNS[0], run_id: 'long-1', label: long }])
+    render(<HistoryView />)
+    await screen.findByRole('table')
+    const row = rowFor('very long')
+    expect(within(row).getByTitle(long)).toBeInTheDocument()
+    expect(row.textContent).not.toContain('keeps going well past')
+  })
+
+  test('relative times stay short: hours, days, months, years', async () => {
+    const { fmtRelative } = await import('../../src/views/history/summary')
+    const now = Date.parse('2026-12-02T12:00:00Z')
+    expect(fmtRelative('2026-12-02T10:00:00Z', now)).toBe('2 hours ago')
+    expect(fmtRelative('2026-11-27T12:00:00Z', now)).toBe('5 days ago')
+    expect(fmtRelative('2026-08-02T12:00:00Z', now)).toBe('4 months ago')
+    expect(fmtRelative('2024-12-02T12:00:00Z', now)).toBe('2 years ago')
   })
 })
 

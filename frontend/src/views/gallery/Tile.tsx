@@ -1,6 +1,6 @@
 import { Pin, PinOff, Table2, ChartLine } from 'lucide-react'
 import { memo } from 'react'
-import { Icon, SampleBadge, Tilt } from '../../components'
+import { Icon, SampleBadge } from '../../components'
 import type { GalleryItem } from '../../gallery/types'
 import { Cover } from './Cover'
 import { viewName } from './filters'
@@ -33,7 +33,7 @@ function MiniLedger({ item }: { item: GalleryItem & { kind: 'table' } }) {
 export const Tile = memo(function Tile({ item, onOpen, onTogglePin }: { item: GalleryItem; onOpen: (id: string) => void; onTogglePin: (item: GalleryItem) => void }) {
   const title = tidy(item.title)
   return (
-    <Tilt className="gx-print" data-testid="gallery-tile" data-kind={item.kind} data-pinned={item.pinned ? 'true' : 'false'}>
+    <div className="gx-print" data-testid="gallery-tile" data-kind={item.kind} data-pinned={item.pinned ? 'true' : 'false'}>
       <button type="button" className="gx-open" aria-label={`Open ${title}`} onClick={() => onOpen(item.id)}>
         {item.kind === 'table' ? (
           <MiniLedger item={item} />
@@ -74,6 +74,6 @@ export const Tile = memo(function Tile({ item, onOpen, onTogglePin }: { item: Ga
       >
         <Icon icon={item.pinned ? PinOff : Pin} size={16} />
       </button>
-    </Tilt>
+    </div>
   )
 })

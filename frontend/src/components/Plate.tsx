@@ -29,7 +29,7 @@ export interface PlateProps {
   bodyClassName?: string
   /** Reveal on scroll (default true). Turn off where the parent already reveals. */
   reveal?: boolean
-  /** Square off the chamfered corner (default false). */
+  /** No-op since Wave 11 (there is no chamfered corner any more). */
   flat?: boolean
   /** Used by ChartCard fullscreen. */
   fullscreen?: boolean
@@ -38,9 +38,9 @@ export interface PlateProps {
 }
 
 /**
- * THE shape of the app: a thick glass plate with a raised label tab on its top edge, an asymmetric radius (large
- * bottom right, small top left) and one chamfered corner (top right) with its own bevel line. Every titled block
- * (ControlCard, ChartCard, TableCard, page header) is a Plate. Nothing here is a plain bordered rectangle.
+ * THE shape of the app: a frosted glass plate (16 px radius, one specular hairline, soft shadows) with a light label tab
+ * straddling its top edge. Every titled block (ControlCard, ChartCard, TableCard, page header) is a Plate. Nothing here
+ * is a plain bordered rectangle. Wave 11: no chamfered corner and no bevel; `flat` is now a no-op kept for callers.
  */
 export function Plate({
   label, icon, level = 2, tabExtras, tone = 'accent', as = 'section', onSubmit, ariaLabel, testId, className = '', bodyClassName = '', reveal = true, flat = false,
@@ -65,7 +65,6 @@ export function Plate({
   const root = createElement(
     as,
     props,
-    <span key="shadow" aria-hidden="true" className="plate-shadow" />,
     label && (
       <div key="tab" className="plate-tab">
         {icon && (
@@ -80,7 +79,6 @@ export function Plate({
     <div key="face" className={`plate-face glass ${bodyClassName}`}>
       {children}
     </div>,
-    <span key="cut" aria-hidden="true" className="plate-cut" />,
   )
   return reveal && !fullscreen ? <Reveal className="min-w-0 [&>*]:h-full">{root}</Reveal> : root
 }

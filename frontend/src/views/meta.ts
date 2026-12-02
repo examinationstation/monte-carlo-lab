@@ -15,9 +15,9 @@ export interface ViewMeta {
   title: string
   icon: LucideIcon
   group: ViewGroup
-  /** One sentence for the Home quick-start card. */
+  /** At most 6 words. */
   blurb: string
-  /** Plain-English "what this answers" line under the page title: ONE line, at most about 60 characters. */
+  /** Plain-English "what this answers" line under the page title: at most 7 words (Wave 11). */
   question: string
 }
 
@@ -32,73 +32,73 @@ export const VIEW_GROUPS: readonly ViewGroup[] = ['Overview', 'Simulate', 'Predi
 export const VIEWS: readonly ViewMeta[] = [
   {
     id: 'home', label: 'Home', title: 'Omega Monte Carlo Lab', icon: House, group: 'Overview',
-    blurb: 'Start here: a live look at what a simulation produces.',
-    question: 'Plan, simulate and test ideas with honest statistics.',
+    blurb: 'A live look at the lab.',
+    question: 'Simulate and test ideas honestly.',
   },
   {
     id: 'simulate', label: 'Path Fan', title: 'Path Fan', icon: Waypoints, group: 'Simulate',
-    blurb: 'Simulate thousands of possible price paths and see the fan of outcomes.',
-    question: 'What range could this price reach, and how likely?',
+    blurb: 'Thousands of possible price paths.',
+    question: 'What range could this price reach?',
   },
   {
     id: 'distribution', label: 'Distribution', title: 'Distribution', icon: ChartColumn, group: 'Simulate',
-    blurb: 'See where the paths end up and how bad the bad cases are (Value at Risk and Expected Shortfall).',
-    question: 'How likely is a big loss by the end of the horizon?',
+    blurb: 'Where paths end, plus bad cases.',
+    question: 'How likely is a big loss?',
   },
   {
     id: 'compare', label: 'Engine Compare', title: 'Engine Compare', icon: GitCompare, group: 'Simulate',
-    blurb: 'Run several models side by side and see where they disagree.',
-    question: 'Do the models agree on risk, and who is calibrated?',
+    blurb: 'Models side by side.',
+    question: 'Do the models agree on risk?',
   },
   {
     id: 'convergence', label: 'Convergence', title: 'Convergence', icon: Layers, group: 'Simulate',
-    blurb: 'Check whether you simulated enough paths for a stable answer.',
-    question: 'Have I simulated enough paths for a stable answer?',
+    blurb: 'Is the answer stable yet?',
+    question: 'Have I simulated enough paths?',
   },
   {
     id: 'regime', label: 'Regime', title: 'Regime', icon: Radar, group: 'Simulate',
-    blurb: 'Split history into calm and stormy regimes and simulate from each.',
-    question: 'Is the market calm or stormy, and does it matter?',
+    blurb: 'Calm and stormy regimes.',
+    question: 'Is the market calm or stormy?',
   },
   {
     id: 'forecast', label: 'Forecast Lab', title: 'Forecast Lab', icon: TrendingUp, group: 'Predict',
-    blurb: 'Race forecasting models against a plain random walk baseline on data they never saw.',
-    question: 'Which models beat a naive baseline on unseen data?',
+    blurb: 'Models against a naive baseline.',
+    question: 'Which models beat a naive baseline?',
   },
   {
     id: 'backtest', label: 'Backtest Studio', title: 'Backtest Studio', icon: FlaskConical, group: 'Strategy',
-    blurb: 'Test a trading rule and measure how much of the result could be luck.',
-    question: 'Would this strategy survive luck and overfitting?',
+    blurb: 'Test a rule, measure the luck.',
+    question: 'Would this strategy survive overfitting?',
   },
   {
     id: 'optimiser', label: 'Optimiser', title: 'Optimiser', icon: SlidersHorizontal, group: 'Strategy',
-    blurb: 'Search a strategy\'s settings and check that the best one is not a lucky spike.',
-    question: 'Is the best setting robust or a lucky spike?',
+    blurb: 'Search settings, spot lucky spikes.',
+    question: 'Is the best setting robust?',
   },
   {
     id: 'gallery', label: 'Gallery', title: 'Gallery', icon: Images, group: 'Workspace',
-    blurb: 'Every chart and prediction table you have made, saved in this browser.',
-    question: 'Where are the charts and tables I made?',
+    blurb: 'Charts and tables you saved.',
+    question: 'Where are my saved charts?',
   },
   {
     id: 'history', label: 'Run History', title: 'Run History', icon: History, group: 'Workspace',
-    blurb: 'Reopen any past run and compare two side by side.',
-    question: 'What did I run before, and how do two runs differ?',
+    blurb: 'Reopen and compare past runs.',
+    question: 'What did I run before?',
   },
   {
     id: 'console', label: 'Console', title: 'Omega Console', icon: SquareTerminal, group: 'Workspace',
-    blurb: 'Watch the project\'s build waves, decisions and lessons.',
-    question: 'What is the build doing, and what has it decided?',
+    blurb: 'The build, decisions and lessons.',
+    question: 'What is the build doing?',
   },
 ]
 
-/** One line about each group, shown in the mega menu and on Home. */
+/** A short line about each group (at most 6 words), shown in the mega menu. */
 export const GROUP_INFO: Record<ViewGroup, { label: string; blurb: string }> = {
-  Overview: { label: 'Overview', blurb: 'A warm welcome and a live look at what the lab produces.' },
-  Simulate: { label: 'Simulate', blurb: 'Draw thousands of possible price paths and study how wide the outcomes spread.' },
-  Predict: { label: 'Predict', blurb: 'Score forecasting models on data they never saw, against a plain baseline.' },
-  Strategy: { label: 'Strategy', blurb: 'Test a trading rule and check that its result is not just luck.' },
-  Workspace: { label: 'Workspace', blurb: 'Your gallery, your run history and the build console.' },
+  Overview: { label: 'Overview', blurb: 'A live look at the lab.' },
+  Simulate: { label: 'Simulate', blurb: 'Draw thousands of possible price paths.' },
+  Predict: { label: 'Predict', blurb: 'Score forecasts on unseen data.' },
+  Strategy: { label: 'Strategy', blurb: 'Test rules, check for luck.' },
+  Workspace: { label: 'Workspace', blurb: 'Gallery, history and the build console.' },
 }
 
 export const VIEW_BY_ID = Object.fromEntries(VIEWS.map((v) => [v.id, v])) as Record<ViewId, ViewMeta>

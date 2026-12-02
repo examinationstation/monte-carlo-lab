@@ -5,16 +5,16 @@ export type RGB = readonly [number, number, number]
 export type Palette = readonly [RGB, RGB, RGB]
 
 /**
- * One warm aurora palette per nav group, so moving between areas changes the light:
- * Overview amber, coral and violet (sunrise); Simulate amber, orange and rose; Predict violet, magenta and rose;
- * Strategy teal, mint and amber; Workspace dusk blue and violet. The same hues drive the group art scenes.
+ * One quiet glow palette per nav group, subtle variations of indigo, violet and blue, so moving between areas shifts the
+ * light a little: Overview indigo, violet and blue; Simulate indigo to azure; Predict violet; Strategy blue;
+ * Workspace slate indigo. The same hues tint the page header washes.
  */
 export const GROUP_PALETTE: Record<ViewGroup, Palette> = {
-  Overview: [[255, 176, 102], [255, 111, 142], [167, 139, 250]],
-  Simulate: [[255, 176, 102], [255, 128, 96], [255, 111, 142]],
-  Predict: [[167, 139, 250], [217, 70, 239], [255, 111, 142]],
-  Strategy: [[45, 212, 191], [52, 211, 153], [251, 191, 36]],
-  Workspace: [[130, 140, 200], [100, 116, 180], [167, 139, 250]],
+  Overview: [[110, 112, 240], [150, 120, 245], [80, 140, 235]],
+  Simulate: [[96, 110, 240], [120, 130, 250], [70, 150, 235]],
+  Predict: [[140, 100, 245], [170, 110, 250], [110, 120, 240]],
+  Strategy: [[80, 130, 240], [60, 160, 235], [110, 120, 245]],
+  Workspace: [[100, 110, 200], [90, 100, 180], [130, 120, 220]],
 }
 
 /** The palette for a nav group (Overview when unknown). */

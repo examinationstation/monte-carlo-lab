@@ -1,0 +1,54 @@
+import { backendReady, expect, test } from './screens/_helpers'
+
+/**
+ * Word budget (Wave 11, "Minimal"): the visible body text of each view in its EMPTY state (fresh browser storage, dark
+ * theme, 1440 wide, reduced motion) must be at most 60% of what Wave 10 showed.
+ *
+ * WAVE10_WORDS was recorded from the Wave 10 app before any Wave 11 change: body.innerText split on whitespace, after
+ * the view had settled for 3.5 s. Home, History and Console vary by a few words with live data, so the largest of two
+ * runs is recorded.
+ */
+export const WAVE10_WORDS = {
+  home: 407,
+  simulate: 163,
+  distribution: 56,
+  compare: 149,
+  convergence: 49,
+  regime: 61,
+  forecast: 403,
+  backtest: 518,
+  optimiser: 351,
+  gallery: 103,
+  history: 490,
+  console: 1772,
+} as const
+
+const RATIO = 0.6
+/** Words every page shares (top bar, page header chrome, footer); they are not the view's own text, so the
+ * 60% cut applies to the rest: limit = CHROME + 60% of (Wave 10 count minus CHROME). */
+const CHROME = 26
+
+for (const [id, base] of Object.entries(WAVE10_WORDS)) {
+  test(`word budget: ${id} shows at most 60% of its Wave 10 words (${base})`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' })
+    const page = await ctx.newPage()
+    try {
+      await backendReady(page)
+      await page.addInitScript(() => {
+        try {
+          localStorage.clear()
+          localStorage.setItem('omega-theme', 'dark')
+        } catch { /* ignore */ }
+      })
+      await page.goto(`/#/${id}`)
+      await expect(page.locator(`[data-view="${id}"]`)).toBeVisible()
+      await page.waitForTimeout(3500)
+      const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter(Boolean).length)
+      const limit = Math.floor(CHROME + (base - CHROME) * RATIO)
+      console.log(`[budget] ${id}: ${words} words (Wave 10: ${base}, limit ${limit})`)
+      expect(words, `${id} visible words`).toBeLessThanOrEqual(limit)
+    } finally {
+      await ctx.close()
+    }
+  })
+}

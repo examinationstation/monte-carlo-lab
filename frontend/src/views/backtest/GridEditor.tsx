@@ -1,6 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import { Icon } from '../../components'
+import { Icon, InfoTip } from '../../components'
 import { paramLabel } from './catalog'
 
 export const MAX_GRID_CONFIGS = 2000
@@ -97,7 +97,10 @@ export function GridEditor({
   const used = rows.filter((k) => (grid[k]?.length ?? 0) > 0).length
   return (
     <fieldset className="grid min-w-0 gap-2.5" style={{ gridColumn: '1 / -1' }} data-testid="grid-editor">
-      <legend className="text-xs font-medium text-muted">Parameter grid: the values to try for each parameter. Leave every row empty to use the strategy defaults.</legend>
+      <legend className="flex items-center gap-1 text-xs font-medium text-muted">
+        Parameter grid
+        <InfoTip text="The values to try for each parameter. Leave every row empty to use the strategy defaults." label="About the parameter grid" />
+      </legend>
       {rows.length === 0 && <p className="text-xs text-muted">This strategy has no parameters to tune.</p>}
       {rows.map((k) => {
         const list = grid[k] ?? []
@@ -107,7 +110,7 @@ export function GridEditor({
           <div key={k} className="glass grid min-w-0 gap-2 p-3" data-testid={`grid-row-${k}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-sm font-semibold">{label}</span>
-              {Array.isArray(def) && def.length > 0 && <span className="num text-xs text-muted">{`Default values: ${def.join(', ')}`}</span>}
+              {Array.isArray(def) && def.length > 0 && <span className="num text-xs text-muted">{`Default: ${def.join(', ')}`}</span>}
             </div>
             <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1.5 p-0" aria-label={`Values for ${label}`}>
               {list.map((v, i) => (
@@ -125,7 +128,7 @@ export function GridEditor({
                   </span>
                 </li>
               ))}
-              {list.length === 0 && <li className="text-xs text-muted">No values: the default is used.</li>}
+              {list.length === 0 && <li className="text-xs text-muted">Uses default</li>}
             </ul>
             {errors[k] && <p role="alert" className="m-0 text-xs text-down" data-testid={`grid-error-${k}`}>{errors[k]}</p>}
             <div className="flex min-w-0 items-center gap-2">

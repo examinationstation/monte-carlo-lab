@@ -70,6 +70,7 @@ function LiveFigure({ item, plotRef, onDrawn }: { item: ChartItem; plotRef: { cu
 
 function FullLedger({ item }: { item: TableItem }) {
   return (
+    <div className="gx-ledger-wrap">
     <table className="gx-sheet" aria-label={tidy(item.title)} data-testid="gallery-ledger">
       <thead>
         <tr>
@@ -88,6 +89,7 @@ function FullLedger({ item }: { item: TableItem }) {
         ))}
       </tbody>
     </table>
+    </div>
   )
 }
 

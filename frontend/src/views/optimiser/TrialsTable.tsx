@@ -86,8 +86,7 @@ export function TrialsTable({
       title={`Top trials (${rows.length})`}
       ariaLabel="Trials"
       icon={ListOrdered}
-      subtitle="Every configuration tried in this run, best first. Each one counts toward the Deflated Sharpe Ratio."
-      info="Trying many settings makes a lucky winner more likely, so the app counts every trial. Download the full trial matrix to run your own overfitting checks."
+      info="Every configuration tried in this run, best first; each counts toward the Deflated Sharpe Ratio. Trying many settings makes a lucky winner more likely, so the app counts every trial. Download the full trial matrix to run your own overfitting checks."
       testId="trials-table"
       columns={columns}
       rows={galleryRows}

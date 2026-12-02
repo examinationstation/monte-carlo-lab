@@ -60,7 +60,7 @@ export default function ForecastView() {
       )}
       {job.status === 'cancelled' && (
         <Notice icon={CircleSlash} testId="cancelled">
-          Cancelled. Nothing was kept; adjust and run again.
+          Cancelled. Nothing was kept.
         </Notice>
       )}
       {job.status === 'error' && job.error && <ErrorState title="Forecast failed" detail={friendlyError(job.error.message)} />}
@@ -68,8 +68,8 @@ export default function ForecastView() {
         <EmptyState
           icon={TrendingUp}
           title="No forecast yet"
-          hint="Pick a ticker and models, then run. Random Walk is the baseline most models fail to beat."
-          actions={[{ label: 'Try SPY, Random Walk and Drift', icon: Rocket, onClick: () => void job.start(QUICK_REQUEST) }]}
+          hint="Random Walk is the baseline most models fail to beat."
+          actions={[{ label: 'Try SPY', icon: Rocket, onClick: () => void job.start(QUICK_REQUEST) }]}
         />
       )}
       {job.status === 'done' && job.result && <Results f={job.result} />}

@@ -46,7 +46,7 @@ function PickCard({
   note?: ReactNode
   tone?: 'locked' | 'off'
   /** Technical description for an info tooltip. */
-  info?: string
+  info?: ReactNode
 }) {
   const id = useId()
   const nameId = `${id}-n`
@@ -59,12 +59,12 @@ function PickCard({
           {...(ariaName ? { 'aria-label': ariaName } : { 'aria-labelledby': nameId })} aria-describedby={note ? noteId : undefined}
         />
         <span
-          className={`glass lift flex h-full min-w-0 items-start gap-2.5 p-3 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
+          className={`glass lift flex h-full min-w-0 items-center gap-2.5 py-2.5 pl-3 pr-14 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
             checked ? 'bg-[color-mix(in_srgb,var(--accent-1)_16%,var(--glass))]' : ''
           } ${tone === 'off' ? 'opacity-60' : ''}`}
         >
-          <span className="coin !size-9 shrink-0" style={checked ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
-            <Icon icon={tone === 'locked' ? Lock : icon} size={16} />
+          <span className="coin !size-8 shrink-0" style={checked ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
+            <Icon icon={tone === 'locked' ? Lock : icon} size={15} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -75,13 +75,13 @@ function PickCard({
           </span>
           <span
             aria-hidden="true"
-            className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border ${checked ? 'border-[var(--accent-1)] bg-[var(--accent-1)] text-[#1a0d02]' : 'border-line-strong text-transparent'}`}
+            className={`absolute right-3 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full border ${checked ? 'border-[var(--accent-1)] bg-[var(--accent-1)] text-[var(--on-btn)]' : 'border-line-strong text-transparent'}`}
           >
             <Icon icon={Check} size={12} />
           </span>
         </span>
       </label>
-      {info && <span className={`absolute ${note ? 'bottom-2 right-2' : 'right-9 top-3.5'}`}><InfoTip text={info} label={`About ${name}`} /></span>}
+      {info && <span className="absolute right-9 top-1/2 -translate-y-1/2"><InfoTip text={info} label={`About ${name}`} /></span>}
     </div>
   )
 }
@@ -178,10 +178,9 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
 
   return (
     <ControlCard
-      title="Forecast settings"
+      title="Settings"
       ariaLabel="Forecast settings"
       icon={SlidersHorizontal}
-      description="Pick a ticker and models. Random Walk always runs."
       onSubmit={() => {
         if (request && !busy) onRun(request)
       }}
@@ -190,9 +189,9 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
           <Button type="submit" variant="primary" icon={Play} loading={busy} disabled={!request || busy}>Run forecast</Button>
           <div className="min-w-0 flex-1 basis-60 text-sm text-muted" data-testid="estimate-box" aria-live="polite">
             <Icon icon={Clock} size={14} className="mr-1.5 inline align-[-2px] text-accent" />
-            {est.kind === 'loading' && 'Estimating the cost'}
-            {est.kind === 'idle' && errors.length === 0 && 'Cost estimate pending.'}
-            {est.kind === 'idle' && errors.length > 0 && 'Fix the settings above to see a cost estimate.'}
+            {est.kind === 'loading' && 'Estimating'}
+            {est.kind === 'idle' && errors.length === 0 && 'Estimate pending'}
+            {est.kind === 'idle' && errors.length > 0 && 'Fix the settings first'}
             {est.kind === 'error' && <span role="alert" className="text-down">Estimate failed: {est.message}</span>}
             {est.kind === 'ok' && (
               <span data-testid="estimate-text" className="num">
@@ -202,7 +201,7 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
                 {est.est.est_seconds > 20 && ' · runs in the background'}
               </span>
             )}
-            {nOrig != null && est.kind !== 'ok' && errors.length === 0 && ` (about ${nOrig} origins)`}
+            {nOrig != null && est.kind !== 'ok' && errors.length === 0 && ` · about ${nOrig} origins`}
           </div>
         </>
       }
@@ -214,15 +213,15 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
         </div>
       </FormSection>
 
-      <FormSection title="Models" icon={Layers} min={230} help="Same holdout for every model. Random Walk (today's price) is the yardstick; most models do not beat it.">
+      <FormSection title="Models" icon={Layers} min={230} help="Same holdout for every model. Random Walk always runs: it is the yardstick, and most models do not beat it.">
         {modelErr && <p role="alert" className="col-span-full text-sm text-down">Could not load models: {modelErr}</p>}
         {!modelList && !modelErr && <span className="col-span-full text-sm text-muted">Loading models...</span>}
         <div className="col-span-full grid min-w-0 gap-5">
           {groups.map((g) => (
             <div key={g.id} role="group" aria-label={`${g.label} models`} className="grid min-w-0 gap-2">
-              <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
+              <div className="flex items-center gap-1 text-xs">
                 <span className="font-semibold text-ink">{g.label}</span>
-                {g.blurb && <span className="text-muted">{g.blurb}</span>}
+                {g.blurb && <InfoTip text={g.blurb} label={`About ${g.label}`} />}
               </div>
               <div className="grid min-w-0 gap-2" style={cols}>
                 {g.items.map((m) => {
@@ -236,25 +235,21 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
                       checked={base || models.includes(m.name)}
                       disabled={!m.available || base}
                       tone={base ? 'locked' : m.available ? undefined : 'off'}
-                      info={plainWords(m.description, false)}
+                      info={
+                        <>
+                          {modelBlurb(m.name, plainWords(m.description, false))}
+                          {deep && <span className="mt-1 block text-warn">{DEEP_HINT}</span>}
+                          {m.name === 'ensemble' && <span className="mt-1 block text-warn">slower: refits every member at each origin</span>}
+                        </>
+                      }
                       onChange={() => toggle(models, m.name, setModels)}
                       tags={
                         <>
-                          {base && <Badge tone="info" title="Always on: the yardstick every other model is judged against.">baseline, always on</Badge>}
-                          {deep && m.available && <Badge tone="warn" icon={Hourglass}>slow</Badge>}
+                          {base && <Badge tone="info" title="Always on: the yardstick every other model is judged against.">Baseline</Badge>}
+                          {(deep || m.name === 'ensemble') && m.available && <Badge tone="warn" icon={Hourglass} title={deep ? DEEP_HINT : 'slower: refits every member at each origin'}>slow</Badge>}
                         </>
                       }
-                      note={
-                        !m.available ? (
-                          <>unavailable: {plainWords(m.description, false) || 'not installed'}</>
-                        ) : (
-                          <>
-                            {modelBlurb(m.name, plainWords(m.description, false))}
-                            {deep && <span className="mt-0.5 block text-warn">{DEEP_HINT}</span>}
-                            {m.name === 'ensemble' && <span className="mt-0.5 block text-warn">slower: refits every member at each origin</span>}
-                          </>
-                        )
-                      }
+                      note={!m.available ? <>unavailable: {plainWords(m.description, false) || 'not installed'}</> : undefined}
                     />
                   )
                 })}
@@ -264,7 +259,7 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
         </div>
       </FormSection>
 
-      <Advanced persistKey="forecast-form" hint="dates, engines, backtest design">
+      <Advanced persistKey="forecast-form">
         <FormSection title="Dates" icon={Database} help="Leave empty to use all available history.">
           <TextField label="Start date (optional)" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
           <TextField label="End date (optional)" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />

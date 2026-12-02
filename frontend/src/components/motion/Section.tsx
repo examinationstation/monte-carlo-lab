@@ -16,6 +16,9 @@ interface SectionsApi {
 
 const SectionsCtx = createContext<SectionsApi | null>(null)
 
+/** True inside a `<Section>` that draws its label tab: a ControlCard there skips its own tab (one label per form). */
+export const SectionLabelledCtx = createContext(false)
+
 function byDocumentOrder(a: SectionEntry, b: SectionEntry): number {
   if (a.el === b.el) return 0
   return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
@@ -78,12 +81,12 @@ export function Section({ id, title, children, className = '', reveal = true, ic
       {tab && (
         <div className="shelf" data-testid="section-tab">
           <span className="shelf-tab" aria-hidden="true">
-            {icon ? <Icon icon={icon} size={14} className="text-accent" /> : <span className="size-2 rounded-full" style={{ background: 'var(--grad)', boxShadow: '0 0 8px var(--accent-1)' }} />}
+            {icon ? <Icon icon={icon} size={14} className="text-accent" /> : <span className="size-1.5 rounded-full" style={{ background: 'var(--grad)' }} />}
             <span>{label}</span>
           </span>
         </div>
       )}
-      {inner}
+      <SectionLabelledCtx.Provider value={tab}>{inner}</SectionLabelledCtx.Provider>
     </section>
   )
 }

@@ -67,34 +67,61 @@ for (const [name, theme] of [['dark', dark], ['light', light]] as const) {
   })
 }
 
-test('Atrium palette values are used as specified (night sky indigo with sunrise accents, warm porcelain)', () => {
-  expect(dark['--bg']).toBe('#0b0a1f')
-  expect(dark['--surface']).toBe('#14122c')
-  expect(dark['--elevated']).toBe('#1d1a3b')
-  expect(dark['--text']).toBe('#f6f1fb')
-  expect(dark['--accent-1']).toBe('#ffb066') // amber
-  expect(dark['--accent-2']).toBe('#ff6f8e') // coral rose
-  expect(dark['--accent-3']).toBe('#a78bfa') // violet
-  expect(dark['--up']).toBe('#2dd4bf') // teal for gains
-  expect(light['--bg']).toBe('#fbf3ea') // porcelain
-  expect(light['--text']).toBe('#2a1b13')
-  expect(light['--accent-1']).toBe('#e07a1f')
-  expect(light['--accent-2']).toBe('#d6336c')
-  // warm, not the cold cyan and blue of Waves 8 and 9
+test('Midnight Indigo palette values are used as specified (blue black and cool porcelain, one indigo to violet accent)', () => {
+  expect(dark['--bg']).toBe('#0a0c12')
+  expect(dark['--glass']).toBe('rgb(20 24 36 / 0.72)')
+  expect(dark['--text']).toBe('#eef1f7')
+  expect(dark['--text-dim']).toBe('#a3acbf')
+  expect(dark['--accent']).toBe('#8b8cff') // indigo
+  expect(dark['--accent-2']).toBe('#b49cff') // violet, the gradient end
+  expect(dark['--up']).toBe('#34d399')
+  expect(dark['--down']).toBe('#fb7185')
+  expect(dark['--warn']).toBe('#fbbf24')
+  expect(dark['--info']).toBe('#7dd3fc')
+  expect(light['--bg']).toBe('#f5f6fa') // cool porcelain
+  expect(light['--glass']).toBe('rgb(255 255 255 / 0.72)')
+  expect(light['--text']).toBe('#0f1222')
+  expect(light['--text-dim']).toBe('#4c5468')
+  expect(light['--accent']).toBe('#4f46e5')
+  expect(light['--accent-2']).toBe('#7c3aed')
+  expect(light['--up']).toBe('#047050') // #047857 from the brief, tuned a few percent darker to pass AA on its tint
+  expect(light['--down']).toBe('#be123c')
+  expect(light['--warn']).toBe('#a64a08') // #b45309 from the brief, tuned darker for the same reason
+  expect(light['--info']).toBe('#0369a1')
+  // not the warm peach, amber and coral of Wave 10
   for (const theme of [dark, light]) {
-    expect(theme['--accent-1']).not.toMatch(/^#(22d3ee|0891b2)$/i)
-    expect(theme['--accent-2']).not.toMatch(/^#(8b5cf6|7c3aed)$/i)
+    for (const k of ['--accent', '--accent-1', '--accent-2']) expect(theme[k], k).not.toMatch(/^#(ffb066|ff6f8e|ffc58f|e07a1f|d6336c|9a3a0c)$/i)
   }
+  // the categorical colourway starts with the accent, then violet
+  expect(dark['--c1']).toBe(dark['--accent'])
+  expect(dark['--c2']).toBe(dark['--accent-2'])
+  expect(light['--c1']).toBe(light['--accent'])
+  expect(light['--c2']).toBe(light['--accent-2'])
 })
 
-test('the glass material has a bevel (light top left, dark bottom right), a contact shadow and a chamfered label tab plate', () => {
-  expect(css).toMatch(/--glass-edge-dark:/)
-  expect(css).toMatch(/linear-gradient\(145deg, var\(--glass-edge-hi\)[^;]*var\(--glass-edge-dark\)\)/)
-  expect(css).toMatch(/--shadow-1:[^;]*rgb\(0 0 0 \/ 0\.4\)[^;]*,[^;]*,/) // tight contact shadow plus a wide ambient one
-  expect(css).toMatch(/\.plate-face\.glass\s*\{[\s\S]*?clip-path: polygon\(/) // the chamfered corner
-  expect(css).toMatch(/\.plate-tab\s*\{/) // the raised label tab
-  expect(css).toMatch(/\.btn-primary\s*\{[\s\S]*?conic-gradient/) // brushed metal
+test('the glass is minimal: a 20 px blur, one specular top hairline, soft shadows, one radius family and a light label tab (no bevel, grain, chamfer or brushed metal)', () => {
+  expect(css).toMatch(/--glass-edge-hi:/) // the specular hairline
+  expect(css).toMatch(/\.glass::before\s*\{[\s\S]*?linear-gradient\(180deg, var\(--glass-edge-hi\), transparent 3px\)/)
+  expect(css).toMatch(/--shadow-1:[^;]*,[^;]*;/) // a tight contact shadow plus a wide ambient one
+  expect(css).toMatch(/\.glass\s*\{[\s\S]*?backdrop-filter: blur\(20px\)/)
+  expect(css).toMatch(/\.glass\s*\{[\s\S]*?border-radius: 16px/)
+  expect(css).toMatch(/\.plate-tab\s*\{/) // the label tab stays
+  expect(css).toMatch(/\.plate-tab\s*\{[\s\S]*?border-radius: 999px/)
   expect(css).toMatch(/\.btn:active:not\(:disabled\)\s*\{[\s\S]*?translateY\(1px\)/) // tactile press
+  expect(css).not.toMatch(/clip-path/) // no chamfered corners
+  expect(css).not.toMatch(/conic-gradient/) // no brushed metal or conic coins
+  expect(css).not.toMatch(/feTurbulence/) // no grain
+  expect(css).not.toMatch(/--glass-edge-dark|omega-caustic|omega-ripple|skewX/) // no bevel, caustics, ripple or slanted tab
+  expect(css).not.toMatch(/border-radius: \d+px \d+px \d+px \d+px/) // no asymmetric radii
+  expect(css).toMatch(/--radius-panel: 16px/)
+  expect(css).toMatch(/--radius-control: 12px/)
+})
+
+test('type: Inter for UI text, Space Grotesk only for the page title and big numbers', () => {
+  expect(css).toMatch(/h1\s*\{\s*font-family: var\(--font-display\)/)
+  expect(css).toMatch(/h2,\s*h3,\s*h4\s*\{\s*font-family: var\(--font-sans\)/)
+  expect(css).toMatch(/\.num-lg\s*\{\s*font-family: var\(--font-display\)/)
+  expect(css).toMatch(/tabular-nums/)
 })
 
 test('no CSS file carries an animation fill mode of both or forwards on a view or section wrapper', () => {
@@ -112,24 +139,26 @@ test('reduced motion disables animation globally', () => {
   expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*animation: none !important/)
 })
 
-// ---- Wave 9: glass over the animated backdrop, and the hero artwork scrim ----
+// ---- Glass over the calm backdrop ----
 
 const GLASS_TEXT = ['--text', '--text-dim', '--accent'] as const
-/** Brightest (dark) / darkest (light) aurora colour the backdrop can put behind a panel, and how much of it. */
-// Taken from the engine itself, not guessed: the brightest (dark) / darkest (light) ribbon colour in GROUP_PALETTE, at the
-// strongest composite the aurora can reach. Dark is additive ('lighter'), so overlapping blobs can add up to ~full colour
-// (strength cap 0.78 x 0.95 draw alpha x up to 4 overlapping blobs); light is source-over at 0.45 x up to 4 blobs.
-const ALL_RIBBONS = Object.values(GROUP_PALETTE).flat()
+/**
+ * Brightest (dark) / darkest (light) glow colour the backdrop can put behind a panel, and how much of it. Taken from the
+ * engine itself, not guessed: the brightest (dark) / darkest (light) colour in GROUP_PALETTE at the strongest composite
+ * the glow can reach. The glow is dim by design: strength 0.30 (dark) or 0.20 (light) x blob alpha 0.27 x draw alpha 0.9,
+ * with up to 7 overlapping blobs per colour; additive in dark, source over in light. 0.5 and 0.35 are generous caps.
+ */
+const ALL_HUES = Object.values(GROUP_PALETTE).flat()
 const lumOf = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-const BRIGHTEST = ALL_RIBBONS.reduce((a, b) => (lumOf(b) > lumOf(a) ? b : a))
-const DARKEST = ALL_RIBBONS.reduce((a, b) => (lumOf(b) < lumOf(a) ? b : a))
+const BRIGHTEST = ALL_HUES.reduce((a, b) => (lumOf(b) > lumOf(a) ? b : a))
+const DARKEST = ALL_HUES.reduce((a, b) => (lumOf(b) < lumOf(a) ? b : a))
 const BACKDROP_WORST = {
-  dark: { color: `rgb(${BRIGHTEST.join(',')})`, alpha: 0.85 },
-  light: { color: `rgb(${DARKEST.join(',')})`, alpha: 0.6 },
+  dark: { color: `rgb(${BRIGHTEST.join(',')})`, alpha: 0.5 },
+  light: { color: `rgb(${DARKEST.join(',')})`, alpha: 0.35 },
 } as const
 
 for (const [name, theme] of [['dark', dark], ['light', light]] as const) {
-  test(`${name} theme: text on glass stays AA over the worst-case backdrop`, () => {
+  test(`${name} theme: text on glass stays AA over the worst case backdrop`, () => {
     const bg = solid('var(--bg)', theme, theme['--bg'])
     const worst = BACKDROP_WORST[name]
     const behind = lerpColor(bg, worst.color, worst.alpha)
@@ -144,39 +173,22 @@ for (const [name, theme] of [['dark', dark], ['light', light]] as const) {
     expect(bad).toEqual([])
   })
 
-  test(`${name} theme: header text stays AA on the strongest hero artwork pixel behind the scrim`, () => {
+  test(`${name} theme: header text stays AA on the strongest page header wash (group hue at 22% over the ground)`, () => {
     const bg = solid('var(--bg)', theme, theme['--bg'])
-    const artMax = Number(theme['--art-max'] ?? dark['--art-max'])
-    const scrimMin = Number(theme['--scrim-min'] ?? dark['--scrim-min'])
-    expect(artMax).toBeGreaterThan(0)
-    expect(scrimMin).toBeGreaterThan(0.5)
     const bad: string[] = []
-    for (const art of ['--accent-1', '--accent-2']) {
-      // the artwork stroke at its strongest, then the scrim (page background at its weakest alpha) on top
-      const stroke = lerpColor(bg, solid(`var(${art})`, theme, bg), artMax)
-      const pixel = lerpColor(stroke, bg, scrimMin)
+    for (const hue of ALL_HUES) {
+      const wash = lerpColor(bg, `rgb(${hue.join(',')})`, 0.22)
+      const g = parseColor(theme['--glass'])!
+      const pixel = lerpColor(wash, `rgb(${g[0]},${g[1]},${g[2]})`, g[3])
       for (const fg of GLASS_TEXT) {
         const r = contrastRatio(solid(`var(${fg})`, theme, pixel), pixel)
-        if (r < 4.5) bad.push(`${fg} on ${art} art: ${r.toFixed(2)}`)
+        if (r < 4.5) bad.push(`${fg} on wash ${hue.join(',')}: ${r.toFixed(2)}`)
       }
     }
     expect(bad).toEqual([])
   })
-}
 
-test('glass grain is faint (inline SVG feTurbulence, opacity at most 0.05) and the sheen reads the shared --mx/--my', () => {
-  expect(css).toMatch(/feTurbulence/)
-  const grain = css.match(/<\/filter>|%3C\/filter%3E[^"]*opacity='([\d.]+)'/)
-  expect(grain && grain[1] ? Number(grain[1]) : 0.05).toBeLessThanOrEqual(0.05)
-  expect(css).toMatch(/var\(--mx/)
-  expect(css).toMatch(/var\(--my/)
-  expect(css).toMatch(/scroll-behavior:\s*smooth/)
-})
-
-// ---- Wave 9 fix round: Home hero plate and the boosted hero artwork ----
-
-for (const [name, theme] of [['dark', dark], ['light', light]] as const) {
-  test(`${name} theme: Home hero text (ink at 90%, chips, dim text) is AA on the glass plate over the brightest backdrop`, () => {
+  test(`${name} theme: Home hero text (ink at 90%, dim text, accent) is AA on the glass plate over the brightest backdrop`, () => {
     const bg = solid('var(--bg)', theme, theme['--bg'])
     const worst = BACKDROP_WORST[name]
     const behind = lerpColor(bg, worst.color, worst.alpha)
@@ -188,11 +200,10 @@ for (const [name, theme] of [['dark', dark], ['light', light]] as const) {
   })
 }
 
-test('the boosted hero artwork only shows beyond the scrim text zone (same 42rem stop), and glass has a strong specular edge', () => {
-  const scrim = css.match(/\.hero-scrim\s*\{[\s\S]*?\}/)![0]
-  const boost = css.match(/\.hero-boost\s*\{[\s\S]*?\}/)![0]
-  const stop = (t: string) => Number(/var\(--scrim-min\) \* 100%\), transparent\) (\d+)rem|transparent (\d+)rem/.exec(t)?.slice(1).find(Boolean))
-  expect(stop(scrim)).toBeGreaterThanOrEqual(42) // icon + max-w-xl question + padding
-  expect(stop(boost)).toBeGreaterThanOrEqual(stop(scrim))
-  expect(Number(/--glass-edge-hi:\s*rgb\(255 255 255 \/ ([\d.]+)\)/.exec(css)![1])).toBeGreaterThanOrEqual(0.8)
+test('the pointer sheen reads the shared --mx/--my, only on interactive cards (.lift), and smooth scroll is on', () => {
+  expect(css).toMatch(/var\(--mx/)
+  expect(css).toMatch(/var\(--my/)
+  expect(css).toMatch(/\.glass\.lift::after/)
+  expect(css).not.toMatch(/\.glass::after/)
+  expect(css).toMatch(/scroll-behavior:\s*smooth/)
 })

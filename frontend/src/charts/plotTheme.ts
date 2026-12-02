@@ -5,9 +5,9 @@ export interface ThemeTokens {
   panel: string
   text: string
   textDim: string
-  /** text-safe accent (cyan) */
+  /** text-safe accent (indigo) */
   accent: string
-  /** c1..c8 categorical palette (Okabe-Ito, colour-blind safe) */
+  /** c1..c8 categorical palette: indigo (the accent), violet, mint, amber, sky, rose, pink, slate. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
   c: string[]
   grid: string
   // Optional extras (readThemeTokens always fills them; hand-built tokens may omit them).
@@ -30,19 +30,19 @@ export type FullTokens = Required<ThemeTokens>
 
 // Fallbacks only used when a CSS variable is missing (e.g. tests / SSR).
 const FALLBACK: Omit<FullTokens, "mode" | "grid"> = {
-  bg: '#070b14',
-  panel: '#131b2f',
-  surface: '#0d1322',
-  elevated: '#131b2f',
-  text: '#e6eaf2',
-  textDim: '#8b95a9',
-  accent: '#22d3ee',
-  accent2: '#8b5cf6',
+  bg: '#0a0c12',
+  panel: '#141824',
+  surface: '#11141f',
+  elevated: '#181c2a',
+  text: '#eef1f7',
+  textDim: '#a3acbf',
+  accent: '#8b8cff',
+  accent2: '#b49cff',
   up: '#34d399',
-  down: '#f87171',
+  down: '#fb7185',
   warn: '#fbbf24',
-  info: '#60a5fa',
-  c: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7', '#a8b3c4'],
+  info: '#7dd3fc',
+  c: ['#8b8cff', '#b49cff', '#34d399', '#fbbf24', '#7dd3fc', '#fb7185', '#f0abfc', '#a3acbf'],
   fontSans: '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   fontMono: '"JetBrains Mono Variable", ui-monospace, Consolas, monospace',
 }
@@ -168,7 +168,7 @@ export function sceneLayout(tokens: ThemeTokens = readThemeTokens()) {
   }
 }
 
-/** Sequential scale for densities and surfaces: dark ink -> violet -> cyan (dark) or pale -> cyan -> violet (light). */
+/** Sequential scale for densities and surfaces: ground -> violet -> indigo -> pale (dark) or pale -> indigo -> violet (light). */
 export function sequentialScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
   const t = fullTokens(tokens)
   if (t.mode === 'light') {
@@ -182,11 +182,11 @@ export function sequentialScale(tokens: ThemeTokens = readThemeTokens()): [numbe
   ]
 }
 
-/** Diverging scale (colour-blind safe orange <-> blue through a neutral): low -> vermillion, high -> blue. */
+/** Diverging scale through a neutral: low -> rose, high -> sky (dark) or indigo (light). */
 export function divergingScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
   const t = fullTokens(tokens)
-  const neutral = t.mode === 'light' ? '#f1f5f9' : lerpColor(t.surface, t.text, 0.18)
-  return [[0, t.c[5]], [0.5, neutral], [1, t.mode === 'light' ? t.c[4] : t.c[1]]]
+  const neutral = t.mode === 'light' ? '#f1f3f9' : lerpColor(t.surface, t.text, 0.18)
+  return [[0, t.c[5]], [0.5, neutral], [1, t.mode === 'light' ? t.c[0] : t.c[4]]]
 }
 
 /** Plotly layout base: transparent backgrounds, themed fonts, gridlines, hover labels and a gl3d scene. */

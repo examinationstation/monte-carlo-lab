@@ -1,4 +1,4 @@
-import { FlaskConical, Play, Dices, SlidersHorizontal } from 'lucide-react'
+import { FlaskConical, Play, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, type BacktestRequest, type BacktestResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
@@ -88,10 +88,7 @@ export default function BacktestView() {
   const has = (kind: 'strategies' | 'modes', name: string) => cat[kind].some((x) => x.name === name)
   const quickActions = [
     ...(has('strategies', 'sma_cross') && has('modes', 'walk_forward')
-      ? [{ label: 'Try SPY with Walk Forward', icon: Play, onClick: () => quick('sma_cross', 'walk_forward') }]
-      : []),
-    ...(has('strategies', 'sma_cross') && has('modes', 'mc_paths')
-      ? [{ label: 'Try Monte Carlo Paths', icon: Dices, variant: 'secondary' as const, onClick: () => quick('sma_cross', 'mc_paths') }]
+      ? [{ label: 'Try Walk Forward', icon: Play, onClick: () => quick('sma_cross', 'walk_forward') }]
       : []),
   ]
   return (
@@ -127,7 +124,7 @@ export default function BacktestView() {
         <EmptyState
           icon={FlaskConical}
           title="No backtest yet"
-          hint="Pick a strategy and a validation mode, then run. Walk Forward, Purged Cross Validation and Combinatorial Purged Cross Validation are out of sample."
+          hint="Walk Forward, Purged Cross Validation and Combinatorial Purged Cross Validation are out of sample."
           actions={quickActions}
         />
       )}

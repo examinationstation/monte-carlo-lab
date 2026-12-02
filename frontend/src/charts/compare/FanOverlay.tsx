@@ -9,9 +9,9 @@ export interface FanOverlayProps {
   height?: number
 }
 
-export const OKABE_ITO = ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7']
+export const OKABE_ITO = ['#8b8cff', '#b49cff', '#34d399', '#fbbf24', '#7dd3fc', '#fb7185', '#f0abfc']
 
-/** Okabe Ito colour for the i-th engine (theme tokens c1..c8 are the same palette). */
+/** Colour for the i-th engine: the theme tokens c1..c7 (Midnight Indigo); the constant is only a fallback. */
 export const engineColor = (t: ThemeTokens, i: number) => t.c[i % 7] ?? OKABE_ITO[i % 7]
 
 export function fanOverlayFigure(p: FanOverlayProps, t: ThemeTokens = readThemeTokens()): PlotSpec | null {

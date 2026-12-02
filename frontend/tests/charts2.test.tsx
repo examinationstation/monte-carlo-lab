@@ -89,7 +89,7 @@ describe('RegimeChart', () => {
   it('colour mapping is stable by label', () => {
     const t = readThemeTokens()
     expect(regimeColor('crisis', 0, t)).toBe(t.c[5])
-    expect(regimeColor('Bear', 5, t)).toBe(t.c[0])
+    expect(regimeColor('Bear', 5, t)).toBe(t.c[3])
     expect(regimeColor('bull', 2, t)).toBe(t.c[2])
   })
   it('empty state and csv', () => {

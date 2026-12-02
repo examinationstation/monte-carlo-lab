@@ -38,7 +38,7 @@ export const OPT_HELP = {
   dsr: 'Deflated Sharpe: the probability the edge is real after allowing for how many settings were tried. More trials means a bigger penalty.',
   minTrl: 'Minimum track record length: how many bars of history you need before the Sharpe is statistically distinguishable from zero.',
   pbo: 'Probability of backtest overfitting: how often the best setting on the tuning data lands in the bottom half out of sample. Below 0.2 is low; above 0.5 means likely overfit.',
-  plateau: 'How robust the best result is to small changes. The score is the median neighbour value divided by the best value. Near 1 is a broad plateau; below 0.5 is an isolated spike.',
+  plateau: 'How robust the best result is to small changes. Score = median neighbour / best. Near 1 is a broad plateau; below 0.5 is an isolated spike.',
 } as const
 
 function Tile(p: StatTileProps) {
@@ -89,8 +89,8 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
         )}
       </Section>
 
-      <Section id="surface" title="Surface and verdict" icon={Mountain} className="grid min-w-0 gap-5" reveal={false}>
-        <Plate label="Plateau or spike" icon={Mountain} level={3} tone={verdictTone} testId="plateau-verdict" bodyClassName={FACE}>
+      <Section id="surface" title="Surface" icon={Mountain} className="grid min-w-0 gap-5" reveal={false}>
+        <Plate label="Robustness" icon={Mountain} level={3} tone={verdictTone} testId="plateau-verdict" bodyClassName={FACE}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="flex items-center gap-2 text-sm font-semibold">
               Verdict
@@ -103,10 +103,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
             </Badge>
             <span data-testid="plateau-score" className="num text-sm font-semibold">score {f(r.plateau_score, 2) ?? 'not available'}</span>
           </div>
-          <p className="text-xs text-muted">
-            Score = median neighbour / best. Below 0.5 is an isolated spike.
-            {v === 'undefined' && ' Undefined when the best value is not positive or it has no scored neighbours.'}
-          </p>
+          {v === 'undefined' && <p className="text-xs text-muted">Undefined when the best value is not positive or it has no scored neighbours.</p>}
         </Plate>
 
         {nParams > 2 && (
@@ -120,8 +117,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
       </Section>
 
       <Section id="key-numbers" title="Key numbers" icon={Trophy} className="grid min-w-0 gap-5" reveal={false}>
-        <Plate label="Best configuration found" icon={Medal} level={3} testId="best-config" bodyClassName={FACE}>
-          <p className="text-xs text-muted">Found on the tuning data; check the out of sample value below.</p>
+        <Plate label="Best settings" icon={Medal} level={3} testId="best-config" bodyClassName={FACE}>
           {params.length === 0 ? (
             <p className="text-sm text-muted">No parameters.</p>
           ) : (
@@ -139,9 +135,9 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
 
         <div data-testid="cards-row" className="grid min-w-0 grid-cols-1 gap-3 min-[480px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-6">
           <>
-            <Tile label="Best value on the tuning data" icon={Trophy} value={r.best_value} format={(n) => n.toFixed(3)} tone="accent" help={OPT_HELP.inSample} countUp />
+            <Tile label="Tuning value" icon={Trophy} value={r.best_value} format={(n) => n.toFixed(3)} tone="accent" help={OPT_HELP.inSample} countUp />
             <Tile
-              label="Out of sample value"
+              label="Out of sample"
               icon={FlaskConical}
               value={r.oos_value}
               format={(n) => n.toFixed(3).replace('-', '−')}
@@ -193,11 +189,10 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
       <Section id="overfitting" title="Overfitting" icon={Combine} className="grid min-w-0 gap-5" reveal={false}>
         {r.pbo_logits.length > 0 && (
           <ChartCard
-            title="Overfitting logit distribution"
+            title="Logit distribution"
             ariaLabel="Overfitting logits"
             icon={Combine}
-            subtitle="Splits by how the winner on the tuning data ranked out of sample."
-            info="A logit at or below zero means the winner on the tuning data ranked in the bottom half out of sample. If much of the histogram sits left of the dashed line, the winner was probably luck."
+            info="Splits by how the winner on the tuning data ranked out of sample. A logit at or below zero means the winner on the tuning data ranked in the bottom half out of sample. If much of the histogram sits left of the dashed line, the winner was probably luck."
             isSample={sample}
             galleryOrigin={origin}
             fullscreenable={false}
@@ -214,7 +209,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
       </Section>
       <p className="text-xs text-muted">
         <Icon icon={BarChart3} size={12} className="mr-1 inline" />
-        Research and education tool, not investment advice. Searching many configurations inflates results on the tuning data.
+        Research only, not investment advice.
       </p>
     </div>
   )

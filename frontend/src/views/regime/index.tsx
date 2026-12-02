@@ -172,7 +172,7 @@ export default function RegimeView() {
 
       <Section id="regime-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-5">
       <p className="text-sm text-muted" data-testid="regime-heading">
-        {lastSim.data.symbol} regimes ({info.labels.length} states, {engineName(lastSim.engine)})
+        {lastSim.data.symbol} · {info.labels.length} states
       </p>
 
       <StatGrid>
@@ -187,8 +187,7 @@ export default function RegimeView() {
       <ChartCard
         title="Price by regime"
         ariaLabel="Price by regime"
-        subtitle={mode === '3d' ? 'One dot per bar: time, return, rolling volatility.' : 'Price history coloured by the most likely state.'}
-        info={mode === '3d' ? HELP.cloud : 'Each stretch of the price line is drawn in the colour (and dash style) of the regime the model thinks the market was in.'}
+        info={mode === '3d' ? HELP.cloud : 'Price history coloured by the most likely state. Each stretch of the line takes the colour (and dash style) of the regime the model thinks the market was in.'}
         icon={Radar}
         mode={mode}
         onModeChange={setMode}
@@ -216,17 +215,16 @@ export default function RegimeView() {
       </ChartCard>
       </Section>
 
-      <Section id="regime-states" title="States and transitions" icon={Shuffle} reveal={false}>
+      <Section id="regime-states" title="States" icon={Shuffle} reveal={false}>
       <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))' }}>
-        <ChartCard title="Transition matrix" ariaLabel="Transition matrix" subtitle="Chance of moving from the row regime to the column regime in one bar." info={HELP.transition} icon={Shuffle} height={340} fullscreenable={false} isSample={isSample} galleryOrigin={origin}>
+        <ChartCard title="Transition matrix" ariaLabel="Transition matrix" info={`Chance of moving from the row regime to the column regime in one bar. ${HELP.transition}`} icon={Shuffle} height={340} fullscreenable={false} isSample={isSample} galleryOrigin={origin}>
           {({ height }) => <TransitionChart matrix={info.transition_matrix} labels={info.labels} height={height} />}
         </ChartCard>
 
         <TableCard
           title="States"
           ariaLabel="State table"
-          subtitle="What each regime looks like in the fitted history."
-          info="Labels come from the fitted mean and volatility of each state. They describe the fit, not a forecast."
+          info="What each regime looks like in the fitted history. Labels come from the fitted mean and volatility of each state. They describe the fit, not a forecast."
           icon={Table2}
           columns={ledgerColumns}
           rows={ledgerRows}
@@ -235,8 +233,8 @@ export default function RegimeView() {
           testId="state-card"
           footer={
             <p className="flex items-center gap-1">
-              Mean and volatility annualised from per bar log returns (mean times {ppy}, volatility times the square root of {ppy}). Describes the fit, not a forecast.
-              <InfoTip text="Labels are the ones the API assigns from the fitted mean and volatility of each state." />
+              Yearly: mean times {ppy}, volatility times the square root of {ppy}.
+              <InfoTip text="Mean and volatility are annualised from per bar log returns. Labels are the ones the API assigns from the fitted mean and volatility of each state. They describe the fit, not a forecast." />
             </p>
           }
         >
@@ -273,12 +271,11 @@ export default function RegimeView() {
       </div>
       </Section>
 
-      <Section id="regime-forward" title="Looking ahead" icon={CalendarClock} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="regime-forward" title="Outlook" icon={CalendarClock} reveal={false} className="grid min-w-0 gap-5">
       <ChartCard
         title="Forward regime share"
         ariaLabel="Forward regime share"
-        subtitle="The share of simulated paths in each state, over time."
-        info={HELP.share}
+        info={`${HELP.share} Each band is the share of simulated paths in one state.`}
         icon={CalendarClock}
         isSample={isSample}
         galleryOrigin={origin}

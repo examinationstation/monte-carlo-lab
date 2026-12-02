@@ -27,7 +27,7 @@ export function Badge({ tone = 'neutral', icon, children, title, className = '',
   return (
     <span
       title={title}
-      className={`inline-flex max-w-full items-center gap-1 ${wrap ? 'whitespace-normal' : 'whitespace-nowrap'} rounded-[11px_4px_11px_4px] border px-2.5 py-0.5 text-xs font-semibold leading-5 ${TONE_CLASS[tone]} ${className}`}
+      className={`inline-flex max-w-full items-center gap-1 ${wrap ? 'whitespace-normal' : 'whitespace-nowrap'} rounded-full border px-2.5 py-0.5 text-xs font-medium leading-5 ${TONE_CLASS[tone]} ${className}`}
     >
       {icon && <Icon icon={icon} size={12} />}
       {children}
@@ -44,11 +44,11 @@ export function SampleBadge({ className = '' }: { className?: string }) {
   )
 }
 
-/** The "research only" notice chip every page header carries. */
+/** The "Research only" pill every page header carries (Wave 11: two words; the title attribute holds the full notice, and the footer says "Not investment advice" on every page). */
 export function AdviceChip() {
   return (
-    <Badge tone="neutral" icon={Info} wrap>
-      Research only · not investment advice
+    <Badge tone="neutral" icon={Info} wrap title="Research and education only. Not investment advice. This lab never places trades.">
+      Research only
     </Badge>
   )
 }

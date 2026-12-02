@@ -148,13 +148,13 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
     <Section id="convergence-qmc" title="Method comparison" icon={Dices} reveal={false}>
     <div className="grid min-w-0 gap-4" data-testid="qmc-section">
       <ControlCard
-        title="Quasi Monte Carlo test"
+        title="Method test"
         icon={Dices}
         ariaLabel="Quasi Monte Carlo against Monte Carlo controls"
         description={
           <span className="inline-flex flex-wrap items-center gap-1">
-            Runs {base.data.symbol} ({engineName(base.engine ?? 'gbm')}, {base.horizon_days ?? 252} days) again with fewer paths, three ways.
-            <InfoTip text="The variance reduction factor is the variance of the pseudo random run divided by the variance of the variant, for the mean terminal price, from each run's own reported standard error. For quasi Monte Carlo and antithetic runs that standard error treats the paths as independent, so it can misstate their true error: read the factor as indicative." />
+            {base.data.symbol} · {engineName(base.engine ?? 'gbm')} · {base.horizon_days ?? 252} days
+            <InfoTip text="Runs the simulation again with fewer paths, three ways. The variance reduction factor is the variance of the pseudo random run divided by the variance of the variant, for the mean terminal price, from each run's own reported standard error. For quasi Monte Carlo and antithetic runs that standard error treats the paths as independent, so it can misstate their true error: read the factor as indicative." />
           </span>
         }
         onSubmit={go}
@@ -165,9 +165,9 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
         }
       >
         <FormSection title="Method" icon={Sparkles} help="Pseudo random is the plain baseline. Antithetic pairs every path with its mirror image. Quasi Monte Carlo spreads the random numbers evenly (a Sobol sequence) instead of at random.">
-          <NumberField label="Paths per run" value={n} onChange={setN} min={256} max={100000} step="any" hint="Default 4096. Quasi Monte Carlo rounds up to a power of 2." help={HELP.paths} />
+          <NumberField label="Paths per run" value={n} onChange={setN} min={256} max={100000} step="any" help={`${HELP.paths} Default 4096. Quasi Monte Carlo rounds up to a power of 2.`} />
         </FormSection>
-        <Advanced persistKey="convergence-qmc" hint="Antithetic and quasi Monte Carlo">
+        <Advanced persistKey="convergence-qmc">
           <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
             <CheckField label={`Antithetic${supportsAnti ? '' : ' (not supported by this engine)'}`} checked={supportsAnti && useAnti} disabled={!supportsAnti} onChange={setUseAnti} help="Each random draw is paired with its opposite, which cancels some of the noise." />
             <CheckField label={`Quasi Monte Carlo${supportsQmc ? '' : ' (not supported by this engine)'}`} checked={supportsQmc && useQmc} disabled={!supportsQmc} onChange={setUseQmc} help="Quasi Monte Carlo uses a Sobol sequence that fills the space evenly, so it often converges faster than random draws." />
@@ -192,7 +192,6 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
       {rows.length > 0 && (
         <TableCard
           title="Method table"
-          subtitle="Same engine and paths, three ways of drawing."
           icon={Ruler}
           info={HELP.vr}
           columns={ledgerColumns}
@@ -224,8 +223,7 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
       {series.length > 0 && (
         <ChartCard
           title="Standard error by method"
-          subtitle="Lower is better."
-          info="Each line is the standard error of the mean terminal price against the number of paths used. The method whose line sits lowest is the most precise for the same work."
+          info="Lower is better. Each line is the standard error of the mean terminal price against the number of paths used. The method whose line sits lowest is the most precise for the same work."
           icon={TrendingDown}
           height={340}
           galleryOrigin={origin}
@@ -279,12 +277,7 @@ function SeedStability({ base }: { base: SimRequest }) {
         title="Seed sweep"
         icon={Repeat2}
         ariaLabel="Seed stability controls"
-        description={
-          <span className="inline-flex flex-wrap items-center gap-1">
-            Same request, {SEED_MIN} to {SEED_MAX} consecutive seeds from {base.seed ?? 42}.
-            <InfoTip text="A large coefficient of variation means the number depends on the seed, not the model." />
-          </span>
-        }
+        description={<InfoTip text={`Same request, ${SEED_MIN} to ${SEED_MAX} consecutive seeds from ${base.seed ?? 42}. A large coefficient of variation means the number depends on the seed, not the model.`} />}
         onSubmit={() => void runs.start(specs)}
         actions={
           <Button type="submit" variant="primary" icon={Play} disabled={running || specs.length === 0} loading={running}>
@@ -311,12 +304,11 @@ function SeedStability({ base }: { base: SimRequest }) {
               help={HELP.cv}
             />
           </StatGrid>
-          <ChartCard title="Spread across seeds" subtitle="Each dot is one seed; the box shows the middle half." icon={Sigma} info="Tight boxes mean the answer does not depend on the seed. Wide boxes mean you need more paths." height={340} galleryOrigin={origin}>
+          <ChartCard title="Spread across seeds" icon={Sigma} info="Each dot is one seed; the box shows the middle half. Tight boxes mean the answer does not depend on the seed. Wide boxes mean you need more paths." height={340} galleryOrigin={origin}>
             {({ height }) => <SeedChart seeds={seeds} metrics={metrics} height={height} />}
           </ChartCard>
           <TableCard
             title="Stability table"
-            subtitle="Mean, spread and coefficient of variation per metric."
             icon={Ruler}
             info={HELP.cv}
             columns={ledgerColumns}
@@ -401,13 +393,13 @@ export default function ConvergenceView() {
       )}
       </Section>
       {conv.length > 0 && (
-      <Section id="convergence-charts" title="Convergence charts" icon={TrendingDown} reveal={false}>
+      <Section id="convergence-charts" title="Charts" icon={TrendingDown} reveal={false}>
       <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}>
         <ChartCard
-          title="Standard error against the number of paths"
+          title="Standard error by paths"
           galleryTitle={`Standard error against the number of paths, ${lastSim.data.symbol}`}
-          subtitle={`${lastSim.data.symbol}, ${engineName(lastSim.engine)}, ${lastSim.n_paths.toLocaleString('en-US')} paths. The dashed line is one over the square root of n.`}
-          info={`${HELP.se} Plain Monte Carlo falls on the dashed reference line; a flatter curve means the paths are correlated.`}
+          subtitle={`${lastSim.data.symbol} · ${engineName(lastSim.engine)} · ${lastSim.n_paths.toLocaleString('en-US')} paths`}
+          info={`${HELP.se} The dashed line is one over the square root of n. Plain Monte Carlo falls on the dashed reference line; a flatter curve means the paths are correlated.`}
           icon={TrendingDown}
           isSample={lastSim.data.is_sample}
           galleryOrigin={origin}
@@ -416,9 +408,8 @@ export default function ConvergenceView() {
           {({ height }) => <SeChart points={conv} height={height} />}
         </ChartCard>
         <ChartCard
-          title="Mean terminal price with a two standard error band"
-          subtitle="The band should tighten as paths are added."
-          info={HELP.band}
+          title="Mean with error band"
+          info={`${HELP.band} The band should tighten as paths are added.`}
           icon={Target}
           isSample={lastSim.data.is_sample}
           galleryOrigin={origin}

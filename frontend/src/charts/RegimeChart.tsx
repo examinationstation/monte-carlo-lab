@@ -26,13 +26,13 @@ export function regimeName(label: string): string {
   return REGIME_WORDS[label.trim().toLowerCase()] ?? plainWords(label, false)
 }
 
-/** Stable label -> colour mapping from palette tokens: crisis red-ish, bear amber, bull green. */
+/** Stable label -> colour mapping from palette tokens: crisis rose, bear amber, bull mint. */
 export function regimeColor(label: string, index: number, t: ThemeTokens): string {
   const l = label.toLowerCase()
   if (/crisis|stress|turbul|panic|high.?vol/.test(l)) return t.c[5]
-  if (/bear|down|decline/.test(l)) return t.c[0]
+  if (/bear|down|decline/.test(l)) return t.c[3]
   if (/bull|\bup\b|calm|low.?vol|growth/.test(l)) return t.c[2]
-  const fallback = [t.c[1], t.c[4], t.c[6], t.c[7], t.c[3]]
+  const fallback = [t.c[1], t.c[4], t.c[6], t.c[7], t.c[0]]
   return fallback[index % fallback.length]
 }
 

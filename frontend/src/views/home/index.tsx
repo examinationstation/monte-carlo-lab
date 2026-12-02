@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, ChartColumn, Clock, FlaskConical, Gauge, GitCompare, Images, Mountain, Pause, Play, Sparkles, Table2, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
+import { ArrowRight, ChartColumn, Clock, FlaskConical, Gauge, GitCompare, Images, Mountain, Pause, Play, Table2, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
 import { useRef } from 'react'
 import { api, type RunSummary } from '../../api/client'
 import { terrainSummary } from '../../charts/terrain/terrain'
@@ -7,7 +7,7 @@ import { TerrainChart } from '../../charts/terrain/TerrainChart'
 import { useAutoOrbit } from '../../charts/terrain/useOrbit'
 import {
   AdviceChip, Badge, ButtonLink, ChartCard, ErrorState, GroupArt, Icon, IconButton, KIND_ICON, Plate, RevealGroup, Section, Skeleton, StatGrid, StatTile, STATUS_ICON,
-  Tilt, type Tone,
+  type Tone,
 } from '../../components'
 import { useGalleryItems, type GalleryItem } from '../../gallery/store'
 import { engineName, fmtDate, methodName, minus, modeName, modelName, plainWords, runKindName, runStatusName, sourceName } from '../../lib/words'
@@ -25,10 +25,17 @@ export function greetingFor(hour: number): string {
   return 'Good evening'
 }
 
-/** Source line under the hero chart: every fact comes from the API response. */
+/** The short source line under the terrain title (small, muted): every fact comes from the API response. */
 export function sourceLine(r: HeroState['result']): string | null {
   if (!r) return null
-  return `Source: ${sourceName(r.data.source)}. ${r.data.symbol}. Data through ${fmtDate(r.data.last)}. Geometric Brownian Motion. Density of ${r.display_paths.length.toLocaleString('en-US')} display paths from ${r.n_paths.toLocaleString('en-US')} simulated. ${r.horizon_days} trading days. Seed ${r.request.seed ?? HERO_REQUEST.seed}.`
+  return `${sourceName(r.data.source)}, ${r.data.symbol}, data to ${fmtDate(r.data.last)}`
+}
+
+/** The detail that used to be a paragraph: it lives in the terrain card's info tooltip. Honest about where the surface comes from. */
+export function terrainInfo(r: HeroState['result']): string {
+  const how = 'Height is the probability density of the price on each day: tall ridges are where paths are most likely to be. The bright line is the median path; the dotted floor lines are the 5th and 95th percentiles. It turns slowly on its own: hover or drag to take over, scroll to zoom.'
+  if (!r) return `${how} The surface is a real SPY simulation, being prepared now.`
+  return `${how} The surface is a real SPY simulation. It may come from a recent saved run or from earlier in this visit, using data through ${fmtDate(r.data.last)}. Geometric Brownian Motion, ${r.horizon_days} trading days, density of ${r.display_paths.length.toLocaleString('en-US')} display paths from ${r.n_paths.toLocaleString('en-US')} simulated, seed ${r.request.seed ?? HERO_REQUEST.seed}. Days 1 to ${HERO_START_STEP - 1} are left out, because every path still starts near the start price. Density is computed in your browser.`
 }
 
 function HeroFacts({ hero }: { hero: HeroState }) {
@@ -40,8 +47,8 @@ function HeroFacts({ hero }: { hero: HeroState }) {
     const sk = <Skeleton lines={1} height={26} label="Loading value" />
     return (
       <StatGrid min={230}>
-        <StatTile testId="home-stat-pending" icon={Gauge} label={`Middle price after ${HERO_REQUEST.horizon_days} trading days`} value={sk} tone="accent" />
-        <StatTile testId="home-stat-pending" icon={ChartColumn} label="Nine in ten paths end between" value={sk} tone="info" />
+        <StatTile testId="home-stat-pending" icon={Gauge} label="Middle price" value={sk} tone="accent" help={`The median simulated price after ${HERO_REQUEST.horizon_days} trading days.`} />
+        <StatTile testId="home-stat-pending" icon={ChartColumn} label="Likely range" value={sk} tone="info" />
         <StatTile testId="home-stat-pending" icon={TrendingUp} label="Chance of a gain" value={sk} tone="neutral" />
       </StatGrid>
     )
@@ -55,21 +62,21 @@ function HeroFacts({ hero }: { hero: HeroState }) {
       <StatTile
         testId="home-stat"
         icon={Gauge}
-        label={`Middle price after ${r.horizon_days} trading days`}
+        label="Middle price"
         value={med}
         format={money}
         countUp
         tone="accent"
-        hint={`Start: ${money(r.S0)} (${pctText(med / r.S0 - 1)})`}
-        help="Half of the simulated paths end above this price and half below. It is the middle of the range, not a prediction."
+        hint={`Start ${money(r.S0)} (${pctText(med / r.S0 - 1)})`}
+        help={`Half of the simulated paths end above this price after ${r.horizon_days} trading days and half below. It is the middle of the range, not a prediction.`}
       />
       <StatTile
         testId="home-stat"
         icon={ChartColumn}
-        label="Nine in ten paths end between"
+        label="Likely range"
         value={lo != null && hi != null ? `${money(lo)} to ${money(hi)}` : null}
         tone="info"
-        help="The 5th and 95th percentile of the simulated end prices. Nine paths in ten finish inside this range; one in ten falls outside it."
+        help="Nine in ten simulated paths end between the 5th and 95th percentile of the end prices; one in ten falls outside it."
       />
       <StatTile
         testId="home-stat"
@@ -79,46 +86,31 @@ function HeroFacts({ hero }: { hero: HeroState }) {
         format={(v) => `${(v * 100).toFixed(1)}%`}
         countUp
         tone={r.stats.p_up >= 0.5 ? 'up' : 'down'}
-        hint="Share of simulated paths that end above today, not a forecast"
-        help="The fraction of the simulated paths that finish above the starting price. It reflects the model's assumptions (Geometric Brownian Motion fitted to history), so treat it as a scenario, not a promise."
+        help="The share of simulated paths that finish above the starting price. It reflects the model's assumptions (Geometric Brownian Motion fitted to history), so treat it as a scenario, not a forecast."
       />
     </StatGrid>
   )
 }
 
-/** Honest hero copy: the surface is a real SPY simulation, and the date of the data it used is shown when it is known. */
-export function heroNote(r: HeroState['result']): string {
-  const lead = 'Thousands of simulated paths, honest statistics, and no promises.'
-  if (!r) return `${lead} The surface beside this is a real SPY simulation, being prepared now.`
-  return `${lead} The surface beside this is a real SPY simulation. It may come from a recent saved run or from earlier in this visit, and the card beside it shows the date of the data it used, ${fmtDate(r.data.last)}.`
-}
-
-/** The welcome plate: a time of day greeting, what the lab does, two buttons and the product shot. */
-function Welcome({ hero }: { hero: HeroState }) {
+/** The welcome plate: a time of day greeting, a short headline, one button and the simplified product shot (one orb and its reflection). */
+function Welcome() {
   const hello = greetingFor(new Date().getHours())
   return (
-    <Plate as="div" testId="hero-plate" tone="accent" bodyClassName="!gap-0 !p-5 sm:!p-7" className="min-w-0" reveal={false}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Badge tone="accent" icon={Sparkles}>Live example</Badge>
+    <Plate as="div" testId="hero-plate" tone="accent" bodyClassName="!gap-0 !p-5 sm:!p-6" className="min-w-0" reveal={false}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <AdviceChip />
       </div>
-      <p data-testid="greeting" className="m-0 text-sm font-bold uppercase tracking-[0.18em] text-accent">{hello}</p>
-      <h1 className="mt-1 font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
-        See the <span className="grad-text">range of futures</span> a price could take.
+      <p data-testid="greeting" className="m-0 text-sm font-medium text-accent">{hello}</p>
+      <h1 className="mt-1 font-display text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
+        See the <span className="grad-text">range of futures</span>.
       </h1>
-      <p className="mt-4 max-w-xl text-base font-medium text-ink/90 sm:text-lg">
-        {heroNote(hero.result)}
-      </p>
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="mt-5 flex flex-wrap gap-3">
         <ButtonLink href="#/simulate" variant="primary" icon={Waypoints}>
           Open Path Fan
           <Icon icon={ArrowRight} size={16} />
         </ButtonLink>
-        <ButtonLink href="#/forecast" icon={TrendingUp}>
-          Explore Forecast Lab
-        </ButtonLink>
       </div>
-      <div className="relative mt-6 h-52 w-full overflow-hidden sm:h-60" data-testid="hero-art" style={{ maskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)', WebkitMaskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)' }}>
+      <div className="relative mt-5 h-44 w-full overflow-hidden sm:h-52" data-testid="hero-art" style={{ maskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)', WebkitMaskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)' }}>
         <HeroShot />
       </div>
     </Plate>
@@ -134,15 +126,15 @@ function Hero({ hero }: { hero: HeroState }) {
   const orbitOn = orbit.playing && !orbit.reduced
   return (
     <section aria-label="Live probability terrain" className="relative grid min-w-0 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-stretch">
-      {/* decorative glow, not data */}
-      <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full opacity-60 blur-3xl" style={{ background: 'radial-gradient(closest-side, var(--mesh-b), transparent)', animation: 'omega-caustic 12s ease-in-out infinite' }} />
-      <Welcome hero={hero} />
+      {/* the one decorative glow of the app, not data */}
+      <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full opacity-50 blur-3xl" style={{ background: 'radial-gradient(closest-side, var(--mesh-b), transparent)' }} />
+      <Welcome />
       <ChartCard
         testId="home-terrain"
         title={`${HERO_REQUEST.data.symbol} probability terrain`}
         icon={Mountain}
-        subtitle={sourceLine(r) ?? 'Running a quick Geometric Brownian Motion simulation of SPY through the API...'}
-        info="Height is the probability density of the price on each day: tall ridges are where paths are most likely to be. The bright line is the median path; the dotted floor lines are the 5th and 95th percentiles; the floor contours are the same density seen from above. It turns slowly on its own: hover or drag to take over, scroll to zoom."
+        subtitle={sourceLine(r) ?? `Simulating ${HERO_REQUEST.data.symbol}...`}
+        info={terrainInfo(r)}
         isSample={sample}
         cameraRef={cameraRef}
         cameraPresets
@@ -162,14 +154,7 @@ function Hero({ hero }: { hero: HeroState }) {
             />
           ) : undefined
         }
-        footer={
-          r ? (
-            <>
-              Days 1 to {HERO_START_STEP - 1} are left out (every path still starts near the start price). Density is computed in your browser.
-              {sample && ' Synthetic SAMPLE data, not market prices.'}
-            </>
-          ) : undefined
-        }
+        footer={r && sample ? 'Synthetic SAMPLE data, not market prices.' : undefined}
       >
         {({ height }) =>
           hero.status === 'error' ? (
@@ -187,7 +172,6 @@ function Hero({ hero }: { hero: HeroState }) {
           ) : (
             <div style={{ minHeight: height }} className="grid content-center gap-3 p-4">
               <Skeleton lines={1} height={height - 60} label="Running a quick simulation of SPY" />
-              <p className="text-center text-xs text-muted">Running a quick Geometric Brownian Motion simulation of SPY...</p>
             </div>
           )
         }
@@ -196,51 +180,30 @@ function Hero({ hero }: { hero: HeroState }) {
   )
 }
 
-const JOURNEYS: { id: ViewId; group: ViewGroup; icon: typeof TrendingUp; title: string; body: string; cta: string }[] = [
-  {
-    id: 'forecast', group: 'Predict', icon: TrendingUp, title: 'Explore a forecast',
-    body: 'Race forecasting models against a plain random walk, scored only on prices they never saw.', cta: 'Open Forecast Lab',
-  },
-  {
-    id: 'backtest', group: 'Strategy', icon: FlaskConical, title: 'Test a strategy',
-    body: 'Try a trading rule, then measure how much of the result could be luck or overfitting.', cta: 'Open Backtest Studio',
-  },
-  {
-    id: 'compare', group: 'Simulate', icon: GitCompare, title: 'Compare models',
-    body: 'Run several simulation engines side by side and see where their view of the risk differs.', cta: 'Open Engine Compare',
-  },
+const JOURNEYS: { id: ViewId; group: ViewGroup; icon: typeof TrendingUp; title: string }[] = [
+  { id: 'forecast', group: 'Predict', icon: TrendingUp, title: 'Explore forecasts' },
+  { id: 'backtest', group: 'Strategy', icon: FlaskConical, title: 'Test strategies' },
+  { id: 'compare', group: 'Simulate', icon: GitCompare, title: 'Compare models' },
 ]
 
-/** Three tall illustrated "Start here" cards. */
+/** Three compact "Start here" cards: an icon and a two word label, nothing else. */
 function Journeys() {
   return (
-    <RevealGroup role="list" itemRole="listitem" stagger={0.08} className="grid gap-5 md:grid-cols-3">
+    <RevealGroup role="list" itemRole="listitem" stagger={0.05} className="grid gap-4 md:grid-cols-3">
       {JOURNEYS.map((j) => (
-        <Tilt key={j.id} className="min-w-0">
-          <a
-            href={`#/${j.id}`}
-            data-testid="journey-card"
-            className="glass lift group relative flex min-h-[22rem] min-w-0 flex-col overflow-hidden text-ink no-underline"
-            style={{ borderRadius: '30px 10px 30px 10px' }}
-          >
-            <div className="relative h-44 shrink-0 overflow-hidden" aria-hidden="true">
-              <GroupArt group={j.group} seed={j.id} className="absolute inset-0 size-full" />
-              <div className="absolute inset-x-0 bottom-0 h-16" style={{ background: 'linear-gradient(180deg, transparent, var(--glass))' }} />
-              <span className="coin absolute left-5 top-5 !size-12">
-                <Icon icon={j.icon} size={22} />
-              </span>
-            </div>
-            <div className="flex flex-1 flex-col gap-2 p-5 pt-3">
-              <p className="m-0 text-xs font-bold uppercase tracking-[0.16em] text-accent">{VIEW_BY_ID[j.id].group}</p>
-              <h3 className="m-0 text-xl font-bold">{j.title}</h3>
-              <p className="m-0 text-sm leading-relaxed text-muted">{j.body}</p>
-              <span className="mt-auto inline-flex items-center gap-1.5 pt-3 text-sm font-semibold text-accent">
-                {j.cta}
-                <Icon icon={ArrowRight} size={15} className="transition-transform group-hover:translate-x-1" />
-              </span>
-            </div>
-          </a>
-        </Tilt>
+        <a
+          key={j.id}
+          href={`#/${j.id}`}
+          data-testid="journey-card"
+          className="glass lift group relative flex min-w-0 items-center gap-3.5 overflow-hidden p-4 text-ink no-underline"
+        >
+          <GroupArt group={j.group} seed={j.id} className="pointer-events-none absolute inset-0 -z-10" />
+          <span className="coin !size-11" aria-hidden="true">
+            <Icon icon={j.icon} size={20} />
+          </span>
+          <span className="min-w-0 flex-1 text-base font-medium">{j.title}</span>
+          <Icon icon={ArrowRight} size={16} className="shrink-0 text-accent transition-transform group-hover:translate-x-1" />
+        </a>
       ))}
     </RevealGroup>
   )
@@ -249,24 +212,19 @@ function Journeys() {
 function GalleryTile({ item }: { item: GalleryItem }) {
   const thumb = item.kind === 'chart' ? item.thumbnail : undefined
   return (
-    <a
-      href="#/gallery"
-      data-testid="gallery-strip-item"
-      className="glass lift group flex min-w-0 flex-col overflow-hidden text-ink no-underline"
-      style={{ borderRadius: '22px 7px 22px 7px' }}
-    >
-      <div className="relative grid h-28 place-items-center overflow-hidden bg-hover" aria-hidden="true">
+    <a href="#/gallery" data-testid="gallery-strip-item" className="glass lift group flex min-w-0 flex-col overflow-hidden text-ink no-underline">
+      <div className="relative grid h-24 place-items-center overflow-hidden bg-hover" aria-hidden="true">
         {thumb ? (
           <img src={thumb} alt="" className="size-full object-cover" />
         ) : (
-          <GroupArt group={item.kind === 'table' ? 'Strategy' : 'Simulate'} seed={item.id} className="absolute inset-0 size-full opacity-80" />
+          <GroupArt group={item.kind === 'table' ? 'Strategy' : 'Simulate'} seed={item.id} className="absolute inset-0 size-full" />
         )}
-        <span className="coin absolute bottom-2 right-2 !size-8">
-          <Icon icon={item.kind === 'table' ? Table2 : ChartColumn} size={15} />
+        <span className="coin absolute bottom-2 right-2 !size-7 !rounded-lg">
+          <Icon icon={item.kind === 'table' ? Table2 : ChartColumn} size={14} />
         </span>
       </div>
       <div className="grid gap-0.5 p-3">
-        <span className="truncate text-sm font-semibold">{plainWords(item.title)}</span>
+        <span className="truncate text-sm font-medium">{plainWords(item.title)}</span>
         <span className="truncate text-xs text-muted">
           {VIEW_BY_ID[item.origin.view]?.label ?? plainWords(item.origin.view)}, {fmtDate(item.createdAt, 'short')}
         </span>
@@ -275,26 +233,25 @@ function GalleryTile({ item }: { item: GalleryItem }) {
   )
 }
 
-/** "Your gallery": the six latest charts and tables, or a friendly invitation. */
+/** The six latest charts and tables, or one short line and a button. */
 function GalleryStrip() {
   const { items } = useGalleryItems()
   const latest = items.slice(0, 6)
   return (
-    <div className="grid min-w-0 gap-4" data-testid="gallery-strip">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="m-0 max-w-xl text-sm text-muted">Every chart and prediction table you make is kept here, in this browser only.</p>
-        <a href="#/gallery" className="inline-flex items-center gap-1 text-sm font-semibold text-accent no-underline hover:underline">
+    <div className="relative grid min-w-0 gap-3" data-testid="gallery-strip">
+      <div className="absolute -top-10 right-0 flex justify-end">
+        <a href="#/gallery" className="inline-flex items-center gap-1 text-sm font-medium text-accent no-underline hover:underline">
           Open the gallery <Icon icon={ArrowRight} size={14} />
         </a>
       </div>
       {latest.length === 0 ? (
-        <div className="glass flex flex-wrap items-center gap-4 p-5" style={{ borderRadius: '24px 8px 24px 8px' }}>
-          <span className="coin !size-12" aria-hidden="true">
-            <Icon icon={Images} size={22} />
+        <div className="glass flex flex-wrap items-center gap-4 p-4">
+          <span className="coin" aria-hidden="true">
+            <Icon icon={Images} size={18} />
           </span>
-          <p className="m-0 min-w-0 flex-1 text-sm">Nothing here yet. Run a simulation and your charts and tables will appear on their own. Try Apple over one year.</p>
+          <p className="m-0 min-w-0 flex-1 text-sm text-muted">Nothing here yet.</p>
           <ButtonLink href="#/simulate" variant="primary" size="sm" icon={Waypoints}>
-            Make the first one
+            Run a simulation
           </ButtonLink>
         </div>
       ) : (
@@ -331,10 +288,9 @@ function ago(iso: string): string {
 function RecentRuns() {
   const q = useQuery({ queryKey: ['runs', 'recent'], queryFn: ({ signal }) => api.runs({ limit: 5 }, signal), staleTime: 15_000 })
   return (
-    <section aria-label="Recent runs" className="grid min-w-0 gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="m-0 text-sm text-muted">Every run you make is saved, so you can reopen it later.</p>
-        <a href="#/history" className="inline-flex items-center gap-1 text-sm font-semibold text-accent no-underline hover:underline">
+    <section aria-label="Recent runs" className="relative grid min-w-0 gap-3">
+      <div className="absolute -top-10 right-0 flex justify-end">
+        <a href="#/history" className="inline-flex items-center gap-1 text-sm font-medium text-accent no-underline hover:underline">
           Run History <Icon icon={ArrowRight} size={14} />
         </a>
       </div>
@@ -345,19 +301,19 @@ function RecentRuns() {
           </div>
         )}
         {q.isError && <p className="p-4 text-sm text-muted">Could not load recent runs. The backend may be offline.</p>}
-        {q.data && q.data.length === 0 && <p className="p-4 text-sm text-muted">No runs yet. Every run you make is saved here.</p>}
+        {q.data && q.data.length === 0 && <p className="p-4 text-sm text-muted">No runs yet.</p>}
         {q.data && q.data.length > 0 && (
           <ul className="m-0 grid list-none gap-0.5 p-0" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
-            {q.data.map((r) => (
+            {q.data.slice(0, 3).map((r) => (
               <li key={r.run_id} className="min-w-0">
                 <a
                   href="#/history"
                   title={`${r.symbol}, ${runKindName(r.kind)}, ${methodLabel(r.kind, r.method)}`}
                   data-testid="recent-run"
-                  className="flex min-w-0 items-center gap-3 rounded-[14px_5px_14px_5px] px-3 py-2.5 text-sm text-ink no-underline hover:bg-hover"
+                  className="flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink no-underline hover:bg-hover"
                 >
                   <Icon icon={KIND_ICON[r.kind]} size={18} className="shrink-0 text-accent" />
-                  <span className="num w-20 shrink-0 truncate font-semibold">{r.symbol}</span>
+                  <span className="num w-20 shrink-0 truncate font-medium">{r.symbol}</span>
                   <span className="min-w-0 flex-1 truncate text-muted">
                     {runKindName(r.kind)} · {methodLabel(r.kind, r.method)}
                   </span>
@@ -379,23 +335,23 @@ function RecentRuns() {
 }
 
 /**
- * Home (#/home): a time of day greeting, the product shot, a live 3D probability terrain from a real SPY simulation,
- * three live numbers, three "Start here" journeys, the latest gallery items and recent runs.
+ * Home (#/home), Wave 11: a greeting with a short headline, the live 3D probability terrain from a real SPY simulation,
+ * three live numbers, three "Start here" journeys, the latest gallery items and the latest runs. No paragraphs.
  */
 export default function HomeView() {
   const hero = useTerrain()
   return (
-    <div className="grid min-w-0 gap-10" data-testid="home-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <div className="grid min-w-0 gap-8" data-testid="home-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <Section id="welcome" title="Welcome" reveal={false} tab={false}>
         <Hero hero={hero} />
       </Section>
-      <Section id="numbers" title="Live numbers" icon={Gauge}>
+      <Section id="numbers" title="Numbers" icon={Gauge} tab={false}>
         <HeroFacts hero={hero} />
       </Section>
-      <Section id="start" title="Start here" icon={Sparkles}>
+      <Section id="start" title="Start here" icon={Waypoints}>
         <Journeys />
       </Section>
-      <Section id="gallery" title="Your gallery" icon={Images}>
+      <Section id="gallery" title="Gallery" icon={Images}>
         <GalleryStrip />
       </Section>
       <Section id="recent" title="Recent runs" icon={Clock}>

@@ -214,10 +214,9 @@ export function BandsCard({ result, origin }: { result: R; origin?: { symbol?: s
   const view = mode === '3d' && can3d ? '3d' : '2d'
   return (
     <ChartCard
-      title="Equity paths: the range of outcomes"
+      title="Equity paths"
       icon={Box}
-      subtitle="How an equity curve starting at 1.0 could unfold across the simulated or resampled paths."
-      info="The shaded bands show where the middle 50% and 90% of paths ended up at each bar; the line is the median. Switch to 3D to see the same quantiles as a terrain: the far edge is the unluckiest path, the near edge the luckiest."
+      info="How an equity curve starting at 1.0 could unfold across the simulated or resampled paths. The shaded bands show where the middle 50% and 90% of paths ended up at each bar; the line is the median. Switch to 3D to see the same quantiles as a terrain: the far edge is the unluckiest path, the near edge the luckiest."
       testId="sec-bands"
       isSample={result.data.is_sample}
       galleryOrigin={origin}

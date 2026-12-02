@@ -3,12 +3,13 @@ import { Children, createContext, isValidElement, useContext, useRef, type CSSPr
 import { useRevealEnabled } from './useMotionEnabled'
 
 const EASE = [0.22, 1, 0.36, 1] as const
-const HIDDEN = { opacity: 0, y: 18, filter: 'blur(6px)' }
-const SHOWN = { opacity: 1, y: 0, filter: 'blur(0px)' }
+// Wave 11: calmer. A 300 ms fade with an 8 px rise, no blur.
+const HIDDEN = { opacity: 0, y: 8 }
+const SHOWN = { opacity: 1, y: 0 }
 
 const ITEM: Variants = {
   hidden: HIDDEN,
-  show: { ...SHOWN, transition: { duration: 0.42, ease: EASE } },
+  show: { ...SHOWN, transition: { duration: 0.3, ease: EASE } },
 }
 
 /** True inside a RevealGroup: a Reveal there is driven by the group's stagger instead of its own viewport check. */
@@ -20,7 +21,7 @@ export interface RevealProps {
   style?: CSSProperties
   /** Seconds to wait before the animation (default 0). */
   delay?: number
-  /** Rise distance in px (default 18). */
+  /** Rise distance in px (default 8). */
   y?: number
   id?: string
   role?: string
@@ -28,16 +29,19 @@ export interface RevealProps {
 }
 
 /**
- * Fades, rises and un-blurs its children the first time they scroll into view (once, 420 ms).
+ * Fades, rises and un-blurs its children the first time they scroll into view (once, 300 ms).
  * Renders plain children at once when IntersectionObserver is missing (jsdom) or reduced motion is on.
  */
-export function Reveal({ children, className, style, delay = 0, y = 18, id, role, 'data-testid': testId }: RevealProps) {
+export function Reveal({ children, className, style, delay = 0, y = 8, id, role, 'data-testid': testId }: RevealProps) {
   const on = useRevealEnabled()
   const inGroup = useContext(GroupCtx)
   const ref = useRef<HTMLDivElement>(null)
-  // `filter: blur(0px)` would still be a containing block for position: fixed children (chart fullscreen): drop it.
+  // A leftover transform would still be a containing block for position: fixed children (chart fullscreen): clear it.
   const settle = () => {
-    if (ref.current) ref.current.style.filter = 'none'
+    if (ref.current) {
+      ref.current.style.filter = 'none'
+      ref.current.style.transform = 'none'
+    }
   }
   if (!on) {
     return (
@@ -65,7 +69,7 @@ export function Reveal({ children, className, style, delay = 0, y = 18, id, role
       initial={{ ...HIDDEN, y }}
       whileInView={SHOWN}
       viewport={{ once: true, amount: 0.12, margin: '0px 0px -6% 0px' }}
-      transition={{ duration: 0.42, ease: EASE, delay }}
+      transition={{ duration: 0.3, ease: EASE, delay }}
     >
       {children}
     </motion.div>
@@ -77,7 +81,7 @@ export interface RevealGroupProps {
   /** Classes of the container (put the grid / flex layout here). */
   className?: string
   style?: CSSProperties
-  /** Seconds between children (default 0.07). */
+  /** Seconds between children (default 0.05). */
   stagger?: number
   id?: string
   /** ARIA role of the container (for example "list"). */
@@ -92,7 +96,7 @@ export interface RevealGroupProps {
  * Each child is wrapped in a `min-w-0` item, so a grid keeps its columns. Children that are already `<Reveal>`s
  * are left alone and join the stagger.
  */
-export function RevealGroup({ children, className, style, stagger = 0.07, id, role, itemRole, 'data-testid': testId }: RevealGroupProps) {
+export function RevealGroup({ children, className, style, stagger = 0.05, id, role, itemRole, 'data-testid': testId }: RevealGroupProps) {
   const on = useRevealEnabled()
   const items = Children.toArray(children).map((c, i) =>
     isValidElement(c) && c.type === Reveal ? (

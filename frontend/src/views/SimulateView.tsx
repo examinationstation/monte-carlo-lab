@@ -79,11 +79,11 @@ function statTiles(r: SimResult) {
       help: 'Maximum drawdown is the biggest fall from a peak to a later low along one path. This is the middle value: half the paths fall less, half fall more.',
     },
     {
-      label: 'Chance of touching the target', value: s.p_touch_target, icon: Flag, tone: 'up' as Tone,
+      label: 'Target hit', value: s.p_touch_target, icon: Flag, tone: 'up' as Tone,
       help: 'The chance that a path reaches your target price at any point before the horizon ends, not only at the end. Empty when no target was set.',
     },
     {
-      label: 'Chance of touching the stop', value: s.p_touch_stop, icon: OctagonX, tone: 'down' as Tone,
+      label: 'Stop hit', value: s.p_touch_stop, icon: OctagonX, tone: 'down' as Tone,
       help: 'The chance that a path falls to your stop price at any point before the horizon ends. Empty when no stop was set.',
     },
   ]
@@ -225,7 +225,7 @@ function Result({ r }: { r: SimResult }) {
     p50 != null && p05 != null && p95 != null
       ? `${r.data.symbol} fan over ${r.horizon_days} days from ${r.n_paths.toLocaleString('en-US')} simulated paths. Median end price ${price(p50)}; 90% of paths end between ${price(p05)} and ${price(p95)}.`
       : undefined
-  const sub = `${r.data.symbol} · ${r.horizon_days} day horizon · ${r.n_paths.toLocaleString('en-US')} simulated paths`
+  const sub = `${r.data.symbol} · ${r.horizon_days} days · ${r.n_paths.toLocaleString('en-US')} paths`
   const origin = { symbol: r.data.symbol, runLabel: `${engineName(r.engine)}, ${r.n_paths.toLocaleString('en-US')} paths, ${r.horizon_days} days` }
   const cameraRef = style === 'cloud' ? cloudRef : terrainRef
   const showStyle = mode === '3d'
@@ -246,12 +246,12 @@ function Result({ r }: { r: SimResult }) {
       </StatGrid>
       </Section>
 
-      <Section id="sim-fan" title="Price paths" icon={Waypoints} reveal={false}>
+      <Section id="sim-fan" title="Forecast" icon={Waypoints} reveal={false}>
       <ChartCard
         title="Path fan"
         subtitle={sub}
         icon={Waypoints}
-        info="Each faint line is one simulated price path. The shaded bands show where 50% and 90% of the paths fall and the bright line is the median. Switch to 3D to see where the paths bunch up. In 3D, drag to rotate and scroll to zoom."
+        info="Each faint line is one simulated path. Bands hold 50% and 90% of paths; the bright line is the median. In 3D, drag to rotate and scroll to zoom."
         summary={summary}
         galleryOrigin={origin}
         mode={mode}
@@ -279,8 +279,8 @@ function Result({ r }: { r: SimResult }) {
         footer={
           mode === '3d'
             ? style === 'cloud'
-              ? 'Path cloud: how crowded each price level is. Drag to rotate.'
-              : `Terrain: height is price density per day, from ${r.display_paths.length.toLocaleString('en-US')} display paths.`
+              ? 'Crowding by price level'
+              : `Density per day, ${r.display_paths.length.toLocaleString('en-US')} display paths`
             : undefined
         }
       >
@@ -305,10 +305,10 @@ function Result({ r }: { r: SimResult }) {
       </Section>
 
       {(extra.vol || extra.regime || extra.assets || extra.corr) && (
-      <Section id="sim-panels" title="Volatility, regimes and assets" icon={Waves} reveal={false} className="grid min-w-0 gap-4">
+      <Section id="sim-panels" title="Panels" icon={Waves} reveal={false} className="grid min-w-0 gap-4">
       {extra.vol && (
         <ChartCard testId="panel-volfan" title="Volatility fan" icon={Waves} fullscreenable={false} isSample={r.data.is_sample} galleryOrigin={origin}
-          info="How volatile the model expects the asset to be over time. A rising band means the model sees stormier days ahead.">
+          info="How volatile the model expects the asset to be over time. A rising band means stormier days ahead.">
           <VolFan {...extra.vol} />
         </ChartCard>
       )}
@@ -343,7 +343,7 @@ function Result({ r }: { r: SimResult }) {
         </span>
       </p>
       <div data-testid="model-details">
-        <Advanced title="Model details" hint="Fitted parameters" persistKey="sim-model-details">
+        <Advanced title="Model details" persistKey="sim-model-details">
           <div className="min-w-0 overflow-x-auto">
             <DiagnosticsTable {...extra.diag} />
           </div>
@@ -355,10 +355,7 @@ function Result({ r }: { r: SimResult }) {
   )
 }
 
-const QUICK_STARTS = [
-  { label: 'Try SPY over one year', symbol: 'SPY', horizon: 252 },
-  { label: 'Try BTC/USD over 90 days', symbol: 'BTC/USD', horizon: 90 },
-]
+const QUICK_STARTS = [{ label: 'Try SPY', symbol: 'SPY', horizon: 252 }]
 
 export function SimulateView({ sim }: { sim: SimRun }) {
   if (sim.status === 'pending') return <SimSkeleton />
@@ -374,7 +371,7 @@ export function SimulateView({ sim }: { sim: SimRun }) {
     <EmptyState
       testId="sim-empty"
       icon={Waypoints}
-      title="Pick a symbol and press Run"
+      title="Pick a symbol and run"
       hint="Or press Ctrl and Enter together."
       actions={QUICK_STARTS.map((q) => ({
         label: q.label,

@@ -142,7 +142,7 @@ export function MetricGrid({ r }: { r: R }) {
         </Group>
       ))}
       <details className="text-xs text-muted">
-        <summary className="cursor-pointer font-medium">What do the three numbers of trials mean?</summary>
+        <summary className="cursor-pointer font-medium">About the trial counts</summary>
         <ul className="mt-1 list-disc pl-5" data-testid="ntrials-explain">
           <li>Request: the number of trials you entered, trials tried elsewhere.</li>
           <li>Logged: distinct configurations the trial log holds for this symbol and strategy ({r.n_trials_logged}).</li>
@@ -213,7 +213,7 @@ export function FoldsTable({ folds }: { folds: R['folds'] }) {
       <div style={{ minWidth: 700 }}>
         <div role="row" className="grid gap-2 px-3 py-2 text-xs font-semibold text-muted" style={{ gridTemplateColumns: cols }}>
           <span role="columnheader">Fold</span>
-          <span role="columnheader">Train in blue, test in orange</span>
+          <span role="columnheader">Train and test</span>
           <span role="columnheader">Test range</span>
           <span role="columnheader">Parameters</span>
           <span role="columnheader">Sharpe</span>
@@ -287,8 +287,7 @@ export function StressTable({ rows, sample, origin }: { rows: R['stress']; sampl
     <TableCard
       title="Stress windows"
       icon={Flame}
-      subtitle="Strategy versus benchmark inside historical crashes."
-      info="Named historical sell offs. A strategy that loses less than the benchmark here is giving real protection."
+      info="Strategy versus benchmark inside named historical sell offs. A strategy that loses less than the benchmark here is giving real protection."
       columns={stressColumns}
       rows={stressRows(rows)}
       isSample={sample}
@@ -347,7 +346,7 @@ export default function Results({ r }: { r: R }) {
         <p className="glass flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-sm" data-testid="headline-period">
           <Icon icon={Flag} size={16} className="text-accent" />
           <span>
-            <strong>Headline period:</strong> {headline}.{' '}
+            <strong>Headline:</strong> {headline}.{' '}
             <span className="num">{r.data.symbol} · {strategyName(r.strategy)} · {modeName(r.mode)} · {r.data.n_bars.toLocaleString()} bars ({fmtRange(r.data.first, r.data.last)}).</span>
           </span>
         </p>
@@ -355,13 +354,11 @@ export default function Results({ r }: { r: R }) {
 
       <Section id="metrics" title="Metrics" icon={BarChart3} className="grid min-w-0 gap-5" reveal={false}>
         <Plate label="Key metrics" icon={BarChart3} level={3} testId="sec-metrics" bodyClassName={FACE}>
-          <p className="text-xs text-muted">Hover the information mark on any metric for a plain explanation.</p>
           <MetricGrid r={r} />
         </Plate>
         <TableCard
           title="Metrics table"
           icon={Table2}
-          subtitle="Every metric of the tiles above in one table."
           columns={metrics.columns}
           rows={metrics.rows}
           isSample={sample}
@@ -371,11 +368,10 @@ export default function Results({ r }: { r: R }) {
         />
       </Section>
 
-      <Section id="performance" title="Performance charts" icon={TrendingUp} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="performance" title="Performance" icon={TrendingUp} className="grid min-w-0 gap-5" reveal={false}>
         <ChartCard
           title="Equity and drawdown"
           icon={TrendingUp}
-          subtitle={headline}
           info="The top line is what 1.0 invested at the start would have grown to, after costs. The lower panel shows how far below its previous high the equity was at each date."
           testId="sec-equity"
           isSample={sample}
@@ -388,8 +384,7 @@ export default function Results({ r }: { r: R }) {
         <ChartCard
           title="Price and trades"
           icon={ChartCandlestick}
-          subtitle="Candles with every buy (up triangle) and sell (down triangle)."
-          info="Each candle is one trading day. Triangles mark where the strategy entered and exited, filled at the next bar's open (no lookahead)."
+          info="Candles with every buy (up triangle) and sell (down triangle). Each candle is one trading day; trades fill at the next bar's open (no lookahead)."
           testId="sec-candles"
           isSample={sample}
           galleryOrigin={origin}
@@ -401,8 +396,7 @@ export default function Results({ r }: { r: R }) {
         <ChartCard
           title="Monthly returns"
           icon={CalendarDays}
-          subtitle="One cell per month; blue gained, orange lost."
-          info="Look for a result that depends on a few great months, or on a single year. A robust strategy earns across many cells."
+          info="One cell per month: positive months lean blue, negative months lean rose. Look for a result that depends on a few great months, or on a single year. A robust strategy earns across many cells."
           testId="sec-monthly"
           isSample={sample}
           galleryOrigin={origin}
@@ -414,8 +408,7 @@ export default function Results({ r }: { r: R }) {
         <ChartCard
           title="Rolling Sharpe"
           icon={Activity}
-          subtitle="The Sharpe ratio over a sliding window, annualised."
-          info="A steady line above zero is reassuring. A line that swings from great to negative means the edge comes and goes."
+          info="The Sharpe ratio over a sliding window, annualised. A steady line above zero is reassuring. A line that swings from great to negative means the edge comes and goes."
           testId="sec-rolling"
           isSample={sample}
           galleryOrigin={origin}
@@ -425,12 +418,11 @@ export default function Results({ r }: { r: R }) {
         </ChartCard>
       </Section>
 
-      <Section id="overfitting" title="Overfitting checks" icon={ScanSearch} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="overfitting" title="Overfitting" icon={ScanSearch} className="grid min-w-0 gap-5" reveal={false}>
         {hasPbo && (
           <ChartCard
             title="Probability of backtest overfitting"
             icon={ScanSearch}
-            subtitle="How often the best tuned setting lands below the median out of sample."
             info={H.pbo + ' The histogram shows the logit of that out of sample rank for each split; at or below zero is the overfit side.'}
             testId="sec-pbo"
             isSample={sample}
@@ -448,8 +440,7 @@ export default function Results({ r }: { r: R }) {
           <ChartCard
             title="Sharpe distribution"
             icon={Sigma}
-            subtitle="Spread of Sharpe across paths, simulations or shuffles."
-            info="One Sharpe number can be luck. The distribution shows how much it varies: a wide spread or one that straddles zero means the edge is not reliable."
+            info="Spread of Sharpe across paths, simulations or shuffles. One Sharpe number can be luck. The distribution shows how much it varies: a wide spread or one that straddles zero means the edge is not reliable."
             testId="sec-dist"
             isSample={sample}
             galleryOrigin={origin}
@@ -460,7 +451,7 @@ export default function Results({ r }: { r: R }) {
         )}
       </Section>
 
-      <Section id="simulation" title="Simulation and risk" icon={Skull} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="simulation" title="Simulation" icon={Skull} className="grid min-w-0 gap-5" reveal={false}>
         {hasBands && <BandsCard result={r} origin={origin} />}
         {hasRisk && (
           <Plate label="Ruin and drawdown odds" icon={Skull} level={3} testId="sec-risk" bodyClassName={FACE}>
@@ -469,13 +460,12 @@ export default function Results({ r }: { r: R }) {
         )}
       </Section>
 
-      <Section id="folds-stress" title="Folds and stress" icon={Layers} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="folds-stress" title="Folds" icon={Layers} className="grid min-w-0 gap-5" reveal={false}>
         {r.folds.length > 0 && (
           <TableCard
             title={`Folds (${r.folds.length})`}
             icon={Layers}
-            subtitle="Each train and test split with its test Sharpe and return."
-            info="Blue is the data the parameters were tuned on; orange is the unseen test block. Results are judged only on the orange parts."
+            info="Each train and test split with its test Sharpe and return. The thin bar is the data the parameters were tuned on; the thick outlined bar is the unseen test block. Results are judged only on the test blocks."
             columns={folds.columns}
             rows={folds.rows}
             isSample={sample}
@@ -489,7 +479,7 @@ export default function Results({ r }: { r: R }) {
       </Section>
       <p className="text-xs text-muted" data-run-id={r.run_id}>
         <Icon icon={CircleCheck} size={12} className="mr-1 inline" />
-        Research and education tool, not investment advice. This run took <span className="num">{Math.round(r.runtime_ms).toLocaleString()}</span> milliseconds.
+        Research only, not investment advice. <span className="num">{Math.round(r.runtime_ms).toLocaleString()}</span> milliseconds.
       </p>
     </div>
   )

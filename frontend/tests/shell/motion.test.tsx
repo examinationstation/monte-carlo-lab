@@ -199,7 +199,7 @@ test('tiltAngles: centred pointer is flat, corners reach the limit and never exc
   expect(Math.abs(tiltAngles(5, 5).ry)).toBeLessThanOrEqual(TILT_MAX)
 })
 
-test('Tilt writes a transform inside an animation frame for a mouse, clamps max to 6 and resets on leave', async () => {
+test('Tilt is a calm pass-through since Wave 11: it never writes a transform, for a mouse, touch or reduced motion', async () => {
   media(FINE)
   render(
     <Tilt className="glass" max={30} data-testid="t">
@@ -207,41 +207,20 @@ test('Tilt writes a transform inside an animation frame for a mouse, clamps max 
     </Tilt>,
   )
   const t = screen.getByTestId('t')
-  expect(t).toHaveAttribute('data-tilt', 'on')
+  expect(t).toHaveAttribute('data-tilt', 'off')
+  expect(t).toHaveClass('glass')
+  expect(t).toHaveTextContent('card')
   rect(t)
   fireEvent.pointerMove(t, { clientX: 200, clientY: 0, pointerType: 'mouse' })
-  expect(t.style.transform).toBe('') // nothing is written synchronously
   await flush()
-  const m = /rotateX\((-?[\d.]+)deg\) rotateY\((-?[\d.]+)deg\)/.exec(t.style.transform)
-  expect(m).not.toBeNull()
-  expect(Math.abs(Number(m![1]))).toBeLessThanOrEqual(TILT_MAX + 1e-6)
-  expect(Math.abs(Number(m![2]))).toBeLessThanOrEqual(TILT_MAX + 1e-6)
+  expect(t.style.transform).toBe('')
   fireEvent.pointerLeave(t)
   expect(t.style.transform).toBe('')
 })
 
-test('Tilt is inert on touch, under reduced motion and without a fine pointer (jsdom)', async () => {
-  media((q) => FINE(q))
-  const a = render(<Tilt data-testid="t">x</Tilt>)
-  const t = screen.getByTestId('t')
-  rect(t)
-  fireEvent.pointerMove(t, { clientX: 150, clientY: 10, pointerType: 'touch' })
-  await flush()
-  expect(t.style.transform).toBe('')
-  a.unmount()
-  media((q) => FINE(q) || REDUCED(q))
-  render(<Tilt data-testid="r">x</Tilt>)
-  const r = screen.getByTestId('r')
-  expect(r).toHaveAttribute('data-tilt', 'off')
-  rect(r)
-  fireEvent.pointerMove(r, { clientX: 150, clientY: 10, pointerType: 'mouse' })
-  await flush()
-  expect(r.style.transform).toBe('')
-})
-
 // ---------- Magnetic ----------
 
-test('magneticOffset pulls toward the pointer by at most 6 px, from any direction', () => {
+test('magneticOffset (kept pure helper) pulls toward the pointer by at most 6 px, from any direction', () => {
   expect(magneticOffset(0, 0, 100, 40)).toEqual({ x: 0, y: 0 })
   expect(magneticOffset(50, 0, 100, 40).x).toBeCloseTo(MAGNETIC_MAX)
   const far = magneticOffset(900, 900, 100, 40)
@@ -259,45 +238,31 @@ function Mag() {
   )
 }
 
-test('useMagnetic sets the translate property for a mouse, clears it on leave, and does nothing for touch', async () => {
-  media(FINE)
-  render(<Mag />)
-  const m = screen.getByTestId('m')
-  rect(m, { left: 0, top: 0, width: 100, height: 40 })
-  fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'touch' })
-  await flush()
-  expect(m.style.translate).toBe('')
-  fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'mouse' })
-  await flush()
-  expect(m.style.translate).toMatch(/^6(\.0)?px/)
-  fireEvent.pointerLeave(m)
-  expect(m.style.translate).toBe('')
-})
-
-test('primary Buttons are magnetic, others are not, and Magnetic wraps any element', async () => {
+test('no button is magnetic any more: useMagnetic is a no-op, primary Buttons stay put, and Magnetic renders its children untouched', async () => {
   media(FINE)
   render(
     <>
+      <Mag />
       <Button variant="primary">Run</Button>
-      <Button>Plain</Button>
       <Magnetic>
         <a href="#/x">link</a>
       </Magnetic>
     </>,
   )
+  const m = screen.getByTestId('m')
   const primary = screen.getByRole('button', { name: 'Run' })
-  const plain = screen.getByRole('button', { name: 'Plain' })
+  rect(m, { left: 0, top: 0, width: 100, height: 40 })
   rect(primary, { left: 0, top: 0, width: 100, height: 40 })
-  rect(plain, { left: 0, top: 0, width: 100, height: 40 })
+  fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'mouse' })
   fireEvent.pointerMove(primary, { clientX: 100, clientY: 20, pointerType: 'mouse' })
-  fireEvent.pointerMove(plain, { clientX: 100, clientY: 20, pointerType: 'mouse' })
   await flush()
-  expect(primary.style.translate).not.toBe('')
-  expect(plain.style.translate).toBe('')
-  expect(screen.getByRole('link', { name: 'link' }).parentElement).toHaveAttribute('data-magnetic')
+  expect(m.style.translate).toBe('')
+  expect(primary.style.translate).toBe('')
+  const link = screen.getByRole('link', { name: 'link' })
+  expect(link.parentElement).not.toHaveAttribute('data-magnetic') // a pass-through: no wrapper element
 })
 
-test('every Button ripples on press (data-ripple, click point in --rx/--ry); a disabled one does not', () => {
+test('there is no click ripple any more: a press leaves no data-ripple and no --rx/--ry on any Button', () => {
   render(
     <>
       <Button>Press</Button>
@@ -307,9 +272,8 @@ test('every Button ripples on press (data-ripple, click point in --rx/--ry); a d
   const b = screen.getByRole('button', { name: 'Press' })
   rect(b, { left: 10, top: 10, width: 100, height: 40 })
   fireEvent.pointerDown(b, { clientX: 40, clientY: 30 })
-  expect(b).toHaveAttribute('data-ripple')
-  expect(b.style.getPropertyValue('--rx')).toBe('30px')
-  expect(b.style.getPropertyValue('--ry')).toBe('20px')
+  expect(b).not.toHaveAttribute('data-ripple')
+  expect(b.style.getPropertyValue('--rx')).toBe('')
   const off = screen.getByRole('button', { name: 'Off' })
   fireEvent.pointerDown(off, { clientX: 5, clientY: 5 })
   expect(off).not.toHaveAttribute('data-ripple')

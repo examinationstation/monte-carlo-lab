@@ -93,7 +93,7 @@ export function Field({
   const hasMsg = !!error || hint != null
   return (
     <div className={`grid min-w-0 content-start gap-1.5 ${className}`}>
-      <span className="flex items-center gap-1">
+      <span className="flex min-h-5 items-center gap-1">
         <label htmlFor={id} className="text-xs font-medium text-muted">
           {label}
         </label>

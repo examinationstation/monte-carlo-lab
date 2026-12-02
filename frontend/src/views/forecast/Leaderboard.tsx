@@ -74,11 +74,11 @@ export function Leaderboard({ scores, sig }: { scores: Score[]; sig: Significanc
           <tr>
             <th scope="col">Rank</th>
             <th scope="col">Model</th>
-            <th scope="col">Continuous Ranked Probability Score (lower is better)</th>
-            <th scope="col">Coverage of the 90 percent band</th>
-            <th scope="col">Calibration shape</th>
-            <th scope="col">Versus random walk</th>
-            <th scope="col">Diebold Mariano test</th>
+            <th scope="col" title="Continuous Ranked Probability Score, lower is better">Score</th>
+            <th scope="col" title="Share of outcomes inside the 90 percent band">Coverage</th>
+            <th scope="col" title="Shape of the calibration histogram">Calibration</th>
+            <th scope="col" title="Compared with Random Walk">Versus baseline</th>
+            <th scope="col" title="Diebold Mariano test">Test</th>
           </tr>
         </thead>
         <tbody>
