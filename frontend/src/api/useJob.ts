@@ -8,6 +8,7 @@ import {
   type ProgressMsg,
   type RunStatus,
 } from './client'
+import { SNAPSHOT } from '../snapshot/replay'
 import { useResultStore } from '../state/resultStore'
 
 export type JobStatus = 'idle' | 'estimating' | 'running' | 'cancelling' | 'done' | 'error' | 'cancelled'
@@ -211,7 +212,8 @@ export function useJob<TReq, TRes>(config: JobConfig<TReq, TRes>): JobHandle<TRe
           }
           poll.current = setInterval(() => void tick(), cfg.current.pollMs ?? 1000)
         }
-        if (typeof WebSocket === 'undefined') {
+        // A snapshot build has no live server: progress comes from the recorded run status.
+        if (typeof WebSocket === 'undefined' || SNAPSHOT) {
           startPolling()
           return
         }

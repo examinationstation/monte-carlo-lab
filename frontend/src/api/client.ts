@@ -1,3 +1,4 @@
+import { SNAPSHOT, snapshotFetch } from '../snapshot/replay'
 import type { components } from './types'
 
 export type SimRequest = components['schemas']['SimRequest']
@@ -84,7 +85,7 @@ const BAD_GATEWAY = new Set([502, 503, 504])
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${API_BASE}${path}`, init)
+    res = SNAPSHOT ? await snapshotFetch(path, init) : await fetch(`${API_BASE}${path}`, init)
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw new ApiError(0, 'Request cancelled.')
     throw new ApiError(0, BACKEND_DOWN)

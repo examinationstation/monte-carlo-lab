@@ -9,6 +9,8 @@ import { useHashView } from './views/Nav'
 import { VIEWS, VIEW_BY_ID, ViewHost, viewForShortcut, viewShortcut } from './views/registry'
 import { SimContext } from './views/simulate/SimContext'
 import { useSimulate } from './views/useSimulate'
+import { SnapshotBanner } from './snapshot/Banner'
+import { SNAPSHOT } from './snapshot/replay'
 
 const makeClient = () => new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
 
@@ -117,6 +119,7 @@ function Shell() {
           indicator={indicator}
           runHint={view === 'simulate'}
         />
+        {SNAPSHOT && <SnapshotBanner />}
         <main
           ref={mainRef}
           tabIndex={-1}
