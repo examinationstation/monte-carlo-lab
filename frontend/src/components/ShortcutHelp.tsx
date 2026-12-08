@@ -35,6 +35,9 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </dl>
+        <a href="#/intro" data-testid="help-welcome" onClick={onClose} className="text-sm text-accent no-underline hover:underline">
+          What is this lab?
+        </a>
         <p className="text-xs text-muted">Research and education only. Never places trades. Not investment advice.</p>
       </div>
     </Dialog>

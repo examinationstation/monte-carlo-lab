@@ -354,7 +354,7 @@ export default function CompareView() {
   }))
 
   return (
-    <section aria-label="Engine compare" className="grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <section aria-label="Engine compare" className="stagger grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="compare" chips={sampleData ? <SampleBadge /> : undefined} />
 
       <Section id="compare-setup" title="Setup" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-5">

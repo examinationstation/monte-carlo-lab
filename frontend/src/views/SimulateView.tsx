@@ -231,7 +231,7 @@ function Result({ r }: { r: SimResult }) {
   const showStyle = mode === '3d'
 
   return (
-    <motion.div className="grid min-w-0 gap-4" {...fade}>
+    <motion.div className="stagger grid min-w-0 gap-4" {...fade}>
       {r.data.is_sample && (
         <div role="alert" data-testid="sample-banner" className="glass lozenge flex items-center gap-3 p-3 text-sm font-semibold text-warn">
           <Icon icon={TriangleAlert} size={18} />

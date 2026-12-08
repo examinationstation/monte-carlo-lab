@@ -1,0 +1,148 @@
+{
+  "goal": "The frontend follows docs/plans/ui_wave12_brief.md: a new #/intro Welcome view explains the lab (first visit lands there, deep links never intercepted), view changes use smooth View Transitions with a reduced-motion fallback, cards, links and buttons give hover and press feedback, menus and dialogs animate out, clutter and dead space are reduced without raising Wave 11 word budgets, Midnight Indigo is kept, the backend and request bodies are unchanged, and all gates are green.",
+  "final_verify": [
+    "frontend: npm run build",
+    "frontend: npm run lint (0 errors)",
+    "frontend: npm test",
+    "frontend: npm run check:bundle",
+    "frontend: npx playwright test (backend + frontend running)",
+    "git diff --stat -- backend frontend/src/api is empty"
+  ],
+  "waves": [
+    {
+      "wave": "12a",
+      "tasks": [
+        {
+          "id": "w12-shell",
+          "title": "View transitions, motion utilities, intro registration and first visit gate, exit animations",
+          "instructions": "Read docs/plans/ui_wave12_brief.md and docs/review/wave12-code.md and docs/review/wave12-visual.md. (1) Add the intro ViewMeta to meta.ts exactly as the brief's contract says, plus the 'intro' ViewId, and a registry loader () => import('./intro/index'). Another builder creates src/views/intro/index.tsx in parallel; until it exists, the build may fail on that import only, which is fine. (2) First visit gate in Nav.tsx useHashView: when the hash is empty or '#/' and localStorage 'omega-intro-seen' is absent, go to intro; explicit hashes always pass. Update tests/setup.ts and e2e/screens/_helpers.ts (addInitScript) so tests set the flag and still land on Home. (3) Smooth view changes: wrap the view state change in document.startViewTransition with flushSync, fall back to the current .view-enter fade when the API is missing or motion is reduced. Keep the top bar still (view-transition-name on the header), use a short cross fade and slide of the main area (220 to 320 ms), and add a reduced-motion rule for ::view-transition-*. Remove the ground flash (the old view must not vanish before the new one paints). (4) Idle prefetch of all view chunks (requestIdleCallback with a timeout fallback) so first visits do not show a bare skeleton. (5) Restore each view's scroll position on return. (6) theme.css: define .lift, .press and .stagger exactly as the brief's contract says; add exit animations for Dialog, Toast, Tooltip and CommandPalette (keep them mounted until the animation ends, with reduced-motion skipping). (7) Revive Tilt and Magnetic as subtle (max 4 degrees of tilt, max 6 px of pull), gated by the existing motion and pointer hooks, and export them as before. (8) Update tests/shell/shell.test.tsx view list, the VIEWS lists in e2e/layout.spec.ts and e2e/words.spec.ts, and give intro a cap of 220 words in e2e/budget.spec.ts without raising other caps. Add unit tests for the gate (empty hash with no flag goes to intro, with the flag goes to Home, an explicit hash is never redirected) and for the transition fallback. Do not change existing colour values.",
+          "owns": [
+            "frontend/src/App.tsx",
+            "frontend/src/theme.css",
+            "frontend/src/views/registry.tsx",
+            "frontend/src/views/Nav.tsx",
+            "frontend/src/views/meta.ts",
+            "frontend/src/components/index.ts",
+            "frontend/src/components/motion/**",
+            "frontend/src/components/hooks.ts",
+            "frontend/src/components/Dialog.tsx",
+            "frontend/src/components/Tooltip.tsx",
+            "frontend/src/components/Toast.tsx",
+            "frontend/src/components/CommandPalette.tsx",
+            "frontend/tests/setup.ts",
+            "frontend/tests/shell/**",
+            "frontend/tests/App.test.tsx",
+            "frontend/e2e/screens/_helpers.ts",
+            "frontend/e2e/layout.spec.ts",
+            "frontend/e2e/words.spec.ts",
+            "frontend/e2e/budget.spec.ts"
+          ],
+          "reads": ["docs/plans/ui_wave12_brief.md", "docs/review/wave12-code.md", "docs/review/wave12-visual.md", "docs/plans/ui_kit.md", "docs/LESSONS.md"],
+          "depends_on": [],
+          "verify": "frontend: npm run build; npm run lint; npx vitest run tests/shell tests/App.test.tsx",
+          "hard": true
+        },
+        {
+          "id": "w12-intro",
+          "title": "The Welcome view: what the lab is, with an interactive illustration",
+          "instructions": "Create src/views/intro/ with a default exported view component (index.tsx) plus any helper files in that folder, and tests in tests/intro/. The page explains the lab in plain, short words with generous space. (a) A hero with one sentence of purpose, a primary call to action 'Enter the lab' (to #/home) and a secondary one 'Run a first simulation' (to #/simulate). (b) An interactive illustration: a canvas fan of simulated price paths drawn client side with a seeded generator (geometric Brownian motion is enough), where sliders for volatility and drift and a 'New paths' button redraw it smoothly, with the median and the 5th to 95th percentile band highlighted, labelled 'Illustration, not market data'. Respect reduced motion (no animated redraw) and both themes (read colours from CSS variables). (c) Three pillars, Simulate, Predict and Test, each with one line and a link to its views, built from VIEWS in src/views/meta.ts (import read only; group names Simulate, Predict, Strategy). (d) 'How to read a fan', with three short points: median, likely range, chance of a gain. (e) 'Built to stay honest': no lookahead, out of sample testing, overfitting penalties (deflated Sharpe), and labelled sample data. (f) A trust line: research and education only, not investment advice, never places trades, never stores brokerage credentials. On mount, set localStorage 'omega-intro-seen' to '1' inside try/catch. Use Section/Plate labels from components (read only), the .lift, .press and .stagger classes (defined by another builder in theme.css), and Tilt and Magnetic from components/motion on the hero and call to action. Keep it under 220 visible words, with no underscores, hyphens or dashes (use src/lib/words.ts). Tests: renders headings and calls to action, sets the flag, the illustration says it is an illustration, there are no dashes or underscores in the text, and the seeded generator is deterministic and has the expected median drift (a known-answer property test).",
+          "owns": ["frontend/src/views/intro/**", "frontend/tests/intro/**"],
+          "reads": ["docs/plans/ui_wave12_brief.md", "docs/review/wave12-visual.md", "docs/review/wave12-code.md", "frontend/src/views/meta.ts", "frontend/src/views/home/index.tsx", "frontend/src/components/**", "frontend/src/lib/words.ts"],
+          "depends_on": [],
+          "verify": "frontend: npx vitest run tests/intro; npm run lint",
+          "hard": true
+        },
+        {
+          "id": "w12-top-home",
+          "title": "Top bar link to Welcome, simpler Home",
+          "instructions": "Read the brief and the visual review (Home findings). TopBar: add a Welcome entry (to #/intro) in the Overview area or the brand menu and in the mobile sheet, without widening the bar (check 1280, 1536, 1680 and 375 px; earlier bug: the ticker box covered Gallery between 1536 and 1679 px). Home: one short line under the headline that says what the lab does, with a quiet 'New here? Take the tour' link to #/intro. Start here cards get a one-line description each, with .lift and .press, and Tilt on the cards. Reduce Home's mobile height (the review measured 1877 px), and fix the grey reflection band under the hero orb in the light theme. Keep Home at or under its 254-word cap. Update tests/home and add top bar tests in tests/topbar/.",
+          "owns": [
+            "frontend/src/components/TopBar.tsx",
+            "frontend/src/components/Brand.tsx",
+            "frontend/src/components/ThemeToggle.tsx",
+            "frontend/src/components/ShortcutHelp.tsx",
+            "frontend/src/views/home/**",
+            "frontend/tests/home/**",
+            "frontend/tests/topbar/**"
+          ],
+          "reads": ["docs/plans/ui_wave12_brief.md", "docs/review/wave12-visual.md", "frontend/src/views/meta.ts"],
+          "depends_on": [],
+          "verify": "frontend: npx vitest run tests/home tests/topbar; npm run lint",
+          "hard": false
+        },
+        {
+          "id": "w12-kit",
+          "title": "Lighter kit: headers, feedback states, hover and press",
+          "instructions": "Read the brief and the visual review. In the kit components: make PageHeader lighter (no heavy repeated card; a title, the one question line and actions, with the 'Research only' pill shown once on the page rather than repeated). Show info icons only where the help is not already obvious from the label (keep the title or aria label text accessible). Make ErrorState friendly ('Could not reach the lab server' with the detail in a small line and a Retry button) and EmptyState compact, with no large dead space. Apply .lift and .press to interactive cards, plate actions and buttons, plus smooth 150 to 220 ms hover and focus on links. Fix the uneven card heights in grids that the review lists. Do not change exported prop names or signatures (other builders use them). Do not edit tests/shell; put new tests in tests/kit/, and if an existing tests/shell assertion has to change, list it in your report instead of editing it.",
+          "owns": [
+            "frontend/src/components/Cards.tsx",
+            "frontend/src/components/ChartCard.tsx",
+            "frontend/src/components/StatTile.tsx",
+            "frontend/src/components/Plate.tsx",
+            "frontend/src/components/Inputs.tsx",
+            "frontend/src/components/Button.tsx",
+            "frontend/src/components/Badge.tsx",
+            "frontend/src/components/Display.tsx",
+            "frontend/src/components/TableCard.tsx",
+            "frontend/src/components/GroupArt.tsx",
+            "frontend/src/components/JumpMenu.tsx",
+            "frontend/src/components/Feedback.tsx",
+            "frontend/src/components/ApiHealth.tsx",
+            "frontend/src/components/backdrop/**",
+            "frontend/tests/kit/**"
+          ],
+          "reads": ["docs/plans/ui_wave12_brief.md", "docs/review/wave12-visual.md", "docs/plans/ui_kit.md"],
+          "depends_on": [],
+          "verify": "frontend: npx vitest run tests/kit; npm run lint",
+          "hard": false
+        },
+        {
+          "id": "w12-views-a",
+          "title": "Simpler Simulate, Distribution, Compare, Convergence, Regime and Forecast",
+          "instructions": "Read the brief and the visual review for these views. Simplify each one: merge the stacked Advanced and Engine parameters drawers on Simulate into one drawer, hide the Forecast warning until there is a result it applies to, fill empty-state dead space with a compact empty state (run a simulation first, with a button), add .stagger to result sections so they appear smoothly, and use .lift and .press on interactive cards. Request bodies must stay byte-identical: do not change any API call, parameter, default or form field name. Keep every section label and every table column. Do not raise word counts. Update or add tests in the matching tests folders.",
+          "owns": [
+            "frontend/src/views/SimulateView.tsx",
+            "frontend/src/views/EngineParams.tsx",
+            "frontend/src/views/simulate/**",
+            "frontend/src/views/distribution/**",
+            "frontend/src/views/compare/**",
+            "frontend/src/views/convergence/**",
+            "frontend/src/views/regime/**",
+            "frontend/src/views/forecast/**",
+            "frontend/tests/SimulateView.test.tsx",
+            "frontend/tests/distribution/**",
+            "frontend/tests/compare/**",
+            "frontend/tests/convergence/**",
+            "frontend/tests/regime/**",
+            "frontend/tests/forecast/**"
+          ],
+          "reads": ["docs/plans/ui_wave12_brief.md", "docs/review/wave12-visual.md"],
+          "depends_on": [],
+          "verify": "frontend: npx vitest run tests/SimulateView.test.tsx tests/distribution tests/compare tests/convergence tests/regime tests/forecast; npm run lint",
+          "hard": false
+        },
+        {
+          "id": "w12-views-b",
+          "title": "Simpler Backtest, Optimiser, Gallery, History and Console",
+          "instructions": "Read the brief and the visual review for these views. Simplify: tidy the dense Optimiser setup and equalise its strategy card heights, keep a Backtest error to one friendly message rather than a whole red view, give empty Gallery and History compact welcoming empty states, add .stagger to result sections, and use .lift and .press on interactive cards. Request bodies must stay byte-identical: do not change any API call, parameter, default or form field name. Keep every section label and every table column. Do not raise word counts. Update or add tests in the matching tests folders.",
+          "owns": [
+            "frontend/src/views/backtest/**",
+            "frontend/src/views/optimiser/**",
+            "frontend/src/views/gallery/**",
+            "frontend/src/views/history/**",
+            "frontend/src/views/console/**",
+            "frontend/tests/backtest/**",
+            "frontend/tests/optimiser/**",
+            "frontend/tests/gallery/**",
+            "frontend/tests/history/**",
+            "frontend/tests/console/**"
+          ],
+          "reads": ["docs/plans/ui_wave12_brief.md", "docs/review/wave12-visual.md"],
+          "depends_on": [],
+          "verify": "frontend: npx vitest run tests/backtest tests/optimiser tests/gallery tests/history tests/console; npm run lint",
+          "hard": false
+        }
+      ]
+    }
+  ]
+}

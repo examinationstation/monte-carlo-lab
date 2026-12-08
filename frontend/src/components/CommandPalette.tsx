@@ -38,6 +38,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
   const [idx, setIdx] = useState(0)
   const listId = useId()
   const listRef = useRef<HTMLUListElement>(null)
+  const closeRef = useRef<((after?: () => void) => void) | null>(null)
 
   const results = useMemo(
     () =>
@@ -55,14 +56,17 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
 
   const run = (it: PaletteItem | undefined) => {
     if (!it) return
-    onClose()
-    // Let the dialog unmount (and restore focus) first, so commands that move focus win.
-    setTimeout(it.run, 0)
+    // Let the dialog exit and unmount (and restore focus) first, so commands that move focus win.
+    if (closeRef.current) closeRef.current(it.run)
+    else {
+      onClose()
+      setTimeout(it.run, 0)
+    }
   }
 
   let lastGroup = ''
   return (
-    <Dialog onClose={onClose} label="Command palette" align="top" width="max-w-xl" initialFocus="input">
+    <Dialog onClose={onClose} closeRef={closeRef} label="Command palette" align="top" width="max-w-xl" initialFocus="input">
       <div className="flex items-center gap-3 border-b border-line px-4">
         <Icon icon={Search} size={18} className="text-muted" />
         <input

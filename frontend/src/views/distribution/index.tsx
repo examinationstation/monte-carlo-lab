@@ -65,7 +65,7 @@ export default function DistributionView() {
   const origin = { symbol: sim.data.symbol, runLabel: `${engineName(sim.engine)}, ${sim.n_paths.toLocaleString('en-US')} paths, ${sim.horizon_days} days` }
 
   return (
-    <section aria-label="Distribution" className="grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <section aria-label="Distribution" className="stagger grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader
         view="distribution"
         chips={isSample ? <SampleBadge /> : undefined}

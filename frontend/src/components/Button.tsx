@@ -25,7 +25,7 @@ export function Button({ variant = 'secondary', size = 'md', icon, loading, disa
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`btn ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} ${className}`}
+      className={`btn press ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} ${className}`}
       {...rest}
     >
       {loading ? <Icon icon={LoaderCircle} size={16} className="animate-spin" /> : icon ? <Icon icon={icon} size={16} /> : null}
@@ -39,7 +39,7 @@ export function IconButton({
   icon, label, variant = 'ghost', size = 'md', tooltip = true, tip, children, className = '', ...rest
 }: Omit<ButtonProps, 'children' | 'loading'> & { icon: LucideIcon; label: string; tooltip?: boolean; /** Tooltip text when it should differ from the label. */ tip?: ReactNode; children?: ReactNode }) {
   const b = (
-    <button type="button" aria-label={label} className={`btn btn-icon ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} ${className}`} {...rest}>
+    <button type="button" aria-label={label} className={`btn press btn-icon ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} ${className}`} {...rest}>
       <Icon icon={icon} size={size === 'sm' ? 16 : 18} />
       {children}
     </button>
@@ -56,7 +56,7 @@ export function ButtonLink({
 }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> & { variant?: ButtonVariant; size?: 'md' | 'sm'; icon?: LucideIcon; children: ReactNode }) {
   return (
     <a
-      className={`btn ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} no-underline ${className}`}
+      className={`btn press ${VARIANT[variant]} ${size === 'sm' ? 'btn-sm' : ''} no-underline ${className}`}
       {...rest}
     >
       {icon ? <Icon icon={icon} size={16} /> : null}

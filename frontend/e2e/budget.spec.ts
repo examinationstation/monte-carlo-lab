@@ -23,13 +23,21 @@ export const WAVE10_WORDS = {
   console: 1772,
 } as const
 
+/** Wave 12: the intro view is new and text heavy by nature, so it has its own fixed cap (visible words, same method). */
+export const INTRO_WORD_CAP = 220
+
 const RATIO = 0.6
 /** Words every page shares (top bar, page header chrome, footer); they are not the view's own text, so the
  * 60% cut applies to the rest: limit = CHROME + 60% of (Wave 10 count minus CHROME). */
 const CHROME = 26
 
-for (const [id, base] of Object.entries(WAVE10_WORDS)) {
-  test(`word budget: ${id} shows at most 60% of its Wave 10 words (${base})`, async ({ browser }) => {
+const BUDGETS: [string, number, number][] = [
+  ...Object.entries(WAVE10_WORDS).map(([id, base]): [string, number, number] => [id, base, Math.floor(CHROME + (base - CHROME) * RATIO)]),
+  ['intro', 0, INTRO_WORD_CAP],
+]
+
+for (const [id, base, limit] of BUDGETS) {
+  test(`word budget: ${id} shows at most ${limit} words${base ? ` (60% of its Wave 10 ${base})` : ' (its own cap)'}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' })
     const page = await ctx.newPage()
     try {
@@ -44,7 +52,6 @@ for (const [id, base] of Object.entries(WAVE10_WORDS)) {
       await expect(page.locator(`[data-view="${id}"]`)).toBeVisible()
       await page.waitForTimeout(3500)
       const words = await page.evaluate(() => document.body.innerText.split(/\s+/).filter(Boolean).length)
-      const limit = Math.floor(CHROME + (base - CHROME) * RATIO)
       console.log(`[budget] ${id}: ${words} words (Wave 10: ${base}, limit ${limit})`)
       expect(words, `${id} visible words`).toBeLessThanOrEqual(limit)
     } finally {

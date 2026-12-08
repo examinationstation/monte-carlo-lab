@@ -367,7 +367,7 @@ export default function ConvergenceView() {
   const lastN = conv.length ? conv.reduce((a, b) => (b.n >= a.n ? b : a)).n : null
   const origin = { symbol: lastSim.data.symbol, runLabel: `${engineName(lastSim.engine)}, ${lastSim.n_paths.toLocaleString('en-US')} paths, ${lastSim.horizon_days} days` }
   return (
-    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="convergence-view">
+    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="convergence-view">
       <PageHeader view="convergence" chips={lastSim.data.is_sample ? <SampleBadge /> : undefined} />
       {lastSim.data.is_sample && <SampleBanner />}
       <Section id="convergence-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-5">

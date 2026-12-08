@@ -40,10 +40,10 @@ export default function ForecastView() {
 
   const busy = job.status === 'estimating' || job.status === 'running' || job.status === 'cancelling'
   return (
-    <div className="grid min-w-0 gap-5" data-testid="forecast-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+    <div className="stagger grid min-w-0 gap-5" data-testid="forecast-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
       <PageHeader view="forecast" />
       <Section id="settings" title="Setup" icon={SlidersHorizontal} reveal={false}>
-        <ForecastForm busy={busy} onRun={(r) => void job.start(r)} onEstimate={onEstimate} />
+        <ForecastForm busy={busy} onRun={(r) => void job.start(r)} onEstimate={onEstimate} showWarnings={job.status !== 'idle'} />
       </Section>
       {busy && (
         <>

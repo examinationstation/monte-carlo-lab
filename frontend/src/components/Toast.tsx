@@ -2,12 +2,15 @@ import { CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import type { Tone } from './Badge'
+import { exitDurationMs } from './hooks'
 import { Icon } from './icons'
 
 interface ToastItem {
   id: number
   message: string
   tone: Tone
+  /** True while the exit animation plays. */
+  closing?: boolean
 }
 
 let items: ToastItem[] = []
@@ -34,10 +37,22 @@ export function toast(message: string, tone: Tone = 'up'): number {
   return id
 }
 
+const EXIT_MS = 160
+
+/** Remove a toast. With motion it fades out first (data-state="closing"); under reduced motion and in tests it goes at once. */
 export function dismissToast(id: number) {
-  const before = items.length
-  items = items.filter((t) => t.id !== id)
-  if (items.length !== before) emit()
+  const t = items.find((x) => x.id === id)
+  if (!t || t.closing) return
+  const d = exitDurationMs(EXIT_MS)
+  const drop = () => {
+    const before = items.length
+    items = items.filter((x) => x.id !== id)
+    if (items.length !== before) emit()
+  }
+  if (d === 0) return drop()
+  items = items.map((x) => (x.id === id ? { ...x, closing: true } : x))
+  emit()
+  window.setTimeout(drop, d)
 }
 
 /** Test helper. */
@@ -60,8 +75,8 @@ export function ToastHost() {
         <div
           key={t.id}
           data-testid="toast"
+          data-state={t.closing ? 'closing' : 'open'}
           className="toast glass pointer-events-auto flex max-w-md items-center gap-2.5 px-4 py-2.5 text-sm font-medium"
-          style={{ animation: 'omega-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards' }}
         >
           <Icon icon={ICON[t.tone]} size={17} style={{ color: TONE_TEXT_VAR[t.tone] }} />
           <span>{t.message}</span>

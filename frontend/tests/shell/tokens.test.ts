@@ -125,7 +125,10 @@ test('type: Inter for UI text, Space Grotesk only for the page title and big num
 })
 
 test('no CSS file carries an animation fill mode of both or forwards on a view or section wrapper', () => {
-  expect(css).not.toMatch(/animation:[^;]*\b(both|forwards)\b[^;]*;/)
+  // Exit animations of layers that are unmounted when they end (data-state="closing") and view transition pseudo elements
+  // are exempt: they never stay on a finished view, so no transform is left behind.
+  const exempt = /[^{}]*(data-state="closing"|::view-transition)[^{}]*\{[^}]*\}/g
+  expect(css.replace(exempt, '')).not.toMatch(/animation:[^;]*\b(both|forwards)\b[^;]*;/)
 })
 
 test('legacy variable names that old views and the Plotly theme read still exist in both themes', () => {

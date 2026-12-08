@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { useEscape } from './hooks'
+import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
+import { useEscape, useExit } from './hooks'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
@@ -8,7 +8,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  * and focus returns to the element that opened it. Mount it only while open.
  */
 export function Dialog({
-  onClose, label, labelledBy, children, align = 'center', width = 'max-w-lg', initialFocus,
+  onClose, label, labelledBy, children, align = 'center', width = 'max-w-lg', initialFocus, closeRef,
 }: {
   onClose: () => void
   /** aria-label (or use labelledBy with the id of a heading). */
@@ -20,10 +20,12 @@ export function Dialog({
   width?: string
   /** Selector inside the dialog to focus first (default: the first focusable element). */
   initialFocus?: string
+  /** Filled with the animated close (waits for the exit animation, then calls onClose; an optional callback runs after). */
+  closeRef?: MutableRefObject<((after?: () => void) => void) | null>
 }) {
   const box = useRef<HTMLDivElement>(null)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
+  const [closing, requestClose] = useExit(onClose)
+  if (closeRef) closeRef.current = requestClose
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
@@ -35,7 +37,7 @@ export function Dialog({
   }, [])
 
   // The dialog owns Escape (window listener, works whichever element has focus); App does not handle it.
-  useEscape(true, () => closeRef.current())
+  useEscape(true, () => requestClose())
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'Tab' || !box.current) return
@@ -54,10 +56,11 @@ export function Dialog({
 
   return (
     <div
-      className={`fixed inset-0 z-[70] flex justify-center p-4 ${align === 'top' ? 'items-start pt-[12vh]' : 'items-center'}`}
+      data-state={closing ? 'closing' : 'open'}
+      className={`dialog-scrim fixed inset-0 z-[70] flex justify-center p-4 ${align === 'top' ? 'items-start pt-[12vh]' : 'items-center'}`}
       style={{ background: 'rgb(5 7 14 / 0.6)', backdropFilter: 'blur(4px)' }}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) closeRef.current()
+        if (e.target === e.currentTarget) requestClose()
       }}
     >
       <div
@@ -67,7 +70,7 @@ export function Dialog({
         aria-label={label}
         aria-labelledby={labelledBy}
         onKeyDown={onKeyDown}
-        className={`panel max-h-full w-full overflow-auto ${width}`}
+        className={`dialog-panel panel max-h-full w-full overflow-auto ${width}`}
         style={{ boxShadow: 'var(--shadow-2)' }}
       >
         {children}

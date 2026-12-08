@@ -113,3 +113,44 @@ export function formatDuration(sec: number): string {
   const m = Math.floor(s / 60)
   return `${m}m ${String(s % 60).padStart(2, '0')}s`
 }
+
+/**
+ * How long an exit animation should run. 0 (close at once) under reduced motion, `[data-motion="off"]`, in
+ * tests and where matchMedia does not exist, so closing stays synchronous there.
+ */
+export function exitDurationMs(ms = 160): number {
+  if (IS_TEST || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 0
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
+  if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-motion') === 'off') return 0
+  return ms
+}
+
+/**
+ * Exit animation for a layer that the parent unmounts in `onClose`. `closing` is true while the exit plays
+ * (set `data-state="closing"` from it); `requestClose(after)` waits for the animation, calls `onClose`, then runs
+ * `after` on the next tick (so a command that moves focus wins over the layer's focus restore). Repeat calls are ignored.
+ */
+export function useExit(onClose: () => void, ms = 160): [boolean, (after?: () => void) => void] {
+  const [closing, setClosing] = useState(false)
+  const started = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const requestClose = useCallback(
+    (after?: () => void) => {
+      if (started.current) return
+      started.current = true
+      const finish = () => {
+        closeRef.current()
+        if (after) setTimeout(after, 0)
+      }
+      const d = exitDurationMs(ms)
+      if (d === 0) return finish()
+      setClosing(true)
+      timer.current = setTimeout(finish, d)
+    },
+    [ms],
+  )
+  return [closing, requestClose]
+}

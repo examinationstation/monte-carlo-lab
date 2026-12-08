@@ -32,8 +32,9 @@ export const GALLERY_CSS = `
 @media (min-width: 1024px) { .gx-masonry { columns: 3; } }
 @media (min-width: 1360px) { .gx-masonry { columns: 4; } }
 
-.gx-print { position: relative; display: block; break-inside: avoid; margin: 0 0 20px; padding: 10px 10px 12px; border-radius: 16px; transition: box-shadow 200ms ease, border-color 200ms ease; }
-.gx-print:hover, .gx-print:focus-within { border-color: var(--gx-line); box-shadow: inset 0 1px 0 var(--gx-edge), var(--shadow-2, 0 2px 4px rgb(0 0 0 / 0.36), 0 28px 56px -22px rgb(0 0 0 / 0.72)); }
+.gx-print { position: relative; display: block; break-inside: avoid; margin: 0 0 20px; padding: 10px 10px 12px; border-radius: 16px; transition: transform 180ms ease, box-shadow 200ms ease, border-color 200ms ease; }
+.gx-print:active { transform: scale(0.99); }
+.gx-print:hover, .gx-print:focus-within { transform: translateY(-2px); border-color: var(--gx-line); box-shadow: inset 0 1px 0 var(--gx-edge), var(--shadow-2, 0 2px 4px rgb(0 0 0 / 0.36), 0 28px 56px -22px rgb(0 0 0 / 0.72)); }
 .gx-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
 .gx-open:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: 4px; }
 .gx-photo { position: relative; aspect-ratio: 8 / 5; overflow: hidden; border-radius: 12px; background: var(--gx-surface); box-shadow: inset 0 0 0 1px var(--gx-hair); }
@@ -53,6 +54,7 @@ export const GALLERY_CSS = `
 .gx-meta .gx-tk { font-family: var(--font-mono, monospace); font-weight: 600; color: var(--gx-ink); }
 .gx-pin { position: absolute; right: 16px; bottom: 14px; z-index: 2; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; border: 1px solid var(--gx-hair); color: var(--gx-ink);
   background: var(--gx-glass); backdrop-filter: blur(8px); transition: background 150ms ease, color 150ms ease; }
+.gx-pin:active { transform: scale(0.94); }
 .gx-pin:hover { background: var(--hover, rgb(255 255 255 / 0.1)); }
 .gx-pin[aria-pressed='true'] { background: var(--btn-grad, linear-gradient(135deg, var(--accent-1), var(--accent-2))); color: var(--on-btn, #0a0c12); border-color: transparent; }
 .gx-pin:focus-visible { outline: 2px solid var(--gx-accent); outline-offset: 2px; }
@@ -80,7 +82,7 @@ export const GALLERY_CSS = `
 .gx-sheet tbody tr:nth-child(even) td { background: var(--hover, rgb(255 255 255 / 0.04)); }
 .gx-sheet th.gx-r, .gx-sheet td.gx-r { text-align: right; }
 
-.gx-empty { margin-top: 24px; padding: 32px 24px; text-align: center; border-radius: 16px; }
+.gx-empty { margin-top: 16px; padding: 20px 20px; text-align: center; border-radius: 16px; }
 .gx-empty > svg { display: block; margin: 0 auto 10px; color: var(--gx-accent); }
 .gx-empty h2 { margin: 0; font-size: 1.1rem; font-weight: 600; color: var(--gx-ink); }
 .gx-empty p { margin: 6px auto 0; max-width: 30rem; font-size: 0.9rem; color: var(--gx-dim); }
@@ -89,6 +91,7 @@ export const GALLERY_CSS = `
 @keyframes gx-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .gx-print, .gx-pin, .gx-skel { transition: none; animation: none; }
+  .gx-print:hover, .gx-print:focus-within, .gx-print:active { transform: none; }
 }
 .gx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 `

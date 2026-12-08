@@ -81,7 +81,11 @@ describe('Forecast view', () => {
   it('shows the cost estimate and the conformal warning for default settings', async () => {
     render(<ForecastView />)
     await waitFor(() => expect(screen.getByTestId('estimate-text')).toHaveTextContent('Estimated 3.2 seconds · 12 origins per model · 52 fits'))
-    expect(screen.getByText(/conformal will rarely engage; use step ≤ 5 or a longer holdout/)).toBeInTheDocument()
+    // a fresh page stays calm: the settings warning waits until Run is pressed
+    expect(screen.queryByText(/conformal will rarely engage/)).toBeNull()
+    mocks.forecast.mockReturnValue(new Promise(() => {}))
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    expect(await screen.findByText(/conformal will rarely engage; use step ≤ 5 or a longer holdout/)).toBeInTheDocument()
     const req = mocks.estimate.mock.calls[0][0]
     expect(req.models[0]).toBe('random_walk')
     expect(req.data.symbol).toBe('SPY')
@@ -90,7 +94,10 @@ describe('Forecast view', () => {
   it('warns about the ensemble and clears the conformal warning with a small step', async () => {
     render(<ForecastView />)
     fireEvent.click(await screen.findByRole('checkbox', { name: /^Ensemble/ }))
-    expect(screen.getByText(/ensemble.*slow/i)).toBeInTheDocument()
+    mocks.forecast.mockReturnValue(new Promise(() => {}))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run forecast' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
+    expect(await screen.findByText(/ensemble.*slow/i)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Step (days)'), { target: { value: '5' } })
     expect(screen.queryByText(/conformal will rarely engage/)).toBeNull()
   })

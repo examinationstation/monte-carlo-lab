@@ -2,7 +2,7 @@ import { FlaskConical, Play, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, type BacktestRequest, type BacktestResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
-import { EmptyState, ErrorState, JobProgress, Notice, PageHeader, Section, Skeleton } from '../../components'
+import { Button, EmptyState, ErrorState, JobProgress, Notice, PageHeader, Section, Skeleton } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { plainWords } from '../../lib/words'
 import { BacktestForm } from './BacktestForm'
@@ -78,7 +78,20 @@ export default function BacktestView() {
     run(next)
   }
 
-  if (catError) return <ErrorState title="Could not load strategies and modes" detail={catError} onRetry={load} />
+  if (catError) {
+    return (
+      <div className="grid min-w-0 gap-5" data-testid="backtest-view">
+        <PageHeader view="backtest" />
+        <Notice testId="catalogue-error">
+          <span role="alert" className="flex flex-wrap items-center gap-3">
+            <span>Could not load strategies and modes. Check that the backend is running, then try again.</span>
+            <span className="w-full text-xs text-muted" style={{ overflowWrap: 'anywhere' }}>{catError}</span>
+            <Button size="sm" className="press" onClick={load}>Retry</Button>
+          </span>
+        </Notice>
+      </div>
+    )
+  }
   if (!cat || !form) return <Skeleton lines={6} height={24} label="Loading strategies and modes" />
   if (cat.strategies.length === 0 || cat.modes.length === 0) {
     return <EmptyState title="No strategies available" hint="The backend returned an empty strategy or mode list." />

@@ -7,7 +7,7 @@ import { backendReady, expect, test } from './screens/_helpers'
  *
  * "Visible text" here means: the page text (innerText), every <option>, tooltips and their help text, the placeholder,
  * aria-label and title attributes, Plotly svg text and the Plotly titles, legend names and hover templates in the
- * figure JSON. Scanned on all 12 views in both themes with every Advanced drawer open, and again after one GBM simulation
+ * figure JSON. Scanned on all 13 views in both themes with every Advanced drawer open, and again after one GBM simulation
  * (the results views draw from it), with the menus, the palette and the help dialog open.
  *
  * The regexes below are a COPY of hasForbiddenDash in src/lib/words.ts (e2e cannot import from src).
@@ -17,7 +17,7 @@ const FORBIDDEN = /_|[–—]|\s-\s|[A-Za-z0-9]-[A-Za-z0-9]/
 const hasForbiddenDash = (text: string) => FORBIDDEN.test(text.replace(TICKER, ''))
 
 const VIEWS = [
-  'home', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
+  'home', 'intro', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
   'forecast', 'backtest', 'optimiser', 'gallery', 'history', 'console',
 ] as const
 type ViewId = (typeof VIEWS)[number]

@@ -543,13 +543,56 @@ input[type="number"],
     border-radius: 16px;
     box-shadow: inset 0 1px 0 var(--glass-inner), var(--shadow-2);
   }
+  /* Wave 12 motion utilities. Hover raise of 2 px with a soft shadow (also on keyboard focus), press feedback, staggered enter. */
   .lift {
-    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease;
   }
-  .lift:hover {
-    transform: translateY(-1px);
-    box-shadow: inset 0 1px 0 var(--glass-inner), var(--shadow-2);
+  .lift:hover,
+  .lift:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: inset 0 1px 0 var(--glass-inner), var(--shadow-lift);
     border-color: var(--border-strong);
+  }
+  .press {
+    transition: transform 120ms ease;
+  }
+  .press:active {
+    transform: scale(0.98);
+  }
+  .stagger > * {
+    animation: omega-stagger 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--i, var(--n, 0)) * 40ms);
+  }
+  .stagger > :nth-child(1) { --n: 0; }
+  .stagger > :nth-child(2) { --n: 1; }
+  .stagger > :nth-child(3) { --n: 2; }
+  .stagger > :nth-child(4) { --n: 3; }
+  .stagger > :nth-child(5) { --n: 4; }
+  .stagger > :nth-child(6) { --n: 5; }
+  .stagger > :nth-child(7) { --n: 6; }
+  .stagger > :nth-child(8) { --n: 7; }
+  .stagger > :nth-child(9) { --n: 8; }
+  .stagger > :nth-child(10) { --n: 9; }
+  .stagger > :nth-child(11) { --n: 10; }
+  .stagger > :nth-child(12) { --n: 11; }
+  /* Dialog and palette: scrim and panel fade in, and out while data-state="closing" (Dialog keeps them mounted until it ends). */
+  .dialog-scrim {
+    animation: omega-fade-in 160ms ease backwards;
+  }
+  .dialog-scrim[data-state="closing"] {
+    animation: omega-fade-out 150ms ease forwards;
+  }
+  .dialog-panel {
+    animation: omega-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .dialog-scrim[data-state="closing"] .dialog-panel {
+    animation: omega-pop-out 150ms ease forwards;
+  }
+  .toast {
+    animation: omega-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .toast[data-state="closing"] {
+    animation: omega-toast-out 160ms ease forwards;
   }
   .stat-glow:hover {
     border-color: color-mix(in srgb, var(--tone, var(--accent-1)) 35%, var(--border-strong));
@@ -763,7 +806,7 @@ input[type="number"],
   }
 }
 
-/* View transition: a short fade and rise (200 ms). */
+/* View transition fallback (no View Transitions API): a short fade and rise (200 ms). */
 @keyframes omega-view-in {
   from {
     opacity: 0;
@@ -830,6 +873,104 @@ input[type="number"],
   }
 }
 
+@keyframes omega-stagger {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes omega-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes omega-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes omega-pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+}
+@keyframes omega-toast-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes omega-vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes omega-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* View Transitions (Wave 12). Nav.tsx sets html[data-vt] only while a swap runs, so the names never leave a containing
+ * block behind. The top bar keeps still (its own name, no animation), the page area cross fades and slides, and the
+ * root layer (backdrop) never fades, so there is no ground flash. The old view stays painted until the new one is ready. */
+html[data-vt] .nav-shell {
+  view-transition-name: omega-topbar;
+}
+html[data-vt] main#main-content {
+  view-transition-name: omega-main;
+}
+/* With the API the transition does the animating; without it the .view-enter fade stays. (Set once, never toggled, so removing it cannot replay the fade.) */
+html[data-vt-api] .view-enter {
+  animation: none;
+}
+::view-transition-group(omega-topbar),
+::view-transition-group(root) {
+  animation-duration: 0s;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(omega-topbar),
+::view-transition-new(omega-topbar) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-group(omega-main) {
+  animation-duration: 0s;
+}
+::view-transition-old(omega-main) {
+  animation: omega-vt-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(omega-main) {
+  animation: omega-vt-in 300ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+  mix-blend-mode: normal;
+}
+
 /* Honour prefers-reduced-motion: no animation at all. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -839,4 +980,28 @@ input[type="number"],
     transition: none !important;
     scroll-behavior: auto !important;
   }
+  /* The universal rule above does not match view transition pseudo elements. */
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .lift:hover,
+  .lift:focus-visible,
+  .press:active {
+    transform: none;
+  }
+}
+
+/* A switch for pages that turn motion off explicitly (html[data-motion="off"]). */
+[data-motion="off"] .lift:hover,
+[data-motion="off"] .lift:focus-visible,
+[data-motion="off"] .press:active {
+  transform: none;
+}
+[data-motion="off"] .stagger > *,
+[data-motion="off"] .dialog-scrim,
+[data-motion="off"] .dialog-panel,
+[data-motion="off"] .toast {
+  animation: none;
 }

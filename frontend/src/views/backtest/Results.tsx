@@ -328,7 +328,7 @@ export default function Results({ r }: { r: R }) {
   const metrics = metricsTable(r)
   const folds = foldsTable(r.folds)
   return (
-    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="bt-results">
+    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="bt-results">
       <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-5" reveal={false}>
         {sample && (
           <div role="alert" data-testid="sample-banner" className="glass flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warn">

@@ -6,7 +6,7 @@ import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
 import { useSimStore } from './state/simStore'
 import { useHashView } from './views/Nav'
-import { VIEWS, VIEW_BY_ID, ViewHost, viewForShortcut, viewShortcut } from './views/registry'
+import { VIEWS, VIEW_BY_ID, ViewHost, prefetchAllViews, viewForShortcut, viewShortcut } from './views/registry'
 import { SimContext } from './views/simulate/SimContext'
 import { useSimulate } from './views/useSimulate'
 import { SnapshotBanner } from './snapshot/Banner'
@@ -38,6 +38,9 @@ function Shell() {
   useEffect(() => {
     if (sim.data) setLastSim(sim.data)
   }, [sim.data, setLastSim])
+
+  // Load every view chunk while the browser is idle, so a first visit never shows a bare skeleton (skipped under test).
+  useEffect(() => (import.meta.env.MODE === 'test' ? undefined : prefetchAllViews()), [])
 
   const current = VIEW_BY_ID[view]
   useEffect(() => {

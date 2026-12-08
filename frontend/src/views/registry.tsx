@@ -16,6 +16,7 @@ export const isViewId = (s: string): s is ViewId => VIEWS.some((v) => v.id === s
 /** One lazy chunk per view. Simulate stays bundled eagerly (the app's main working view). */
 const loaders: Record<Exclude<ViewId, 'simulate'>, () => Promise<{ default: ComponentType }>> = {
   home: () => import('./home/index'),
+  intro: () => import('./intro/index'),
   distribution: () => import('./distribution/index'),
   compare: () => import('./compare/index'),
   forecast: () => import('./forecast/index'),
@@ -32,6 +33,42 @@ const lazyViews = {
   simulate: SimulateRoute,
   ...Object.fromEntries(Object.entries(loaders).map(([id, load]) => [id, lazy(load)])),
 } as unknown as Record<ViewId, ComponentType>
+
+/** Start loading a view's chunk (hover, focus or idle). Safe to call many times; failures are ignored (the lazy import retries on mount). */
+export function prefetchView(id: ViewId): void {
+  if (id === 'simulate') return
+  void loaders[id]().catch(() => undefined)
+}
+
+/** Prefetch every view chunk once the browser is idle, so a first visit never shows a bare skeleton. Returns a cancel function. */
+export function prefetchAllViews(): () => void {
+  if (typeof window === 'undefined') return () => undefined
+  let cancelled = false
+  const run = () => {
+    // One chunk per idle slice, so the prefetch never blocks a click.
+    const ids = VIEWS.map((v) => v.id)
+    const next = () => {
+      if (cancelled) return
+      const id = ids.shift()
+      if (!id) return
+      prefetchView(id)
+      schedule(next, 400)
+    }
+    next()
+  }
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void }
+  let handle = 0
+  const schedule = (cb: () => void, timeout: number) => {
+    if (typeof w.requestIdleCallback === 'function') handle = w.requestIdleCallback(cb, { timeout })
+    else handle = window.setTimeout(cb, timeout)
+  }
+  schedule(run, 2000)
+  return () => {
+    cancelled = true
+    if (typeof w.cancelIdleCallback === 'function') w.cancelIdleCallback(handle)
+    else window.clearTimeout(handle)
+  }
+}
 
 function ViewSlot({ id, active }: { id: ViewId; active: boolean }) {
   const View = lazyViews[id]

@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
-import { ChevronDown, CircleHelp, LoaderCircle, Menu, Search, X } from 'lucide-react'
+import { ChevronDown, CircleHelp, LoaderCircle, Menu, Search, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { GROUP_INFO, VIEWS, VIEW_BY_ID, viewShortcut, type ViewGroup, type ViewId } from '../views/meta'
+import { prefetchView } from '../views/registry'
 import { ApiHealth } from './ApiHealth'
 import { Brand } from './Brand'
 import { IconButton } from './Button'
@@ -11,6 +12,7 @@ import { useIsCompactNav, useReducedMotion } from './hooks'
 import { Icon } from './icons'
 import { ScrollProgress } from './motion/ScrollProgress'
 import { useScrolled } from './motion/scroll'
+import { Tooltip } from './Tooltip'
 import { SymbolPicker } from './SymbolPicker'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -22,8 +24,9 @@ export const HOVER_OPEN_MS = 140
 export const HOVER_CLOSE_MS = 220
 
 /** Which top level item is highlighted for a view: Home and Gallery are links, everything else is its group. */
-export function activeNavItem(view: ViewId): 'home' | 'gallery' | ViewGroup {
+export function activeNavItem(view: ViewId): 'home' | 'gallery' | 'intro' | ViewGroup {
   if (view === 'home' || view === 'gallery') return view
+  if ((view as string) === 'intro') return 'intro'
   return VIEW_BY_ID[view].group
 }
 
@@ -71,6 +74,8 @@ function ViewCard({ id, current, onGo, compact = false }: { id: ViewId; current:
       data-nav-card={id}
       aria-current={on ? 'page' : undefined}
       onClick={onGo}
+      onPointerEnter={() => prefetchView(id)}
+      onFocus={() => prefetchView(id)}
       className={`group flex items-start gap-3 rounded-xl border p-3 text-ink no-underline transition-colors ${
         on ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:border-line-strong hover:bg-hover focus-visible:border-line-strong focus-visible:bg-hover'
       }`}
@@ -207,6 +212,8 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
         key={id}
         href={`#/${id}`}
         onClick={onClose}
+        onPointerEnter={() => prefetchView(id)}
+        onFocus={() => prefetchView(id)}
         aria-current={on ? 'page' : undefined}
         className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 text-base font-medium text-ink no-underline ${on ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:bg-hover'}`}
       >
@@ -244,6 +251,20 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
       </div>
       <nav aria-label="Views" className="grid gap-2 p-4">
         {direct('home')}
+        <a
+          href="#/intro"
+          data-testid="sheet-welcome"
+          onClick={onClose}
+          onPointerEnter={() => prefetchView('intro')}
+          onFocus={() => prefetchView('intro')}
+          aria-current={(current as string) === 'intro' ? 'page' : undefined}
+          className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 text-base font-medium text-ink no-underline ${(current as string) === 'intro' ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:bg-hover'}`}
+        >
+          <span className="coin !size-9" aria-hidden="true">
+            <Icon icon={Sparkles} size={17} />
+          </span>
+          Welcome
+        </a>
         {MENU_GROUPS.map((g) => {
           const open = acc === g
           const panel = `sheet-${g}`
@@ -436,7 +457,9 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
       data-active={active === id}
       aria-current={current === id ? 'page' : undefined}
       onKeyDown={onLinkKey}
+      onFocus={() => prefetchView(id)}
       onPointerEnter={() => {
+        prefetchView(id)
         clear()
         if (open) timer.current = window.setTimeout(() => setOpen(null), 120)
       }}
@@ -524,6 +547,21 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             <ApiHealth />
           </span>
           <ThemeToggle />
+          <span className="hidden min-[1280px]:inline-flex">
+            <Tooltip content="Welcome">
+              <a
+                href="#/intro"
+                data-testid="welcome-link"
+                aria-label="Welcome"
+                onPointerEnter={() => prefetchView('intro')}
+                onFocus={() => prefetchView('intro')}
+                aria-current={current === ('intro' as ViewId) ? 'page' : undefined}
+                className={`btn press btn-icon btn-ghost no-underline ${active === 'intro' ? 'text-accent' : ''}`}
+              >
+                <Icon icon={Sparkles} size={18} />
+              </a>
+            </Tooltip>
+          </span>
           <span className="hidden min-[1100px]:inline-flex">
             <IconButton icon={CircleHelp} label="Keyboard shortcuts" tip="Keyboard shortcuts (?)" onClick={onHelp} />
           </span>

@@ -184,14 +184,15 @@ test('engine-params override: sigma goes into the request body', async ({ page }
   await setup(page, 'gbm')
   await run(page, 'gbm')
 
-  await page.getByRole('button', { name: /Engine parameters/ }).click()
+  await openAdvanced(page) // the fitted parameters live inside the Advanced drawer and have no toggle of their own
+  await expect(page.getByTestId('engine-params')).toBeVisible()
   const sigma = page.locator('#param-sigma')
   await expect(sigma).toBeVisible()
   const fitted = Number(await sigma.inputValue())
   expect(fitted).toBeGreaterThan(0)
   const target = Number((fitted * 1.5).toPrecision(4))
   await sigma.fill(String(target))
-  await expect(page.getByRole('button', { name: /Engine parameters \(1 override\)/ })).toBeVisible()
+  await expect(page.getByTestId('engine-params')).toContainText('Engine parameters (1 override)')
 
   const [req] = await Promise.all([
     page.waitForRequest((r) => r.url().includes('/api/simulate') && r.method() === 'POST'),

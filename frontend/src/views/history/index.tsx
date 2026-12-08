@@ -132,7 +132,7 @@ export default function HistoryView() {
   const count = (pred: (r: RunSummary) => boolean) => rows?.filter(pred).length ?? 0
 
   return (
-    <section aria-label="Run history" className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <section aria-label="Run history" className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="history" />
 
       <Section id="filters" title="Filters" icon={Filter} reveal={false}>

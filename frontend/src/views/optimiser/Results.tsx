@@ -66,7 +66,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
   const probTone = (x: number | null | undefined): StatTileProps['tone'] => (typeof x !== 'number' || !Number.isFinite(x) ? 'neutral' : x >= 0.95 ? 'up' : x < 0.5 ? 'warn' : 'neutral')
   const verdictTone = v === 'plateau' ? 'up' : v === 'spike' ? 'down' : 'neutral'
   return (
-    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimise-results">
+    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimise-results">
       <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-5" reveal={false}>
         {sample && (
           <div role="alert" data-testid="sample-banner" className="glass flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warn">

@@ -1,5 +1,5 @@
 import { CalendarRange, Dices, Play, Search, SlidersHorizontal, Target } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { api, type DataSource, type EngineName, type SymbolHit } from '../../api/client'
 import { Advanced, Badge, Chip, ControlCard, Field, FormSection, Icon, IconButton, InfoTip, Button } from '../../components'
 import { copulaFamilyName, plainWords, sourceName } from '../../lib/words'
@@ -184,7 +184,7 @@ function Toggle({ label, help, checked, disabled, title, onChange }: { label: st
 
 
 /** The Path Fan settings form (replaces the old command bar). Element ids (`cb-*`) are stable for tests and e2e. */
-export function SimForm({ onRun, running }: { onRun: () => void; running: boolean }) {
+export function SimForm({ onRun, running, extra }: { onRun: () => void; running: boolean; extra?: ReactNode }) {
   const s = useSimStore()
   const engines = useEngines()
   const info = engines.find((e) => e.name === s.engine)
@@ -416,6 +416,7 @@ export function SimForm({ onRun, running }: { onRun: () => void; running: boolea
           <input id="cb-stop" type="number" min={0} step="any" className="field num" value={s.stop ?? ''} onChange={(e) => s.setStop(parseOptNumber(e.target.value))} />
         </Field>
           </FormSection>
+          {extra}
         </div>
       </Advanced>
     </ControlCard>

@@ -52,9 +52,9 @@ export function EmptyState({
 }) {
   return (
     <div className="min-w-0" data-testid={testId}>
-      <Plate as="div" tone="accent" bodyClassName="place-items-center gap-3 !px-6 !py-8 text-center">
-        <span className="coin !size-12" aria-hidden="true">
-          <Icon icon={icon} size={22} />
+      <Plate as="div" tone="accent" bodyClassName="place-items-center gap-2 !px-5 !py-5 text-center">
+        <span className="coin !size-10" aria-hidden="true">
+          <Icon icon={icon} size={20} />
         </span>
         <div className="flex items-center justify-center gap-1.5">
           <h2 className="text-base font-medium">{title}</h2>
@@ -62,7 +62,7 @@ export function EmptyState({
         </div>
         {hint != null && !(actions && actions.length > 0) && <p className="max-w-prose text-sm text-muted">{hint}</p>}
         {actions && actions.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-2 pt-1">
+          <div className="flex flex-wrap justify-center gap-2">
             {actions.map((a, i) => (
               <Button key={a.label} variant={a.variant ?? (i === 0 ? 'primary' : 'secondary')} icon={a.icon} onClick={a.onClick}>
                 {a.label}
@@ -77,18 +77,18 @@ export function EmptyState({
 }
 
 /** Shows the API's `detail` text verbatim. */
-export function ErrorState({ title = 'Something went wrong', detail, onRetry }: { title?: string; detail: string; onRetry?: () => void }) {
+export function ErrorState({ title = 'Could not reach the lab server', detail, onRetry }: { title?: string; detail: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="glass grid gap-2 border-down/50 p-4" style={{ borderColor: 'color-mix(in srgb, var(--down) 55%, transparent)' }} data-testid="error-state">
-      <h2 className="flex items-center gap-2 text-base font-semibold text-down">
-        <Icon icon={TriangleAlert} size={18} />
+    <div role="alert" className="glass grid gap-1.5 p-4" style={{ borderColor: 'color-mix(in srgb, var(--down) 45%, transparent)' }} data-testid="error-state">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+        <Icon icon={TriangleAlert} size={18} className="text-down" />
         {title}
       </h2>
-      <p className="text-sm text-muted" style={{ overflowWrap: 'anywhere' }}>
+      <p className="text-xs text-muted" style={{ overflowWrap: 'anywhere' }}>
         {detail}
       </p>
       {onRetry && (
-        <Button size="sm" className="w-fit" onClick={onRetry}>
+        <Button size="sm" className="mt-1 w-fit" onClick={onRetry}>
           Retry
         </Button>
       )}

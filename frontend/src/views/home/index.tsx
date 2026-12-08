@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, ChartColumn, Clock, FlaskConical, Gauge, GitCompare, Images, Mountain, Pause, Play, Table2, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
 import { useRef } from 'react'
+import { useMediaQuery } from '../../components/hooks'
+import { Tilt } from '../../components/motion'
 import { api, type RunSummary } from '../../api/client'
 import { terrainSummary } from '../../charts/terrain/terrain'
 import { TerrainChart } from '../../charts/terrain/TerrainChart'
@@ -17,13 +19,6 @@ import { HERO_REQUEST, HERO_START_STEP, useTerrain, type HeroState } from './use
 
 const money = (v: number) => minus(`$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
 const pctText = (v: number) => minus(`${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`)
-
-/** "Good morning", "Good afternoon" or "Good evening" for an hour 0 to 23. No name, ever. */
-export function greetingFor(hour: number): string {
-  if (hour >= 5 && hour < 12) return 'Good morning'
-  if (hour >= 12 && hour < 18) return 'Good afternoon'
-  return 'Good evening'
-}
 
 /** The short source line under the terrain title (small, muted): every fact comes from the API response. */
 export function sourceLine(r: HeroState['result']): string | null {
@@ -92,25 +87,27 @@ function HeroFacts({ hero }: { hero: HeroState }) {
   )
 }
 
-/** The welcome plate: a time of day greeting, a short headline, one button and the simplified product shot (one orb and its reflection). */
+/** The welcome plate: a short headline, one line of what the lab does, one button, a quiet tour link and the product shot. */
 function Welcome() {
-  const hello = greetingFor(new Date().getHours())
   return (
     <Plate as="div" testId="hero-plate" tone="accent" bodyClassName="!gap-0 !p-5 sm:!p-6" className="min-w-0" reveal={false}>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <AdviceChip />
-      </div>
-      <p data-testid="greeting" className="m-0 text-sm font-medium text-accent">{hello}</p>
-      <h1 className="mt-1 font-display text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
+      <h1 className="m-0 font-display text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
         See the <span className="grad-text">range of futures</span>.
       </h1>
-      <div className="mt-5 flex flex-wrap gap-3">
+      <p data-testid="tagline" className="mb-0 mt-3 text-base text-muted">Simulate prices and test ideas.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
         <ButtonLink href="#/simulate" variant="primary" icon={Waypoints}>
           Open Path Fan
           <Icon icon={ArrowRight} size={16} />
         </ButtonLink>
+        <a href="#/intro" data-testid="tour-link" className="text-sm text-muted underline-offset-4 hover:text-accent hover:underline">
+          New here? Take the tour
+        </a>
       </div>
-      <div className="relative mt-5 h-44 w-full overflow-hidden sm:h-52" data-testid="hero-art" style={{ maskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)', WebkitMaskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)' }}>
+      <div className="mt-3">
+        <AdviceChip />
+      </div>
+      <div className="relative mt-4 h-28 w-full overflow-hidden sm:mt-5 sm:h-52 lg:h-72" data-testid="hero-art" style={{ maskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)', WebkitMaskImage: 'radial-gradient(ellipse 75% 85% at 50% 55%, #000 62%, transparent 100%)' }}>
         <HeroShot />
       </div>
     </Plate>
@@ -124,8 +121,9 @@ function Hero({ hero }: { hero: HeroState }) {
   // Slow auto-orbit of the terrain camera (<= 10 fps, through the guarded setSceneCamera path; no extra WebGL context).
   const orbit = useAutoOrbit(cameraRef, !!hero.terrain)
   const orbitOn = orbit.playing && !orbit.reduced
+  const small = useMediaQuery('(max-width: 639px)')
   return (
-    <section aria-label="Live probability terrain" className="relative grid min-w-0 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-stretch">
+    <section aria-label="Live probability terrain" className="relative grid min-w-0 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center">
       {/* the one decorative glow of the app, not data */}
       <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 -z-10 size-96 rounded-full opacity-50 blur-3xl" style={{ background: 'radial-gradient(closest-side, var(--mesh-b), transparent)' }} />
       <Welcome />
@@ -139,7 +137,7 @@ function Hero({ hero }: { hero: HeroState }) {
         cameraRef={cameraRef}
         cameraPresets
         collect={false}
-        height={400}
+        height={small ? 260 : 400}
         summary={hero.terrain ? terrainSummary(hero.terrain, `${HERO_REQUEST.data.symbol} probability terrain`) : undefined}
         toolbar={
           hero.terrain ? (
@@ -180,30 +178,34 @@ function Hero({ hero }: { hero: HeroState }) {
   )
 }
 
-const JOURNEYS: { id: ViewId; group: ViewGroup; icon: typeof TrendingUp; title: string }[] = [
-  { id: 'forecast', group: 'Predict', icon: TrendingUp, title: 'Explore forecasts' },
-  { id: 'backtest', group: 'Strategy', icon: FlaskConical, title: 'Test strategies' },
-  { id: 'compare', group: 'Simulate', icon: GitCompare, title: 'Compare models' },
+const JOURNEYS: { id: ViewId; group: ViewGroup; icon: typeof TrendingUp; title: string; line: string }[] = [
+  { id: 'forecast', group: 'Predict', icon: TrendingUp, title: 'Explore forecasts', line: 'Likely ranges' },
+  { id: 'backtest', group: 'Strategy', icon: FlaskConical, title: 'Test strategies', line: 'Past results' },
+  { id: 'compare', group: 'Simulate', icon: GitCompare, title: 'Compare models', line: 'Side by side' },
 ]
 
-/** Three compact "Start here" cards: an icon and a two word label, nothing else. */
+/** Three "Start here" cards: an icon, a two word label and a short line. They lift on hover, press on click and tilt a little. */
 function Journeys() {
   return (
-    <RevealGroup role="list" itemRole="listitem" stagger={0.05} className="grid gap-4 md:grid-cols-3">
+    <RevealGroup role="list" itemRole="listitem" stagger={0.05} className="grid gap-3 md:grid-cols-3 md:gap-4">
       {JOURNEYS.map((j) => (
-        <a
-          key={j.id}
-          href={`#/${j.id}`}
-          data-testid="journey-card"
-          className="glass lift group relative flex min-w-0 items-center gap-3.5 overflow-hidden p-4 text-ink no-underline"
-        >
-          <GroupArt group={j.group} seed={j.id} className="pointer-events-none absolute inset-0 -z-10" />
-          <span className="coin !size-11" aria-hidden="true">
-            <Icon icon={j.icon} size={20} />
-          </span>
-          <span className="min-w-0 flex-1 text-base font-medium">{j.title}</span>
-          <Icon icon={ArrowRight} size={16} className="shrink-0 text-accent transition-transform group-hover:translate-x-1" />
-        </a>
+        <Tilt key={j.id} className="min-w-0">
+          <a
+            href={`#/${j.id}`}
+            data-testid="journey-card"
+            className="glass lift press group relative flex min-w-0 items-center gap-3.5 overflow-hidden p-4 text-ink no-underline"
+          >
+            <GroupArt group={j.group} seed={j.id} className="pointer-events-none absolute inset-0 -z-10" />
+            <span className="coin !size-11" aria-hidden="true">
+              <Icon icon={j.icon} size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-medium">{j.title}</span>
+              <span data-testid="journey-line" className="block text-sm text-muted">{j.line}</span>
+            </span>
+            <Icon icon={ArrowRight} size={16} className="shrink-0 text-accent transition-transform group-hover:translate-x-1" />
+          </a>
+        </Tilt>
       ))}
     </RevealGroup>
   )
@@ -240,8 +242,8 @@ function GalleryStrip() {
   return (
     <div className="relative grid min-w-0 gap-3" data-testid="gallery-strip">
       <div className="absolute -top-10 right-0 flex justify-end">
-        <a href="#/gallery" className="inline-flex items-center gap-1 text-sm font-medium text-accent no-underline hover:underline">
-          Open the gallery <Icon icon={ArrowRight} size={14} />
+        <a href="#/gallery" aria-label="Open the gallery" className="inline-flex items-center gap-1 text-sm font-medium text-accent no-underline hover:underline">
+          See all <Icon icon={ArrowRight} size={14} />
         </a>
       </div>
       {latest.length === 0 ? (
@@ -290,8 +292,8 @@ function RecentRuns() {
   return (
     <section aria-label="Recent runs" className="relative grid min-w-0 gap-3">
       <div className="absolute -top-10 right-0 flex justify-end">
-        <a href="#/history" className="inline-flex items-center gap-1 text-sm font-medium text-accent no-underline hover:underline">
-          Run History <Icon icon={ArrowRight} size={14} />
+        <a href="#/history" aria-label="Open Run History" className="inline-flex items-center gap-1 text-sm font-medium text-accent no-underline hover:underline">
+          See all <Icon icon={ArrowRight} size={14} />
         </a>
       </div>
       <div className="glass min-w-0 p-2">

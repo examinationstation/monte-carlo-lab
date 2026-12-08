@@ -14,7 +14,7 @@ function SimulateBody({ sim }: { sim: SimRun }) {
       <PageHeader view="simulate" chips={sim.data?.data.is_sample ? <SampleBadge /> : undefined} />
       <Section id="sim-settings" title="Settings" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-5">
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="min-w-0">
-        <SimForm onRun={sim.run} running={sim.status === 'pending'} />
+        <SimForm onRun={sim.run} running={sim.status === 'pending'} extra={<EngineParams result={sim.data} bare />} />
       </motion.div>
       {sim.status === 'pending' && (
         <JobProgress
@@ -26,7 +26,6 @@ function SimulateBody({ sim }: { sim: SimRun }) {
         />
       )}
       {sim.cancelled && <Notice testId="sim-cancelled">Cancelled. Press Run to start again.</Notice>}
-      <EngineParams result={sim.data} />
       </Section>
       <SimulateView sim={sim} />
     </div>

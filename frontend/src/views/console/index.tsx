@@ -140,7 +140,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
   const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="stagger grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
       <Section id="overview" title="Overview" icon={ListChecks} reveal={false}>
       <StatGrid min={170}>
         <StatTile
@@ -245,7 +245,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                     <button
                       type="button"
                       aria-pressed={active}
-                      className="lift flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm transition-colors hover:bg-hover"
+                      className="lift press flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm transition-colors hover:bg-hover"
                       style={{
                         boxShadow: active ? 'inset 0 0 0 1px var(--accent-1)' : 'inset 0 0 0 1px var(--border)',
                         background: active ? 'color-mix(in srgb, var(--accent-1) 12%, transparent)' : 'transparent',

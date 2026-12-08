@@ -82,8 +82,10 @@ function ParamRow({ name, fitted, ppy, engine, exact = true }: { name: string; f
 }
 
 /** Collapsible fitted parameters editor. Edits become engine_params overrides on the next run. */
-export function EngineParams({ result }: { result: SimResult | undefined }) {
-  const [open, setOpen] = useState(false)
+export function EngineParams({ result, bare = false }: { result: SimResult | undefined; bare?: boolean }) {
+  const [openState, setOpen] = useState(false)
+  // bare: lives inside another drawer (the Advanced drawer on Simulate), so it is always open and has no toggle of its own.
+  const open = bare || openState
   const engine = useSimStore((s) => s.engine)
   const symbol = useSimStore((s) => s.symbol)
   const nOverrides = useSimStore((s) => Object.keys(s.overrides).length)
@@ -103,38 +105,53 @@ export function EngineParams({ result }: { result: SimResult | undefined }) {
   const keys = (info?.param_keys ?? []).filter((k) => fresh && k in result.params)
   const groups = groupParams(keys, engine)
 
+  const label = `Engine parameters${nOverrides > 0 ? ` (${nOverrides} override${nOverrides > 1 ? 's' : ''})` : ''}`
+  const content =
+    open &&
+    (keys.length > 0 && result ? (
+      <div className={`grid gap-5 ${bare ? 'mt-2' : 'mt-4'}`}>
+        {groups.map((g) => (
+          <div key={g.group} role="group" aria-label={g.group} className="grid min-w-0 gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+              <span>{g.group}</span>
+              <span aria-hidden="true" className="h-px flex-1 bg-line" />
+            </div>
+            <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+              {g.keys.map((k) => (
+                <ParamRow key={`${result.run_id}-${k}`} name={k} fitted={fit && k in fit ? fit[k] : result.params[k]} exact={!!fit && k in fit} ppy={result.data.periods_per_year} engine={engine} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p className="mt-3 text-sm text-muted">Run this engine to see its parameters.</p>
+    ))
+
+  if (bare) {
+    return (
+      <section data-testid="engine-params" aria-label="Fitted parameters" className="min-w-0">
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <Icon icon={Settings2} size={16} className="text-accent" />
+          <span title="Fitted from history. Edit to run what if cases.">{label}</span>
+        </div>
+        {content}
+      </section>
+    )
+  }
   return (
     <Plate as="section" testId="engine-params" reveal={false} bodyClassName="!px-4 !py-3">
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center gap-2 text-left text-sm font-semibold"
+        className="press flex w-full cursor-pointer items-center gap-2 text-left text-sm font-semibold"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={() => setOpen(!openState)}
       >
         <Icon icon={open ? ChevronDown : ChevronRight} size={16} className="text-muted" />
         <Icon icon={Settings2} size={16} className="text-accent" />
-        <span title="Fitted from history. Edit to run what if cases.">Engine parameters{nOverrides > 0 ? ` (${nOverrides} override${nOverrides > 1 ? 's' : ''})` : ''}</span>
+        <span title="Fitted from history. Edit to run what if cases.">{label}</span>
       </button>
-      {open &&
-        (keys.length > 0 && result ? (
-          <div className="mt-4 grid gap-5">
-            {groups.map((g) => (
-              <div key={g.group} role="group" aria-label={g.group} className="grid min-w-0 gap-3">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
-                  <span>{g.group}</span>
-                  <span aria-hidden="true" className="h-px flex-1 bg-line" />
-                </div>
-                <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
-                  {g.keys.map((k) => (
-                    <ParamRow key={`${result.run_id}-${k}`} name={k} fitted={fit && k in fit ? fit[k] : result.params[k]} exact={!!fit && k in fit} ppy={result.data.periods_per_year} engine={engine} />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-muted">Run this engine to see its parameters.</p>
-        ))}
+      {content}
     </Plate>
   )
 }

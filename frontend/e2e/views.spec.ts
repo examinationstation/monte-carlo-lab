@@ -47,6 +47,16 @@ for (const id of VIEW_IDS) {
   })
 }
 
+test('view intro: loads by hash, heading and illustration label visible, no console errors', async ({ page }) => {
+  await backendReady(page)
+  await page.goto('/#/intro')
+  const v = page.locator('[data-view="intro"]')
+  await expect(v).toBeVisible()
+  await expect(v.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(v.getByTestId('intro-illustration-note')).toContainText('Illustration, not market data')
+  await expect(page.locator('[data-view]')).toHaveCount(1)
+})
+
 test('the bare URL lands on Home', async ({ page }) => {
   await backendReady(page)
   await page.goto('/')

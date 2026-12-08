@@ -296,7 +296,7 @@ test('an edited fitted param is sent as an engine_params override; reset removes
   await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await screen.findAllByTestId('stat-card')
-  fireEvent.click(screen.getByRole('button', { name: /Engine parameters/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Advanced/ }))
   const kappa = screen.getByLabelText('Mean Reversion Speed') as HTMLInputElement
   expect(kappa.value).toBe('2')
   expect(screen.getByTestId('param-corr_matrix')).toHaveTextContent('[[1,0.5],[0.5,1]]')

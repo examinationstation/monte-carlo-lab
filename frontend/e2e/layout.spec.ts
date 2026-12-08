@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
  */
 
 const VIEWS = [
-  'home', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
+  'home', 'intro', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
   'forecast', 'backtest', 'optimiser', 'gallery', 'history', 'console',
 ] as const
 type ViewId = (typeof VIEWS)[number]
@@ -39,6 +39,7 @@ async function setTheme(page: Page, theme: Theme) {
   await page.addInitScript(([k, v]) => {
     try {
       if (!localStorage.getItem(k)) localStorage.setItem(k, v)
+      localStorage.setItem('omega-intro-seen', '1') // never a first visit (Wave 12 intro gate)
     } catch { /* ignore */ }
   }, [THEME_KEY, theme] as const)
 }
@@ -68,7 +69,7 @@ async function checkView(page: Page, id: ViewId, theme: Theme, width: number) {
   await expect(page.locator(`[data-view="${id}"] h1`).first(), `${label}: h1`).toBeVisible()
   await noHorizontalScroll(page, label)
   // The disclaimer: the global footer says Not investment advice on every view.
-  await expect(page.getByText(/not investment advice/i).first(), `${label}: disclaimer`).toBeVisible()
+  await expect(page.locator('footer').getByText(/not investment advice/i).first(), `${label}: disclaimer`).toBeVisible()
 }
 
 test.describe('every view: no horizontal scroll, no page errors (375 and 1440, both themes)', () => {
@@ -128,8 +129,20 @@ test.describe('disclaimer on every view', () => {
 })
 
 test.describe('shell behaviour', () => {
+  test('a first visit to the bare URL lands on the intro, and the next visit lands on Home', async ({ page }) => {
+    await backendReady(page)
+    await page.goto('/')
+    await expect(page.locator('[data-view="intro"]')).toBeVisible()
+    // The intro records the visit in an effect after it paints: wait for that before leaving the page.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('omega-intro-seen'))).toBe('1')
+    await page.goto('about:blank')
+    await page.goto('/')
+    await expect(page.locator('[data-view="home"]')).toBeVisible()
+  })
+
   test('the default view is Home', async ({ page }) => {
     await backendReady(page)
+    await page.addInitScript(() => localStorage.setItem('omega-intro-seen', '1'))
     await page.goto('/')
     await expect(page.locator('[data-view="home"]')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Home', exact: true }).first()).toHaveAttribute('aria-current', 'page')

@@ -1,5 +1,5 @@
 import {
-  ChartColumn, FlaskConical, GitCompare, History, House, Images, Layers, Radar, SlidersHorizontal, SquareTerminal, TrendingUp, Waypoints,
+  ChartColumn, FlaskConical, GitCompare, History, House, Images, Layers, Radar, SlidersHorizontal, Sparkles, SquareTerminal, TrendingUp, Waypoints,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -22,7 +22,7 @@ export interface ViewMeta {
 }
 
 export type ViewId =
-  | 'home' | 'simulate' | 'distribution' | 'compare' | 'convergence' | 'regime'
+  | 'home' | 'intro' | 'simulate' | 'distribution' | 'compare' | 'convergence' | 'regime'
   | 'forecast' | 'backtest' | 'optimiser' | 'gallery' | 'history' | 'console'
 
 export type ViewGroup = 'Overview' | 'Simulate' | 'Predict' | 'Strategy' | 'Workspace'
@@ -34,6 +34,11 @@ export const VIEWS: readonly ViewMeta[] = [
     id: 'home', label: 'Home', title: 'Omega Monte Carlo Lab', icon: House, group: 'Overview',
     blurb: 'A live look at the lab.',
     question: 'Simulate and test ideas honestly.',
+  },
+  {
+    id: 'intro', label: 'Welcome', title: 'Welcome to the lab', icon: Sparkles, group: 'Overview',
+    blurb: 'What this lab is for.',
+    question: 'What can I do here?',
   },
   {
     id: 'simulate', label: 'Path Fan', title: 'Path Fan', icon: Waypoints, group: 'Simulate',

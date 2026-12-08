@@ -124,9 +124,12 @@ export function HeroShot({ className = '' }: { className?: string }) {
       const fl = g.createLinearGradient(0, floor, 0, h)
       fl.addColorStop(0, light ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.08)')
       fl.addColorStop(1, light ? 'rgba(200,205,240,0.15)' : 'rgba(8,10,24,0.5)')
-      g.fillStyle = fl
-      g.fillRect(0, floor, w, h - floor)
-      g.strokeStyle = light ? 'rgba(255,255,255,0.95)' : 'rgba(225,228,255,0.25)'
+      // light theme: no grey floor slab (it read as a dirty band); the reflection is a faint indigo echo only
+      if (!light) {
+        g.fillStyle = fl
+        g.fillRect(0, floor, w, h - floor)
+      }
+      g.strokeStyle = light ? 'rgba(110,112,220,0.28)' : 'rgba(225,228,255,0.25)'
       g.lineWidth = 1
       g.beginPath()
       g.moveTo(0, floor + 0.5)
@@ -137,7 +140,7 @@ export function HeroShot({ className = '' }: { className?: string }) {
       g.beginPath()
       g.rect(0, floor, w, h - floor)
       g.clip()
-      g.globalAlpha = light ? 0.3 : 0.35
+      g.globalAlpha = light ? 0.14 : 0.35
       g.translate(0, floor * 2)
       g.scale(1, -1)
       orb(cx, floor - 100 * scale, 100 * scale, t)
@@ -145,8 +148,10 @@ export function HeroShot({ className = '' }: { className?: string }) {
       const fade = g.createLinearGradient(0, floor, 0, h)
       fade.addColorStop(0, 'rgba(0,0,0,0)')
       fade.addColorStop(0.85, light ? 'rgba(245,246,250,0.95)' : 'rgba(10,12,18,0.85)')
-      g.fillStyle = fade
-      g.fillRect(0, floor, w, h - floor)
+      if (!light) {
+        g.fillStyle = fade
+        g.fillRect(0, floor, w, h - floor)
+      }
       // contact shadow
       const sh = g.createRadialGradient(cx, floor + 4, 0, cx, floor + 4, 92 * scale)
       sh.addColorStop(0, light ? 'rgba(50,50,120,0.4)' : 'rgba(0,0,0,0.55)')

@@ -199,7 +199,7 @@ test('tiltAngles: centred pointer is flat, corners reach the limit and never exc
   expect(Math.abs(tiltAngles(5, 5).ry)).toBeLessThanOrEqual(TILT_MAX)
 })
 
-test('Tilt is a calm pass-through since Wave 11: it never writes a transform, for a mouse, touch or reduced motion', async () => {
+test('Tilt (Wave 12): tilts by at most 4 degrees for a fine mouse, clears on leave, and is off for touch and reduced motion', async () => {
   media(FINE)
   render(
     <Tilt className="glass" max={30} data-testid="t">
@@ -207,15 +207,28 @@ test('Tilt is a calm pass-through since Wave 11: it never writes a transform, fo
     </Tilt>,
   )
   const t = screen.getByTestId('t')
-  expect(t).toHaveAttribute('data-tilt', 'off')
-  expect(t).toHaveClass('glass')
+  expect(t).toHaveAttribute('data-tilt', 'on')
   expect(t).toHaveTextContent('card')
   rect(t)
   fireEvent.pointerMove(t, { clientX: 200, clientY: 0, pointerType: 'mouse' })
-  await flush()
-  expect(t.style.transform).toBe('')
+  const m = /rotateX\((-?[\d.]+)deg\) rotateY\((-?[\d.]+)deg\)/.exec(t.style.transform)
+  expect(m).not.toBeNull()
+  expect(Math.abs(Number(m![1]))).toBeLessThanOrEqual(TILT_MAX + 1e-9)
+  expect(Math.abs(Number(m![2]))).toBeLessThanOrEqual(TILT_MAX + 1e-9)
+  expect(Math.abs(Number(m![2]))).toBeGreaterThan(0)
   fireEvent.pointerLeave(t)
   expect(t.style.transform).toBe('')
+  fireEvent.pointerMove(t, { clientX: 200, clientY: 0, pointerType: 'touch' })
+  expect(t.style.transform).toBe('')
+  cleanup()
+
+  media((q) => FINE(q) || REDUCED(q))
+  render(<Tilt data-testid="r">x</Tilt>)
+  const r = screen.getByTestId('r')
+  expect(r).toHaveAttribute('data-tilt', 'off')
+  rect(r)
+  fireEvent.pointerMove(r, { clientX: 200, clientY: 0, pointerType: 'mouse' })
+  expect(r.style.transform).toBe('')
 })
 
 // ---------- Magnetic ----------
@@ -238,7 +251,7 @@ function Mag() {
   )
 }
 
-test('no button is magnetic any more: useMagnetic is a no-op, primary Buttons stay put, and Magnetic renders its children untouched', async () => {
+test('Magnetic (Wave 12): pulls a wrapped call to action by at most 6 px; plain Buttons stay put; reduced motion renders children untouched', async () => {
   media(FINE)
   render(
     <>
@@ -256,10 +269,24 @@ test('no button is magnetic any more: useMagnetic is a no-op, primary Buttons st
   fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'mouse' })
   fireEvent.pointerMove(primary, { clientX: 100, clientY: 20, pointerType: 'mouse' })
   await flush()
-  expect(m.style.translate).toBe('')
-  expect(primary.style.translate).toBe('')
+  const px = /translate\((-?[\d.]+)px(?:, (-?[\d.]+)px)?\)/.exec(m.style.transform)
+  expect(px).not.toBeNull()
+  expect(Math.hypot(Number(px![1]), Number(px![2] ?? 0))).toBeLessThanOrEqual(MAGNETIC_MAX + 1e-9)
+  expect(Number(px![1])).toBeGreaterThan(0)
+  fireEvent.pointerLeave(m)
+  expect(m.style.transform).toBe('')
+  expect(primary.style.transform).toBe('') // Buttons are not magnetic by themselves
   const link = screen.getByRole('link', { name: 'link' })
-  expect(link.parentElement).not.toHaveAttribute('data-magnetic') // a pass-through: no wrapper element
+  expect(link.parentElement).toHaveAttribute('data-magnetic', 'on')
+  cleanup()
+
+  media((q) => FINE(q) || REDUCED(q))
+  render(
+    <Magnetic>
+      <a href="#/y">plain</a>
+    </Magnetic>,
+  )
+  expect(screen.getByRole('link', { name: 'plain' }).parentElement).not.toHaveAttribute('data-magnetic')
 })
 
 test('there is no click ripple any more: a press leaves no data-ripple and no --rx/--ry on any Button', () => {

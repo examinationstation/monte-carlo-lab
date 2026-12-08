@@ -40,8 +40,8 @@ export function PageHeader({
   const g: ViewGroup = group ?? meta?.group ?? 'Overview'
   const eyebrow = GROUP_INFO[g].label
   return (
-    <Plate as="div" testId="page-header" bodyClassName="!gap-0 overflow-hidden !px-5 !py-4 sm:!px-6 sm:!py-5" tone="accent">
-      <GroupArt group={g} testId="header-wash" className="pointer-events-none absolute inset-0" />
+    <header data-testid="page-header" className="relative min-w-0 overflow-hidden rounded-panel px-1 py-2 sm:py-3">
+      <GroupArt group={g} testId="header-wash" className="pointer-events-none absolute inset-0 opacity-40" />
       <div className="relative flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 items-start gap-3.5">
           {I && (
@@ -53,12 +53,14 @@ export function PageHeader({
             <p data-testid="page-eyebrow" className="m-0 mb-0.5 text-xs font-medium text-accent">
               {eyebrow}
             </p>
-            <h1 className="font-display text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2rem]">{heading}</h1>
+            <h1 className="font-display text-[1.6rem] font-semibold leading-tight tracking-tight sm:text-[1.85rem]">{heading}</h1>
             {q && <p className="mt-1 max-w-xl text-sm text-muted">{q}</p>}
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {advice && <AdviceChip />}
-              {chips}
-            </div>
+            {(advice || chips) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {advice && <AdviceChip />}
+                {chips}
+              </div>
+            )}
           </div>
         </div>
         <div className="relative flex flex-wrap items-center gap-2">
@@ -66,7 +68,7 @@ export function PageHeader({
           <JumpMenu />
         </div>
       </div>
-    </Plate>
+    </header>
   )
 }
 
@@ -126,10 +128,14 @@ export function FormSection({
   return (
     <div role="group" aria-labelledby={id} className="grid min-w-0 gap-3">
       {bare && <span id={id} className="sr-only">{title}</span>}
-      {!bare && <div className="flex items-center gap-2 text-xs font-medium text-muted">
+      {!bare && <div className="group flex items-center gap-2 text-xs font-medium text-muted">
         {icon && <Icon icon={icon} size={14} className="text-accent" />}
         <span id={id}>{title}</span>
-        {help != null && <InfoTip text={help} />}
+        {help != null && (
+          <span className="inline-flex opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+            <InfoTip text={help} />
+          </span>
+        )}
         <span aria-hidden="true" className="ml-1 h-px flex-1 bg-line" />
       </div>}
       <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}px), 1fr))` }}>

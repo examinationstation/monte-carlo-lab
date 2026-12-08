@@ -156,6 +156,14 @@ describe('states', () => {
     expect(await screen.findByText(/C\(n_groups, n_test_groups\) > 500 splits/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toBeInTheDocument()
   })
+  it('a catalogue failure is one friendly message with Retry, not a red page', async () => {
+    vi.spyOn(api, 'backtestStrategies').mockRejectedValue(new ApiError(404, 'Request failed (404)'))
+    render(<BacktestView />)
+    const note = await screen.findByTestId('catalogue-error')
+    expect(note).toHaveTextContent('Check that the backend is running')
+    expect(screen.queryByTestId('error-state')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
   it('a cancelled run shows Cancelled, not an error', async () => {
     vi.spyOn(api, 'backtest').mockRejectedValue(new ApiError(409, 'cancelled'))
     await ready()

@@ -15,6 +15,12 @@ export const test = base.extend<{ consoleErrors: string[] }>({
   consoleErrors: [
     async ({ page }, use) => {
       const errors: string[] = []
+      // Wave 12: the bare URL goes to the intro on a first visit. Specs are never a first visit (explicit hashes always pass).
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem('omega-intro-seen', '1')
+        } catch { /* ignore */ }
+      })
       page.on('console', (m) => {
         if (m.type() !== 'error') return
         const loc = m.location()?.url ?? ''

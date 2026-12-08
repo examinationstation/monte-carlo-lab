@@ -23,11 +23,13 @@ const activeView = () => document.querySelector('[data-view]')?.getAttribute('da
 /** Text of the highlighted top level nav item (Home and Gallery are links, every other view lights its group). */
 const currentItem = () => screen.getByRole('navigation', { name: 'Views' }).querySelector('[data-active="true"]')?.textContent?.trim()
 
-test('registry lists the 12 views in navigation order, Home first, Gallery in Workspace', () => {
+test('registry lists the 13 views in navigation order, Home first, the intro second, Gallery in Workspace', () => {
   expect(VIEWS.map((v) => v.id)).toEqual([
-    'home', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
+    'home', 'intro', 'simulate', 'distribution', 'compare', 'convergence', 'regime',
     'forecast', 'backtest', 'optimiser', 'gallery', 'history', 'console',
   ])
+  expect(VIEWS.find((v) => v.id === 'intro')).toMatchObject({ label: 'Welcome', title: 'Welcome to the lab', group: 'Overview' })
+  expect(viewShortcut('intro')).toBeNull()
   expect(VIEWS.find((v) => v.id === 'gallery')).toMatchObject({ label: 'Gallery', group: 'Workspace' })
   expect(viewShortcut('gallery')).toBeNull() // no Alt digit, and every other digit is unchanged
   // every existing hash route is still a view id

@@ -156,7 +156,7 @@ export default function RegimeView() {
   const ledgerRows = rows.map((r) => ({ state: regimeName(r.label), mean: meanText(r.meanAnn), vol: pct(r.volAnn), history: pct(r.historyShare), end: pct(r.endShare) }))
 
   return (
-    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="regime-view">
+    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="regime-view">
       <PageHeader
         view="regime"
         chips={sampleBadge}

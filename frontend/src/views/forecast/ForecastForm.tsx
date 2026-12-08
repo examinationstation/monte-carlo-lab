@@ -29,6 +29,8 @@ export interface ForecastFormProps {
   onRun: (req: ForecastRequest) => void
   /** Reports the latest cost estimate (seconds), or null, so the progress panel can show it. */
   onEstimate?: (seconds: number | null) => void
+  /** Settings warnings (few origins, slow ensemble) wait until a run has started, so a fresh page is calm. */
+  showWarnings?: boolean
 }
 
 /** One selectable glass card that is a real checkbox (accessible name = `name`, description via aria-describedby). */
@@ -86,7 +88,7 @@ function PickCard({
   )
 }
 
-export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
+export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: ForecastFormProps) {
   const [symbol, setSymbol] = useState('SPY')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
@@ -299,7 +301,7 @@ export function ForecastForm({ busy, onRun, onEstimate }: ForecastFormProps) {
           <span className="text-warn">{`${deepPicked.map(modelName).join(', ')}: ${DEEP_HINT}. Expect a long run; it goes to the background.`}</span>
         </Notice>
       )}
-      {warns.map((w) => (
+      {showWarnings && warns.map((w) => (
         <Notice key={w} icon={AlertTriangle}>
           <span className="text-warn">{w}</span>
         </Notice>

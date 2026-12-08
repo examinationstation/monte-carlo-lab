@@ -14,7 +14,7 @@ vi.mock('plotly.js-dist-min', () => {
 })
 
 import type { SimResult } from '../../src/api/client'
-import HomeView, { greetingFor } from '../../src/views/home'
+import HomeView from '../../src/views/home'
 import { HERO_REQUEST, matchesHero, resetHeroCache } from '../../src/views/home/useTerrain'
 
 /** Deterministic GBM-like fan: n paths, `h`+1 steps, started at 100. */
@@ -179,7 +179,7 @@ describe('Home view', () => {
     expect(fetchMock.mock.calls.filter((c) => String(c[0]) === '/api/simulate')).toHaveLength(1)
   })
 
-  it('offers three compact Start here journeys with two word labels, each linking to its hash route', async () => {
+  it('offers three Start here journeys with a two word label and a short line each, each linking to its hash route', async () => {
     setup()
     mount()
     const cards = await screen.findAllByTestId('journey-card')
@@ -188,32 +188,25 @@ describe('Home view', () => {
     expect(cards[1]).toHaveTextContent('Test strategies')
     expect(cards[2]).toHaveTextContent('Compare models')
     for (const c of cards) {
-      expect(c.textContent!.trim().split(/\s+/)).toHaveLength(2) // a two word label and nothing else
+      expect(c).toHaveClass('lift', 'press')
+      expect(c.querySelector('[data-testid="journey-line"]')!.textContent!.trim().split(/\s+/).length).toBeLessThanOrEqual(3) // one short line
       expect(c.querySelector('svg')).not.toBeNull() // with an icon
       expect(c.querySelector('[data-testid="group-art"]')).not.toBeNull() // on a soft wash in its group hue
     }
   })
 
-  it('has no paragraphs: a headline of six words or fewer, a greeting, one button, and the product shot', async () => {
+  it('keeps the welcome plate short: a headline of six words or fewer, one line, a button, a tour link and the product shot', async () => {
     setup()
     mount()
     const plate = await screen.findByTestId('hero-plate')
     const h1 = within(plate).getByRole('heading', { level: 1 })
     expect(h1.textContent!.trim().split(/\s+/).length).toBeLessThanOrEqual(6)
-    expect(within(plate).getAllByRole('link')).toHaveLength(1)
-    expect(plate.querySelectorAll('p')).toHaveLength(1) // only the greeting line
-  })
-
-  it('greets by time of day without a name', async () => {
-    expect(greetingFor(6)).toBe('Good morning')
-    expect(greetingFor(12)).toBe('Good afternoon')
-    expect(greetingFor(17)).toBe('Good afternoon')
-    expect(greetingFor(18)).toBe('Good evening')
-    expect(greetingFor(2)).toBe('Good evening')
-    setup()
-    mount()
-    const g = await screen.findByTestId('greeting')
-    expect(g.textContent).toMatch(/^Good (morning|afternoon|evening)$/)
+    expect(plate.querySelectorAll('p')).toHaveLength(1)
+    expect(screen.getByTestId('tagline').textContent!.trim().split(/\s+/).length).toBeLessThanOrEqual(8)
+    const links = within(plate).getAllByRole('link')
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['#/simulate', '#/intro'])
+    expect(screen.getByTestId('tour-link')).toHaveTextContent('New here? Take the tour')
+    expect(plate).toHaveTextContent('Research only') // one quiet pill, so the disclaimer is inside the view
   })
 
   it('has a Your gallery strip: a friendly line when empty, linking to the gallery', async () => {
@@ -264,8 +257,8 @@ describe('Home view', () => {
     fireEvent.click(play)
     expect(within(card).getByRole('button', { name: 'Pause automatic rotation' })).toBeInTheDocument()
     expect(screen.getAllByTestId('home-stat')).toHaveLength(3)
-    // the disclaimer chip stays
-    expect(screen.getAllByText('Research only').length).toBeGreaterThan(0)
+    // the disclaimer is one quiet pill in the hero
+    expect(screen.getAllByText('Research only')).toHaveLength(1)
   })
 
   it('lists recent runs from /runs and says so when there are none', async () => {
