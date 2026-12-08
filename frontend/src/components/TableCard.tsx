@@ -1,7 +1,8 @@
 import { Bookmark, BookmarkCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { TableCapture, TableColumn } from '../gallery/types'
-import { MISSING, minus, plainWords } from '../lib/words'
+import { plainWords } from '../lib/words'
+import { cellText } from './cellText'
 import { SampleBadge } from './Badge'
 import { Button } from './Button'
 import { useTableGallery, type GalleryOriginProps } from './galleryCapture'
@@ -10,12 +11,6 @@ import { Card } from './Card'
 import { InfoTip } from './Tooltip'
 
 export type LedgerRow = TableCapture['rows'][number]
-
-/** Text for one cell: a missing value reads "Not available", a leading hyphen minus becomes a true minus sign. */
-export function cellText(v: string | number | null | undefined): string {
-  if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return MISSING
-  return minus(String(v))
-}
 
 /**
  * A table: `text-sm`, sticky `surface-2` header, 36 px rows with 1 px rules, no zebra, hover row, numbers right aligned and
@@ -134,7 +129,7 @@ export function TableCard({
       className="grid h-full content-start gap-3"
       titleExtras={
         <>
-          {info != null && <InfoTip text={info} />}
+          {info != null && <InfoTip text={info} label={`About ${plainWords(title)}`} />}
           {isSample && <SampleBadge className="ml-1" />}
         </>
       }

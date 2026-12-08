@@ -8,8 +8,8 @@ Requested case: 100,000 paths x horizon 2520 = 2.52e8 cells. The simulate form a
 
 | Case | Response to first paint (ms) | Click to result shown (ms) | Within budget |
 | --- | ---: | ---: | --- |
-| sync, 100,000 paths x 50 days (5.0e6 cells, the largest synchronous run) | 196 | 659 | yes |
-| background, 100,000 paths x 500 days (5.0e7 cells, the largest run the UI allows at 100,000 paths) | 510 | 4070 | yes |
-| background, 19,800 paths x 2520 days (4.99e7 cells, the largest run the UI allows at horizon 2520; the paths slider keeps 3 significant figures) | 1855 | 5575 | NO |
+| sync, 100,000 paths x 50 days (5.0e6 cells, the largest synchronous run) | 191 | 633 | yes |
+| background, 100,000 paths x 500 days (5.0e7 cells, the largest run the UI allows at 100,000 paths) | 506 | 3383 | yes |
+| background, 19,800 paths x 2520 days (4.99e7 cells, the largest run the UI allows at horizon 2520; the paths slider keeps 3 significant figures) | 900 | 4292 | yes |
 
-Worst case: 1855 ms (OVER the 1500 ms budget). The paint time does not depend on the path count (the response carries a fixed sample of display paths and the quantile bands) but grows with the horizon (points per path).
+Worst case: 900 ms (within the 1500 ms budget). The paint time does not depend on the path count (the response carries a fixed sample of display paths and the quantile bands) but grows with the horizon (points per path).

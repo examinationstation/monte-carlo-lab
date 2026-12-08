@@ -208,7 +208,7 @@ export function SliderField({
           <label id={labelId} htmlFor={fieldId} className="text-xs font-medium text-ink-2">
             {label}
           </label>
-          {help != null && <InfoTip text={help} />}
+          {help != null && <InfoTip text={help} label={`About ${label}`} />}
         </span>
         <span className="relative block w-24 shrink-0">
           <input
@@ -223,7 +223,7 @@ export function SliderField({
             value={shown}
             min={min}
             max={max}
-            step={step}
+            step="any"
             disabled={disabled}
             onFocus={onFieldFocus}
             onChange={(e) => onFieldChange(e.target.value, fieldStepKey.current)}
@@ -270,7 +270,7 @@ export function SliderField({
         />
       </div>
       {marks && marks.length > 0 && (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-2">
           {marks.map((m) => (
             <button
               key={m.label}
@@ -278,7 +278,7 @@ export function SliderField({
               disabled={disabled}
               aria-pressed={value === m.value}
               onClick={() => markClick(m.value)}
-              className={`h-6 cursor-pointer rounded-sm border px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS} ${
+              className={`h-8 cursor-pointer rounded-sm border px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS} ${
                 value === m.value ? 'border-transparent bg-accent-soft text-accent' : 'border-control bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink'
               }`}
             >

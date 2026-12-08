@@ -28,7 +28,7 @@ export interface StatCardProps {
   countUp?: boolean
   /** data-testid (default "stat-tile"). */
   testId?: string
-  /** Also put the help text in the card's native title attribute (legacy MetricCard behaviour). */
+  /** Also put the help text in the card's native title attribute. */
   nativeTitle?: boolean
 }
 
@@ -55,7 +55,7 @@ export function StatCard({
       <div className="flex items-center gap-1 text-xs font-medium text-ink-2">
         {icon && <Icon icon={icon} size={14} className="shrink-0 text-muted" />}
         <span className="min-w-0">{label}</span>
-        {help && <InfoTip text={help} />}
+        {help && <InfoTip text={help} label={`About ${label}`} />}
       </div>
       <div
         className={`num min-w-0 [overflow-wrap:break-word] ${size === 'lg' ? 'text-xl' : 'text-lg'} font-semibold ${missing ? 'text-muted' : TONE_TEXT[tone]}`}
@@ -75,11 +75,9 @@ export function StatCard({
   )
 }
 
-/** A responsive row of stat cards: auto fits (min 180 px), wraps, never overflows (minmax(0,1fr)). */
-export function StatGrid({ children, min = 180 }: { children: ReactNode; min?: number }) {
-  return (
-    <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${min}px), 1fr))` }}>
-      {children}
-    </div>
-  )
+const GRID_COLS = { 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4', 6: 'lg:grid-cols-6' } as const
+
+/** A row of stat cards: 2 up below lg, `cols` (3, 4 or 6) from lg. Never 3 plus 1 at narrow widths, never overflows. */
+export function StatGrid({ children, cols = 4 }: { children: ReactNode; cols?: 3 | 4 | 6; /** Ignored since the fix round (kept so callers still compile). */ min?: number }) {
+  return <div className={`grid grid-cols-2 gap-4 ${GRID_COLS[cols]}`}>{children}</div>
 }

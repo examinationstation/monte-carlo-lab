@@ -418,7 +418,7 @@ test('every stat card explains itself in plain English', async () => {
   expect(tips.some((t) => /finishing higher than today/.test(t))).toBe(true) // P(up)
   expect(tips.some((t) => /falls to your stop price/.test(t))).toBe(true) // stop
   for (const tile of screen.getAllByTestId('stat-card')) {
-    expect(tile.querySelector('button[aria-label="More information"]')).not.toBeNull()
+    expect(within(tile).getByRole('button', { name: /^About / })).toBeInTheDocument()
   }
 })
 

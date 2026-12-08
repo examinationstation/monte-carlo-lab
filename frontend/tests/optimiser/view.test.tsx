@@ -68,9 +68,9 @@ describe('Optimiser view', () => {
 
   it('validates lo < hi for random and hides n_iter for grid', async () => {
     await ready()
-    expect(screen.queryByLabelText(/Iterations/)).toBeNull()
+    expect(screen.queryByLabelText('Iterations')).toBeNull()
     click(screen.getByRole('radio', { name: 'Random Search' }))
-    expect(screen.getByLabelText(/Iterations/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Iterations')).toBeInTheDocument()
     expect(screen.queryByTestId('cell-count')).toBeNull()
     fireEvent.change(screen.getByLabelText('Fast Window low'), { target: { value: '50' } })
     fireEvent.change(screen.getByLabelText('Fast Window high'), { target: { value: '10' } })
@@ -92,7 +92,7 @@ describe('Optimiser view', () => {
     expect(req.data.symbol).toBe('SPY')
     expect(screen.queryByTestId('overfit-banner')).toBeNull()
     expect(screen.getByTestId('verdict-label')).toHaveTextContent('Plateau')
-    expect(screen.getByTestId('plateau-score')).toHaveTextContent('0.78')
+    expect(screen.getByTestId('plateau-score')).toHaveTextContent('0.780')
     expect(screen.getByText(/median neighbour \/ best/)).toBeInTheDocument()
     expect(screen.getByTestId('mintrl-vs-bars')).toHaveTextContent('versus 2,500 bars available: enough data')
     expect(screen.getByTestId('count-tried')).toHaveTextContent('Tried in this run: 16')
@@ -157,7 +157,7 @@ describe('Optimiser view', () => {
     for (const t of [/never used for tuning/, /bottom half out of sample/, /after allowing for how many settings/]) {
       expect(screen.getAllByText(t).length).toBeGreaterThanOrEqual(1)
     }
-    for (const c of screen.getAllByTestId('metric-card')) expect(within(c).getByRole('button', { name: 'More information' })).toBeInTheDocument()
+    for (const c of screen.getAllByTestId('metric-card')) expect(within(c).getByRole('button', { name: /^(About .*|More information)$/  })).toBeInTheDocument()
   })
 
   it('strategy cards and explained method/objective pickers', async () => {

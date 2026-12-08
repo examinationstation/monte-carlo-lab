@@ -1,7 +1,7 @@
 import { ArrowUpRight, ChevronLeft, ChevronRight, Download, Pin, PinOff, Trash, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Dialog, Icon, IconButton, SampleBadge } from '../../components'
+import { Button, Dialog, Icon, IconButton, Notice, SampleBadge } from '../../components'
 import { asDraw, type PlotlyDraw } from '../../gallery/internal/plotlyDraw'
 import { rethemeFigure } from '../../gallery/internal/retheme'
 import type { GalleryItem } from '../../gallery/types'
@@ -177,12 +177,21 @@ export function Lightbox({
       <div className="gx-stage" data-testid="gallery-stage">
         <IconButton icon={ChevronLeft} label="Previous item" className="gx-step gx-prev" disabled={!canPrev} onClick={() => onStep(-1)} variant="secondary" />
         <IconButton icon={ChevronRight} label="Next item" className="gx-step gx-next" disabled={!canNext} onClick={() => onStep(1)} variant="secondary" />
-        {item.kind === 'chart' ? <LiveFigure key={item.id} item={item} plotRef={plotRef} onDrawn={setDrawn} /> : <FullLedger item={item} />}
+        {item.kind === 'chart' && item.is3d ? (
+          <div className="p-6" data-testid="gallery-old-format">
+            <Notice tone="warning" role="alert">
+              <p className="m-0">This chart was saved in an old 3D format and can no longer be drawn.</p>
+              <div className="mt-2">
+                <Button icon={Trash} variant="danger" size="sm" onClick={() => onDelete(item)}>Delete this item</Button>
+              </div>
+            </Notice>
+          </div>
+        ) : item.kind === 'chart' ? <LiveFigure key={item.id} item={item} plotRef={plotRef} onDrawn={setDrawn} /> : <FullLedger item={item} />}
       </div>
       {item.kind === 'table' && item.note && <p className="mx-6 mt-3 text-sm text-muted">{tidy(item.note)}</p>}
       <div className="gx-actions">
         {item.kind === 'chart' ? (
-          <Button icon={Download} variant="primary" onClick={() => void downloadImage()} disabled={!drawn}>Download image</Button>
+          <Button icon={Download} variant="primary" onClick={() => void downloadImage()} disabled={!drawn || !!item.is3d}>Download image</Button>
         ) : (
           <Button icon={Download} variant="primary" onClick={downloadCsv}>Download table</Button>
         )}

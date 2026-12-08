@@ -32,10 +32,10 @@ test('Moving Average Crossover with cpcv shows the overfitting probability, the 
   await expect(pbo).toBeVisible()
   await expectPlots(pbo)
   await expect(res.getByTestId('metric-grid').getByText(/^Probability of Backtest Overfitting/).first()).toBeVisible()
-  await expect(res.getByTestId('metric-grid')).toContainText(/\d\.\d\d \((low|moderate|likely)/i)
+  await expect(res.getByTestId('metric-grid')).toContainText(/\d\.\d{2,3} \((low|moderate|likely)/i)
 
   // DSR card is there (value or the honest "undefined" note).
-  await expect(res.getByTestId('metric-grid').getByText(/^Deflated Sharpe Ratio/).first()).toBeVisible()
+  await expect(res.getByTestId('metrics-table').getByText(/^Deflated Sharpe Ratio/).first()).toBeVisible()
 
   // CPCV Sharpe distribution across paths.
   const dist = res.getByTestId('sec-dist')

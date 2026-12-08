@@ -97,7 +97,7 @@ export function GridEditor({
   const total = rows.reduce((n, k) => n * Math.max(distinct(grid[k] ?? []).length, 1), 1)
   const used = rows.filter((k) => (grid[k]?.length ?? 0) > 0).length
   return (
-    <fieldset className="grid min-w-0 gap-2.5" style={{ gridColumn: '1 / -1' }} data-testid="grid-editor">
+    <fieldset className="grid min-w-0 gap-3" style={{ gridColumn: '1 / -1' }} data-testid="grid-editor">
       <legend className="flex items-center gap-1 text-xs font-medium text-muted">
         Parameter grid
         <InfoTip text="The values to try for each parameter. Leave every row empty to use the strategy defaults." label="About the parameter grid" />
@@ -113,10 +113,10 @@ export function GridEditor({
               <span className="text-sm font-semibold">{label}</span>
               {Array.isArray(def) && def.length > 0 && <span className="num text-xs text-muted">{`Default: ${def.join(', ')}`}</span>}
             </div>
-            <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1.5 p-0" aria-label={`Values for ${label}`}>
+            <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-2 p-0" aria-label={`Values for ${label}`}>
               {list.map((v, i) => (
                 <li key={`${String(v)}-${i}`}>
-                  <span className="num inline-flex items-center gap-1 rounded-md border border-line-strong bg-surface-2 py-0.5 pl-2 pr-1 text-sm">
+                  <span className="num inline-flex items-center gap-1 rounded-md border border-line-strong bg-surface-2 py-1 pl-2 pr-1 text-sm">
                     {String(v)}
                     <button
                       type="button"

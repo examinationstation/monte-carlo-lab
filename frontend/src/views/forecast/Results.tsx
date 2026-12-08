@@ -25,8 +25,8 @@ export function Results({ f }: { f: Forecast }) {
   const origin = { symbol: f.data.symbol, runLabel: forecastRunLabel(f) }
   const ranking = rankingRows(scores, sig)
   return (
-    <div className="grid min-w-0 gap-5" data-testid="forecast-results" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-      <Section id="key-numbers" title="Key numbers" icon={Crown} className="grid min-w-0 gap-5">
+    <div className="grid min-w-0 gap-4" data-testid="forecast-results" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+      <Section id="key-numbers" title="Key numbers" icon={Crown} className="grid min-w-0 gap-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
           <Badge tone="accent" icon={Database}>{f.data.symbol}</Badge>
           <span className="num min-w-0 [overflow-wrap:anywhere]">{sourceName(f.data.source)} · {fmtRange(f.data.first, f.data.last)} · {fmtInt(f.data.n_bars)} bars</span>
@@ -58,14 +58,14 @@ export function Results({ f }: { f: Forecast }) {
         </StatGrid>
       </Section>
 
-      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-4" reveal={false}>
         <WarningList warnings={warnings} defaultOpen />
         <Notice icon={Info} testId="honesty-note">
           <strong className="text-ink">Random walk is the baseline, and most models do not beat it.</strong> One holdout is not proof of skill.
         </Notice>
       </Section>
 
-      <Section id="forecasts" title="Forecasts" icon={Activity} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="forecasts" title="Forecasts" icon={Activity} className="grid min-w-0 gap-4" reveal={false}>
         <ChartCard
           title="Models versus actual"
           icon={Activity}
@@ -82,7 +82,7 @@ export function Results({ f }: { f: Forecast }) {
         <QuantileFanCard series={f.series} isSample={f.data.is_sample} symbol={origin.symbol} runLabel={origin.runLabel} />
       </Section>
 
-      <Section id="leaderboard" title="Leaderboard" icon={ListOrdered} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="leaderboard" title="Leaderboard" icon={ListOrdered} className="grid min-w-0 gap-4" reveal={false}>
         <TableCard
           title="Model ranking"
           icon={ListOrdered}
@@ -108,8 +108,8 @@ export function Results({ f }: { f: Forecast }) {
         />
       </Section>
 
-      <Section id="calibration" title="Calibration" icon={BarChart3} className="grid min-w-0 gap-5" reveal={false}>
-        <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', minWidth: 0 }}>
+      <Section id="calibration" title="Calibration" icon={BarChart3} className="grid min-w-0 gap-4" reveal={false}>
+        <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', minWidth: 0 }}>
           <ChartCard
             title="Calibration histogram"
             ariaLabel="Probability integral transform histogram (PIT histogram)"

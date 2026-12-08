@@ -29,7 +29,7 @@ async function expectEmptyState(page: Page, id: ViewId) {
     case 'history':
       await expect(v.getByRole('heading', { name: 'Run History' })).toBeVisible()
       // Empty when the store has no runs; otherwise the table is the "state" and a non-matching search gives the empty message.
-      await v.getByLabel('Search symbol').fill('ZZZZ-NONE')
+      await v.getByLabel('Search symbol', { exact: true }).fill('ZZZZ-NONE')
       return expect(v.getByText(/No saved runs yet|No runs match this filter/)).toBeVisible()
     case 'console':
       return expect(v.getByTestId('wave-progress')).toBeVisible()
@@ -84,10 +84,10 @@ test.describe('after a GBM simulation', () => {
     await goHash(page, 'distribution')
     const dist = view(page, 'distribution')
     await expectPlots(dist)
-    for (const label of [/^Value at Risk 95\.0% price/, /^Value at Risk 95\.0% loss/, /^Expected Shortfall 95\.0% price/, /^Expected Shortfall 95\.0% loss/]) {
+    for (const label of [/Value at risk \(95%\)/, /Expected shortfall \(95%\)/]) {
       await expect(dist.getByText(label).first()).toBeVisible()
     }
-    await expect(dist.getByTestId('api-reference')).toContainText('Value at Risk 95')
+    await expect(dist.getByTestId('api-reference')).toContainText(/value at risk \(95%\)/i)
 
     // Convergence: SE chart.
     await goHash(page, 'convergence')
@@ -102,7 +102,7 @@ test.describe('after a GBM simulation', () => {
     await expect(reg.getByText('The last run did not use the Hidden Markov Regimes engine')).toBeVisible()
     const [resp] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 90_000 }),
-      reg.getByRole('button', { name: /^Run Hidden Markov Regimes on/ }).click(),
+      reg.getByRole('button', { name: 'Run regime model' }).click(),
     ])
     expect(resp.status()).toBe(200)
     await expect(reg.getByTestId('regime-view')).toBeVisible({ timeout: 30_000 })
@@ -190,7 +190,7 @@ test('History lists the runs just made and diffs two', async ({ page }) => {
 
   await goHash(page, 'history')
   const h = view(page, 'history')
-  await h.getByLabel('Kind').selectOption('simulate')
+  await h.getByLabel('Kind', { exact: true }).selectOption('simulate')
   for (const id of ids) await expect(h.getByRole('button', { name: `Open ${id}` })).toBeVisible()
 
   await h.getByRole('checkbox', { name: `Select ${ids[0]} for diff` }).check()
@@ -200,7 +200,7 @@ test('History lists the runs just made and diffs two', async ({ page }) => {
   const diff = h.getByTestId('run-diff')
   await expect(diff).toBeVisible()
   await expect(diff).toContainText(/seed/i)
-  await expect(diff.getByLabel('differs').first()).toBeVisible()
+  await expect(diff.getByLabel('differs', { exact: true }).first()).toBeVisible()
 
   await h.getByRole('button', { name: `Open ${ids[0]}` }).click()
   await expect(h.getByTestId('run-detail')).toBeVisible()

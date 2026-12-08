@@ -105,10 +105,11 @@ export interface PlotSpec {
 export const PLOT_CONFIG = {
   responsive: false,
   displaylogo: false,
+  // Hover only: the modebar keeps just download PNG and reset axes (design spec 5.1). A caller may pass `{ displayModeBar: false }`.
   displayModeBar: 'hover',
   showSendToCloud: false,
   showEditInChartStudio: false,
-  // Wave 13: the modebar (shown on hover) keeps only download PNG and reset axes; full screen is the chart card's own button.
+  // Full screen and Save are the chart card's own buttons.
   modeBarButtonsToRemove: [
     'sendDataToCloud', 'editInChartStudio', 'zoom2d', 'pan2d', 'select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d',
     'hoverClosestCartesian', 'hoverCompareCartesian', 'toggleSpikelines',
@@ -117,7 +118,8 @@ export const PLOT_CONFIG = {
 
 /** Merge caller config under the privacy defaults (callers cannot re-enable cloud upload). */
 export function plotConfig(extra?: Record<string, unknown>) {
-  return { ...extra, ...PLOT_CONFIG, modeBarButtonsToRemove: [...PLOT_CONFIG.modeBarButtonsToRemove] }
+  const off = extra?.displayModeBar === false
+  return { ...extra, ...PLOT_CONFIG, displayModeBar: off ? false : 'hover', modeBarButtonsToRemove: [...PLOT_CONFIG.modeBarButtonsToRemove] }
 }
 
 /** Purge without ever throwing (a gl plot may already be torn down). */
@@ -260,6 +262,14 @@ export function usePlotly(
       void run.then(
         () => {
           done()
+          // The plot's own svg layers carry no readable structure: the card's summary names the chart for assistive tech.
+          el.querySelectorAll('svg.main-svg').forEach((n) => n.setAttribute('aria-hidden', 'true'))
+          // A chart card with a summary names its plot with it (the summary paragraph is the text alternative).
+          const sid = el.closest('[data-chart-body]')?.getAttribute('data-summary-id')
+          if (sid) {
+            el.setAttribute('role', 'img')
+            el.setAttribute('aria-labelledby', sid)
+          }
           if (!cancelled && !disposed.current) setDrawCount((c) => c + 1)
         },
         () => {

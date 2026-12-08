@@ -8,7 +8,7 @@ import { Brand } from './Brand'
 import { Button, IconButton, ButtonLink } from './Button'
 import { useIsCompactNav } from './hooks'
 import { Icon } from './icons'
-import { FOCUS, KBD, MOTION, POPOVER } from './styles'
+import { FOCUS, KBD, MOTION, PAGE_MAX, POPOVER } from './styles'
 import { Tooltip } from './Tooltip'
 import { SymbolPicker } from './SymbolPicker'
 import { ThemeToggle } from './ThemeToggle'
@@ -18,7 +18,7 @@ export const MENU_GROUPS: readonly ViewGroup[] = ['Simulate', 'Predict', 'Strate
 
 /** Hover delays for the mega menus (ms). */
 export const HOVER_OPEN_MS = 140
-export const HOVER_CLOSE_MS = 220
+const HOVER_CLOSE_MS = 220
 
 /** Which top level item is highlighted for a view: Home and Gallery are links, everything else is its group. */
 export function activeNavItem(view: ViewId): 'home' | 'gallery' | 'intro' | ViewGroup {
@@ -64,13 +64,13 @@ function ViewCard({ id, current, onGo, compact = false }: { id: ViewId; current:
       onFocus={() => prefetchView(id)}
       className={`flex items-start gap-3 rounded-md p-3 text-ink no-underline ${MOTION} ${FOCUS} ${on ? 'bg-accent-soft' : 'hover:bg-surface-2 focus-visible:bg-surface-2'}`}
     >
-      <Icon icon={v.icon} size={16} className={`mt-0.5 shrink-0 ${on ? 'text-accent' : 'text-muted'}`} />
+      <Icon icon={v.icon} size={16} className={`mt-1 shrink-0 ${on ? 'text-accent' : 'text-muted'}`} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-sm font-medium">
           {v.label}
           {key && !compact && <span className={`${KBD} ml-auto hidden sm:inline-flex`}>Alt {key}</span>}
         </span>
-        <span className="mt-0.5 block text-xs text-muted">{v.question}</span>
+        <span className="mt-1 block text-xs text-muted">{v.question}</span>
       </span>
     </a>
   )
@@ -429,7 +429,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
 
   return (
     <div className="sticky top-0 z-40 border-0 border-b border-solid border-line bg-bg">
-      <header ref={headerRef} data-testid="top-bar" className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-3 sm:px-4">
+      <header ref={headerRef} data-testid="top-bar" className={`mx-auto flex h-14 ${PAGE_MAX} items-center gap-2 px-3 sm:px-4`}>
         <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className={`mr-2 shrink-0 rounded-sm no-underline ${FOCUS}`}>
           <span className="hidden min-[640px]:inline">
             <Brand />
@@ -470,7 +470,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             {link('gallery', 'Gallery')}
           </nav>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2">
           <SymbolPicker value={symbol} onChange={onSymbol} showChips={false} />
           {indicator && (
             <span
@@ -484,7 +484,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             </span>
           )}
           {runHint && <span className="hidden text-xs text-muted min-[1400px]:inline">Ctrl+Enter to run</span>}
-          <Button variant="secondary" size="md" onClick={onPalette} aria-label="Open command palette" className="gap-2 text-ink-2 max-[1279px]:w-9 max-[1279px]:px-0">
+          <Button variant="secondary" size="md" onClick={onPalette} aria-label="Search commands" className="gap-2 text-ink-2 max-[1279px]:w-9 max-[1279px]:px-0">
             <Icon icon={Search} size={16} />
             <span className="hidden min-[1280px]:inline">Search</span>
             <span className={`${KBD} hidden min-[1280px]:inline-flex`}>Ctrl K</span>

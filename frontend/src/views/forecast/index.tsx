@@ -40,7 +40,7 @@ export default function ForecastView() {
 
   const busy = job.status === 'estimating' || job.status === 'running' || job.status === 'cancelling'
   return (
-    <div className="grid min-w-0 gap-5" data-testid="forecast-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+    <div className="grid min-w-0 gap-4" data-testid="forecast-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
       <PageHeader view="forecast" />
       <Section id="settings" title="Setup" icon={SlidersHorizontal} reveal={false}>
         <ForecastForm busy={busy} onRun={(r) => void job.start(r)} onEstimate={onEstimate} showWarnings={job.status !== 'idle'} />
@@ -69,7 +69,7 @@ export default function ForecastView() {
           icon={TrendingUp}
           title="No forecast yet"
           hint="Random Walk is the baseline most models fail to beat."
-          actions={[{ label: 'Try SPY', icon: Rocket, onClick: () => void job.start(QUICK_REQUEST) }]}
+          actions={[{ label: 'Try SPY', icon: Rocket, variant: 'secondary', onClick: () => void job.start(QUICK_REQUEST) }]}
         />
       )}
       {job.status === 'done' && job.result && <Results f={job.result} />}

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { TONE_TEXT, type Tone } from './Badge'
 import { exitDurationMs } from './hooks'
 import { Icon } from './icons'
+import { SURFACE } from './styles'
 
 interface ToastItem {
   id: number
@@ -26,7 +27,7 @@ const subscribe = (f: () => void) => {
 const snapshot = () => items
 
 /** How long a toast stays on screen. */
-export const TOAST_MS = 3200
+const TOAST_MS = 3200
 
 /** Show a small confirmation. Safe to call from anywhere (a store, an effect, a click handler). */
 export function toast(message: string, tone: Tone = 'gain'): number {
@@ -40,7 +41,7 @@ export function toast(message: string, tone: Tone = 'gain'): number {
 const EXIT_MS = 160
 
 /** Remove a toast. With motion it fades out first (data-state="closing"); under reduced motion and in tests it goes at once. */
-export function dismissToast(id: number) {
+function dismissToast(id: number) {
   const t = items.find((x) => x.id === id)
   if (!t || t.closing) return
   const d = exitDurationMs(EXIT_MS)
@@ -75,7 +76,7 @@ export function ToastHost() {
           key={t.id}
           data-testid="toast"
           data-state={t.closing ? 'closing' : 'open'}
-          className="toast pointer-events-auto flex max-w-md items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm text-ink shadow-(--shadow-pop)"
+          className={`toast pointer-events-auto flex max-w-md items-center gap-2 ${SURFACE} px-4 py-2 text-sm text-ink`}
         >
           <Icon icon={ICON[t.tone]} size={16} className={TONE_TEXT[t.tone]} />
           <span>{t.message}</span>

@@ -23,7 +23,7 @@ export function verdict(plateau: number | null | undefined): Verdict {
 export function overfitReasons(r: Pick<OptimiseResult, 'plateau_score' | 'oos_value' | 'best_value'>): string[] {
   const out: string[] = []
   if (verdict(r.plateau_score) === 'spike') {
-    out.push(`The best cell is an isolated spike: its neighbours score a median of ${f(r.plateau_score, 2)} of the best (below 0.5).`)
+    out.push(`The best cell is an isolated spike: its neighbours score a median of ${f(r.plateau_score, 3)} of the best (below 0.5).`)
   }
   if (typeof r.oos_value === 'number' && r.oos_value < 0 && typeof r.best_value === 'number' && r.best_value > 0) {
     out.push(`The best configuration on the tuning data loses money on the held out tail (out of sample ${f(r.oos_value)} versus ${f(r.best_value)} on the tuning data).`)
@@ -98,7 +98,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
                 {v === 'plateau' ? 'Plateau (robust)' : v === 'spike' ? 'Isolated spike (fragile)' : 'Undefined'}
               </span>
             </Badge>
-            <span data-testid="plateau-score" className="num text-sm font-medium text-ink">score {f(r.plateau_score, 2) ?? 'not available'}</span>
+            <span data-testid="plateau-score" className="num text-sm font-medium text-ink">score {f(r.plateau_score, 3) ?? 'not available'}</span>
           </div>
           {v === 'undefined' && <p className="mt-2 text-xs text-muted">Undefined when the best value is not positive or it has no scored neighbours.</p>}
         </Notice>
@@ -174,7 +174,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
                 </span>
               }
             />
-            <Tile label={metricName('pbo')} icon={ScanSearch} value={r.pbo} format={(n) => fmtRatio(n)} tone={typeof r.pbo === 'number' ? (r.pbo < 0.2 ? 'gain' : r.pbo <= 0.5 ? 'warning' : 'loss') : 'neutral'} help={OPT_HELP.pbo} hint={<PboGauge pbo={r.pbo} />} />
+            <Tile label={metricName('pbo')} icon={ScanSearch} value={r.pbo} format={(n) => fmtRatio(n, 3)} tone={typeof r.pbo === 'number' ? (r.pbo < 0.2 ? 'gain' : r.pbo <= 0.5 ? 'warning' : 'loss') : 'neutral'} help={OPT_HELP.pbo} hint={<PboGauge pbo={r.pbo} />} />
           </>
         </div>
         <ul className="grid gap-1 text-xs text-muted" data-testid="trial-counts">

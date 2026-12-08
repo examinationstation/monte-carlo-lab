@@ -80,7 +80,7 @@ export default function BacktestView() {
 
   if (catError) {
     return (
-      <div className="grid min-w-0 gap-5" data-testid="backtest-view">
+      <div className="grid min-w-0 gap-4" data-testid="backtest-view">
         <PageHeader view="backtest" />
         <Notice testId="catalogue-error">
           <span role="alert" className="flex flex-wrap items-center gap-3">
@@ -101,12 +101,12 @@ export default function BacktestView() {
   const has = (kind: 'strategies' | 'modes', name: string) => cat[kind].some((x) => x.name === name)
   const quickActions = [
     ...(has('strategies', 'sma_cross') && has('modes', 'walk_forward')
-      ? [{ label: 'Try Walk Forward', icon: Play, onClick: () => quick('sma_cross', 'walk_forward') }]
+      ? [{ label: 'Try Walk Forward', icon: Play, variant: 'secondary' as const, onClick: () => quick('sma_cross', 'walk_forward') }]
       : []),
   ]
   return (
     <div
-      className="grid min-w-0 gap-5"
+      className="grid min-w-0 gap-4"
       style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}
       data-testid="backtest-view"
       onKeyDown={(e) => {

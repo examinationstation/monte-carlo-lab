@@ -46,7 +46,7 @@ export function Segmented<T extends string>({
 }) {
   const { refs, onKey, tabIndex } = useRoving(options, value, onChange)
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full items-center gap-0.5 rounded-md bg-surface-2 p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md bg-surface-2 p-0.5">
       {options.map((o, i) => {
         const on = o.value === value
         return (
@@ -149,7 +149,7 @@ export function Field({
         <label htmlFor={id} className="text-xs font-medium text-ink-2">
           {label}
         </label>
-        {help != null && <InfoTip text={help} />}
+        {help != null && <InfoTip text={help} label={`About ${label}`} />}
       </span>
       {typeof children === 'function' ? children({ id, ...(error ? { 'aria-invalid': true as const } : {}), ...(hasMsg ? { 'aria-describedby': msgId } : {}) }) : children}
       {error ? (
@@ -206,7 +206,7 @@ export function CheckField({
       <label htmlFor={id} className={`text-sm text-ink ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
         {label}
       </label>
-      {help != null && <InfoTip text={help} />}
+      {help != null && <InfoTip text={help} label={`About ${label}`} />}
     </div>
   )
 }

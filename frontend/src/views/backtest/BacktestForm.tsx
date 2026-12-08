@@ -176,7 +176,7 @@ export function BacktestForm({
     >
       <FormSection title="Data" icon={Database} help="Prices to test on, from adjusted closes.">
         <TextField label="Symbol" help={HELP.symbol} value={form.symbol} onChange={(e) => patch({ symbol: e.target.value })} placeholder="For example SPY, Apple or Bitcoin" />
-        <div className="flex flex-wrap gap-1.5" style={FULL} role="group" aria-label="Quick tickers">
+        <div className="flex flex-wrap gap-2" style={FULL} role="group" aria-label="Quick tickers">
           {POPULAR_SYMBOLS.map((s) => (
             <Chip key={s} mono selected={form.symbol.trim().toUpperCase() === s} onClick={() => patch({ symbol: s })}>
               {s}

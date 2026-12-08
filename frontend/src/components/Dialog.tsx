@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { useEscape, useExit } from './hooks'
+import { SURFACE } from './styles'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
@@ -36,6 +37,25 @@ export function Dialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Everything outside the dialog (siblings of it and of its ancestors) is inert while it is open.
+  useEffect(() => {
+    const scrim = box.current?.parentElement
+    if (!scrim) return
+    const changed: HTMLElement[] = []
+    for (let node: HTMLElement | null = scrim; node && node !== document.body; node = node.parentElement) {
+      const parent: HTMLElement | null = node.parentElement
+      if (!parent) break
+      for (const sib of Array.from(parent.children)) {
+        if (sib === node || !(sib instanceof HTMLElement) || sib.inert) continue
+        sib.inert = true
+        changed.push(sib)
+      }
+    }
+    return () => changed.forEach((n) => {
+      n.inert = false
+    })
+  }, [])
+
   // The dialog owns Escape (window listener, works whichever element has focus); App does not handle it.
   useEscape(true, () => requestClose())
 
@@ -70,7 +90,7 @@ export function Dialog({
         aria-label={label}
         aria-labelledby={labelledBy}
         onKeyDown={onKeyDown}
-        className={`dialog-panel max-h-full w-full overflow-auto rounded-lg border border-line bg-surface shadow-(--shadow-pop) ${width}`}
+        className={`dialog-panel max-h-full w-full overflow-auto ${SURFACE} ${width}`}
       >
         {children}
       </div>

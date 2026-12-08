@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { EmptyState, ErrorState, MetricCard, NumberField, ProgressBar, Segmented, Skeleton, WarningList } from '../../src/components'
+import { StatCard, EmptyState, ErrorState, NumberField, ProgressBar, Segmented, Skeleton, WarningList } from '../../src/components'
 
 afterEach(cleanup)
 
@@ -40,12 +40,12 @@ test('ProgressBar while cancelling shows Cancelling and disables the button', ()
   expect(cancel).not.toHaveBeenCalled()
 })
 
-test('MetricCard: null reads n/a titled undefined (never an em dash); 0 stays 0', () => {
+test('StatCard: null reads n/a titled undefined (never an em dash); 0 stays 0', () => {
   render(
     <>
-      <MetricCard label="Sharpe" value={null} help="annualised" />
-      <MetricCard label="Trades" value={0} />
-      <MetricCard label="NaN" value={Number.NaN} />
+      <StatCard testId="metric-card" label="Sharpe" value={null} help="annualised" />
+      <StatCard testId="metric-card" label="Trades" value={0} />
+      <StatCard testId="metric-card" label="NaN" value={Number.NaN} />
     </>,
   )
   const cards = screen.getAllByTestId('metric-card')

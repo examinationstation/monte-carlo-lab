@@ -96,7 +96,7 @@ export function ChartCard({
           disabled={!gallery.ready}
           onClick={() => void gallery.toggle()}
         >
-          {gallery.pinned ? 'Saved' : 'Save'}
+          <span className="hidden sm:inline">{gallery.pinned ? 'Saved' : 'Save'}</span>
         </Button>
       )}
       {fullscreenable && (
@@ -120,7 +120,7 @@ export function ChartCard({
       subtitle={subtitle}
       titleExtras={
         <>
-          {info != null && <InfoTip text={info} />}
+          {info != null && <InfoTip text={info} label={`About ${plainWords(title)}`} />}
           {isSample && <SampleBadge className="ml-1" />}
         </>
       }
@@ -136,7 +136,7 @@ export function ChartCard({
           {summary}
         </p>
       )}
-      <div ref={body} className="min-w-0" role={summary ? 'group' : undefined} aria-describedby={summary ? sumId : undefined} data-chart-body>
+      <div ref={body} className="min-w-0" role={summary ? 'group' : undefined} aria-describedby={summary ? sumId : undefined} data-summary-id={summary ? sumId : undefined} data-chart-body>
         {typeof children === 'function' ? children({ height: h, fullscreen: full }) : children}
       </div>
       {footer != null && <div className="mt-3 text-xs text-muted">{footer}</div>}

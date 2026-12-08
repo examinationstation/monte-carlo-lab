@@ -124,7 +124,7 @@ export default function RegimeView() {
             icon={Radar}
             title="The last run did not use the Hidden Markov Regimes engine"
             hint={`Regimes come from the Hidden Markov Regimes engine only; the last run used ${engineName(lastSim.engine)}. Run the same symbol (${lastSim.data.symbol}) with that engine to see the regimes. The result becomes the current simulation.`}
-            actions={[{ label: `Run Hidden Markov Regimes on ${lastSim.data.symbol}`, icon: Waves, onClick: () => runHmm() }]}
+            actions={[{ label: 'Run regime model', icon: Waves, onClick: () => runHmm() }]}
           />
         )}
       </div>
@@ -165,7 +165,7 @@ export default function RegimeView() {
       {progress}
       {error && <ErrorState title="The regime run failed" detail={friendlyError(error.message)} onRetry={() => runHmm()} />}
 
-      <Section id="regime-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="regime-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-4">
       <p className="text-sm text-muted" data-testid="regime-heading">
         {lastSim.data.symbol} · {info.labels.length} states
       </p>
@@ -270,7 +270,7 @@ export default function RegimeView() {
       </div>
       </Section>
 
-      <Section id="regime-forward" title="Outlook" icon={CalendarClock} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="regime-forward" title="Outlook" icon={CalendarClock} reveal={false} className="grid min-w-0 gap-4">
       <ChartCard
         title="Forward regime share"
         ariaLabel="Forward regime share"

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Keyboard, Moon, Sun, Tag } from 'lucide-react'
+import { PAGE_MAX } from './components/styles'
 import { CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, ShortcutHelp, ToastHost, TopBar, buttonClass, type PaletteItem } from './components'
 import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
@@ -125,7 +126,7 @@ function Shell() {
           tabIndex={-1}
           id="main-content"
           aria-label={current.label}
-          className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-6 px-4 py-6 outline-none sm:px-6 sm:py-8"
+          className={`mx-auto flex w-full min-w-0 ${PAGE_MAX} flex-1 flex-col gap-6 px-4 py-6 outline-none sm:px-6 sm:py-8`}
         >
           <SimContext.Provider value={sim}>
             <ViewHost id={view} />

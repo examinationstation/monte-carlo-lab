@@ -2,7 +2,7 @@ import { ExternalLink, Table2, XCircle } from 'lucide-react'
 import type { RunStatus, RunSummary } from '../../api/client'
 import { Badge, Icon, IconButton, KIND_ICON, SampleBadge, STATUS_ICON, TableCard, type Tone } from '../../components'
 import { MISSING, plainWords } from '../../lib/words'
-import { fmtDate, fmtRelative, fmtRuntime, isActive, KIND_LABEL, methodLabel, STATUS_LABEL } from './summary'
+import { fmtDate, fmtRelative, fmtRuntimeShort, isActive, KIND_LABEL, methodLabel, STATUS_LABEL } from './summary'
 
 const STATUS_TONE: Record<RunStatus, Tone> = {
   queued: 'neutral',
@@ -23,7 +23,7 @@ export function StatusBadge({ status }: { status: RunStatus }) {
   )
 }
 
-const COLUMNS = [
+const ALL_COLUMNS = [
   { key: 'diff', label: 'Pick' },
   { key: 'kind', label: 'Kind' },
   { key: 'symbol', label: 'Symbol' },
@@ -57,6 +57,9 @@ export function RunTable({
   cancellingId: string | null
 }) {
   const full = checked.length >= 2
+  // The Label column is dropped when no run has a label.
+  const showLabel = rows.some((r) => r.label.trim() !== '')
+  const COLUMNS = showLabel ? ALL_COLUMNS : ALL_COLUMNS.filter((c) => c.key !== 'label')
   return (
     <TableCard
       title="Saved runs"
@@ -65,9 +68,8 @@ export function RunTable({
       columns={COLUMNS}
       rows={[]}
       collect={false}
-      maxHeight={640}
     >
-      <div className="ledger-wrap" style={{ maxHeight: 640 }}>
+      <div className="ledger-wrap">
         <table className="ledger" aria-label="Saved runs" style={{ minWidth: 820 }}>
           <thead>
             <tr>
@@ -113,11 +115,13 @@ export function RunTable({
                   <td className="whitespace-nowrap" title={fmtDate(r.created_at)}>
                     {fmtRelative(r.created_at)}
                   </td>
-                  <td className="num-cell whitespace-nowrap num">{fmtRuntime(r.runtime_ms)}</td>
-                  <td style={{ overflowWrap: 'anywhere' }} title={label.length > LABEL_CHARS ? label : undefined}>
-                    {label ? shortLabel(label) : <span className="text-muted">{MISSING}</span>}
-                    {/sample/i.test(r.label) && <SampleBadge className="ml-2" />}
-                  </td>
+                  <td className="num-cell whitespace-nowrap num">{fmtRuntimeShort(r.runtime_ms)}</td>
+                  {showLabel && (
+                    <td style={{ overflowWrap: 'anywhere' }} title={label.length > LABEL_CHARS ? label : undefined}>
+                      {label ? shortLabel(label) : <span className="text-muted">{MISSING}</span>}
+                      {/sample/i.test(r.label) && <SampleBadge className="ml-2" />}
+                    </td>
+                  )}
                   <td>
                     <div className="flex flex-wrap gap-2">
                       <IconButton size="sm" variant="ghost" icon={ExternalLink} label={`Open ${name}`} tip="Open" onClick={() => onOpen(r.run_id)} />

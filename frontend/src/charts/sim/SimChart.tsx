@@ -3,7 +3,8 @@ import { ChartTooltip, FOCUS, useReducedMotion } from '../../components'
 import { IS_TEST } from '../../components/hooks'
 import { readThemeTokens, useThemeVersion } from '../plotTheme'
 import { plotlyIfLoaded, usePlotly } from '../usePlotly'
-import { FAN_MARGIN, buildFanFigure, datesToMs, fanGeometry, type FanGeometry, type FanInput, type FanMode } from './fanFigure'
+import { drawInEnabledInTest } from './drawIn'
+import { FAN_MARGIN, PATH_DRAW_POINTS, buildFanFigure, datesToMs, fanGeometry, type FanGeometry, type FanInput, type FanMode } from './fanFigure'
 import { pathNear, readoutText, stepAtPx, stepHeader, stepRows, xToPx, yToPx, type Box } from './readout'
 
 export interface SimChartProps extends FanInput {
@@ -15,11 +16,8 @@ export interface SimChartProps extends FanInput {
   stale?: boolean
 }
 
-let drawInInTest = false
-/** Tests only: play the draw in although MODE is "test" (it is skipped there so snapshots stay exact). */
-export function setDrawInInTest(on: boolean): void {
-  drawInInTest = on
-}
+/** The draw in is skipped when the figure draws more points than this (it would only delay the first paint). */
+const DRAW_IN_MAX_POINTS = 600_000
 
 interface Hover {
   step: number
@@ -27,6 +25,8 @@ interface Hover {
   x: number
   y: number
   path: number | null
+  /** What moved it: only keyboard driven changes are announced. */
+  source: 'pointer' | 'key'
 }
 
 const clampStep = (s: number, n: number) => Math.max(0, Math.min(n - 1, s))
@@ -44,6 +44,7 @@ export function SimChart(props: SimChartProps) {
   const ms = useMemo(() => datesToMs(futureDates), [futureDates])
   const box = useRef<HTMLDivElement | null>(null)
   const [hover, setHover] = useState<Hover | null>(null)
+  const [focused, setFocused] = useState(false)
   const [size, setSize] = useState<Box>({ w: 0, h: height })
 
   const input = useMemo<FanInput>(
@@ -71,18 +72,17 @@ export function SimChart(props: SimChartProps) {
     return () => ro.disconnect()
   }, [height, hasData])
 
-  // Draw in: the plot is revealed from left to right over --dur-slow. Skipped under reduced motion and in tests.
-  const animate = !reduced && (!IS_TEST || drawInInTest)
-  const [revealed, setRevealed] = useState(!animate)
+  // Draw in: the plot is revealed from left to right over --dur-slow. Skipped under reduced motion, in tests and for
+  // very large figures. `revealedFor` is the run whose draw in has finished.
+  const heavy = paths.length * Math.min(futureDates.length, PATH_DRAW_POINTS) > DRAW_IN_MAX_POINTS
+  const animate = !reduced && !heavy && (!IS_TEST || drawInEnabledInTest())
+  const [revealedFor, setRevealedFor] = useState<string | null>(null)
+  const revealed = !animate || revealedFor === runId
   useEffect(() => {
-    if (!animate) {
-      setRevealed(true)
-      return
-    }
-    setRevealed(false)
+    if (!animate) return
     let inner = 0
     const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => setRevealed(true))
+      inner = requestAnimationFrame(() => setRevealedFor(runId))
     })
     return () => {
       cancelAnimationFrame(outer)
@@ -99,7 +99,7 @@ export function SimChart(props: SimChartProps) {
   }, [dimmed, drawCount, ref, geometry])
 
   const n = futureDates.length
-  const at = (step: number, path: number | null, px?: { x: number; y: number }): Hover => {
+  const at = (step: number, path: number | null, px?: { x: number; y: number }, source: Hover['source'] = 'key'): Hover => {
     const g = geometry
     const s = clampStep(step, n)
     const b: Box = { w: size.w || box.current?.clientWidth || 0, h: size.h }
@@ -107,6 +107,7 @@ export function SimChart(props: SimChartProps) {
     return {
       step: s,
       path,
+      source,
       x: px?.x ?? (g ? xToPx(g, b, g.ms[s]) : FAN_MARGIN.l),
       y: px?.y ?? (g && typeof med === 'number' ? yToPx(g, b, med) : FAN_MARGIN.t),
     }
@@ -126,7 +127,7 @@ export function SimChart(props: SimChartProps) {
       return
     }
     const path = mode === 'paths' ? pathNear(paths, hit.step, hit.price, g, b) : null
-    setHover({ step: hit.step, path, x: px, y: py })
+    setHover({ step: hit.step, path, x: px, y: py, source: 'pointer' })
   }
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -172,7 +173,7 @@ export function SimChart(props: SimChartProps) {
   const medianY = hover && g && typeof medianV === 'number' && size.w > 0 ? yToPx(g, b, medianV) : null
   return (
     <div data-testid="sim-chart" className="min-w-0">
-      <p data-testid="chart-readout" aria-live="polite" className="num mb-2 min-h-5 text-xs text-ink-2">
+      <p data-testid="chart-readout" aria-live={hover?.source === 'pointer' ? 'off' : 'polite'} className={focused ? 'num mb-2 min-h-5 text-xs text-ink-2' : 'sr-only'}>
         {readout}
       </p>
       {!webgl && mode === 'paths' && (
@@ -192,6 +193,8 @@ export function SimChart(props: SimChartProps) {
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
         onKeyDown={onKey}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
       >
         <div
           ref={ref}

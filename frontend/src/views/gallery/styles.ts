@@ -5,8 +5,8 @@
 export const GALLERY_CSS = `
 .gx-root { display: grid; gap: 16px; min-width: 0; }
 .gx-counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.gx-coin { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 12px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); color: var(--text-1); }
-.gx-coin b { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gx-coin { display: inline-flex; align-items: baseline; gap: 8px; padding: 4px 12px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); color: var(--text-1); }
+.gx-coin b { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gx-coin span { font-size: 0.75rem; color: var(--text-2); }
 
 .gx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

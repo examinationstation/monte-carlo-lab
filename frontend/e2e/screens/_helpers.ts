@@ -180,16 +180,16 @@ export async function runSimulate(page: Page, opts: { engine?: string; seed?: nu
 export async function runForecast(page: Page) {
   const f = view(page, 'forecast')
   await openAdvanced(f)
-  await f.getByLabel('Start date (optional)').fill('2016-01-01')
-  await f.getByLabel('End date (optional)').fill('2026-01-01')
+  await f.getByLabel('Start date (optional)', { exact: true }).fill('2016-01-01')
+  await f.getByLabel('End date (optional)', { exact: true }).fill('2026-01-01')
   for (const m of ['ARIMA', 'Gradient Boosted Trees']) {
     const cb = f.getByRole('checkbox', { name: m, exact: true })
     if (await cb.count()) await cb.setChecked(false, { force: true })
   }
-  await f.getByLabel('Horizon (days)').fill('5')
-  await f.getByLabel('Holdout (days)').fill('60')
-  await f.getByLabel('Step (days)').fill('5')
-  await f.getByLabel('Samples').fill('200')
+  await f.getByLabel('Horizon (days)', { exact: true }).fill('5')
+  await f.getByLabel('Holdout (days)', { exact: true }).fill('60')
+  await f.getByLabel('Step (days)', { exact: true }).fill('5')
+  await f.getByLabel('Samples', { exact: true }).fill('200')
   await expect(f.getByTestId('estimate-text')).toBeVisible({ timeout: 20_000 })
   await f.getByRole('button', { name: 'Run forecast' }).click()
   await expect(f.getByTestId('forecast-results')).toBeVisible({ timeout: 60_000 })
@@ -199,11 +199,11 @@ export async function runForecast(page: Page) {
 export async function runOptimiser(page: Page) {
   const o = view(page, 'optimiser')
   await openAdvanced(o)
-  await o.getByLabel('Start date (optional)').fill('2016-01-01')
-  await o.getByLabel('End date (optional)').fill('2026-01-01')
-  await expect(o.getByLabel('Fast Window values')).toBeVisible()
-  await o.getByLabel('Fast Window values').fill('10, 20')
-  await o.getByLabel('Slow Window values').fill('100, 200')
+  await o.getByLabel('Start date (optional)', { exact: true }).fill('2016-01-01')
+  await o.getByLabel('End date (optional)', { exact: true }).fill('2026-01-01')
+  await expect(o.getByLabel('Fast Window values', { exact: true })).toBeVisible()
+  await o.getByLabel('Fast Window values', { exact: true }).fill('10, 20')
+  await o.getByLabel('Slow Window values', { exact: true }).fill('100, 200')
   await expect(o.getByTestId('cell-count')).toContainText('4 grid cells')
   await o.getByRole('button', { name: 'Run optimiser' }).click()
   await expect(o.getByTestId('optimise-results')).toBeVisible({ timeout: 90_000 })
@@ -212,7 +212,7 @@ export async function runOptimiser(page: Page) {
 /** Engine compare: gbm + merton at 1000 paths. */
 export async function runCompare(page: Page) {
   const c = view(page, 'compare')
-  await c.getByLabel('Paths per engine').fill('1000')
+  await c.getByLabel('Paths per engine', { exact: true }).fill('1000')
   await expect(c.getByRole('checkbox', { name: engineName('gbm'), exact: true })).toBeChecked()
   await expect(c.getByRole('checkbox', { name: engineName('merton'), exact: true })).toBeChecked()
   await c.getByRole('button', { name: 'Run comparison' }).click()

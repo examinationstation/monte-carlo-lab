@@ -97,8 +97,10 @@ describe('DistributionView', () => {
     expect(screen.getAllByLabelText('Export PNG').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByLabelText('Export CSV').length).toBeGreaterThanOrEqual(1)
     const cards = screen.getAllByTestId('metric-card').map((c) => c.textContent)
-    expect(cards[0]).toContain('85')
-    expect(cards[1]).toContain('15.00%')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toContain('Value at risk (95%)')
+    expect(cards[0]).toContain('15.0%')
+    expect(screen.getByTestId('hist-note').textContent).toContain('$85.00')
     expect(screen.getByTestId('api-reference').textContent).toContain('API exact')
     expect(screen.getByTestId('agree').textContent).toContain('agrees within half a bin')
     expect(screen.getByTestId('agree')).toHaveAttribute('title', expect.stringContaining('half a bin width'))
@@ -166,7 +168,7 @@ describe('density heatmap in the view', () => {
     expect(screen.queryByRole('radio', { name: /3D/ })).toBeNull()
     expect(screen.getByRole('img', { name: /Return density by horizon: 2 simulated paths/ })).toBeInTheDocument()
     for (const tile of screen.getAllByTestId('metric-card')) {
-      expect(tile.querySelector('button[aria-label="More information"]')).not.toBeNull()
+      expect(tile.querySelector('button[aria-label^="About "]')).not.toBeNull()
     }
   })
 

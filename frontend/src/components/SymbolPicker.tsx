@@ -34,6 +34,7 @@ export function SymbolPicker({
   const recents = useUiStore((s) => s.recentSymbols)
   const pushRecent = useUiStore((s) => s.pushRecentSymbol)
   const input = useRef<HTMLInputElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
   const listId = useId()
   const text = draft ?? value
 
@@ -102,7 +103,8 @@ export function SymbolPicker({
             e.currentTarget.select()
             setOpen(true)
           }}
-          onBlur={() => {
+          onBlur={(e) => {
+            if (popup.current?.contains(e.relatedTarget as Node | null)) return // focus moved into the popup: keep it open
             setOpen(false)
             setDraft(null)
           }}
@@ -126,6 +128,13 @@ export function SymbolPicker({
         />
         {open && (
           <div
+            ref={popup}
+            onBlur={(e) => {
+              const next = e.relatedTarget as Node | null
+              if (next && (popup.current?.contains(next) || next === input.current)) return
+              setOpen(false)
+              setDraft(null)
+            }}
             className={`${POPOVER} absolute left-0 top-full z-40 mt-2 grid w-[min(22rem,calc(100vw-2rem))] gap-3 p-3`}
             onMouseDown={keep}
           >
@@ -136,20 +145,20 @@ export function SymbolPicker({
                   id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === active}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm ${i === active ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-2 text-sm ${i === active ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                   onClick={() => commit(h.symbol)}
                 >
                   <span className="min-w-0 truncate">
                     <strong className="font-mono">{h.symbol}</strong>
                     <span className="text-muted"> {h.name}</span>
                   </span>
-                  {h.asset_class && <span className="shrink-0 rounded-sm bg-surface-2 px-1.5 text-xs text-ink-2">{h.asset_class}</span>}
+                  {h.asset_class && <span className="shrink-0 rounded-sm bg-surface-2 px-2 text-xs text-ink-2">{h.asset_class}</span>}
                 </li>
               ))}
             </ul>
             <div>
               <p className="mb-1 text-xs font-medium text-ink-2">Popular</p>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {POPULAR_SYMBOLS.map((s) => (
                   <Chip key={s} mono selected={s === value} onClick={() => commit(s)}>
                     {s}
@@ -160,7 +169,7 @@ export function SymbolPicker({
             {recentList.length > 0 && (
               <div>
                 <p className="mb-1 text-xs font-medium text-ink-2">Recent</p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {recentList.map((s) => (
                     <Chip key={s} mono selected={s === value} onClick={() => commit(s)}>
                       {s}
@@ -173,7 +182,7 @@ export function SymbolPicker({
         )}
       </div>
       {showChips && (
-        <div className="hidden items-center gap-1.5 xl:flex" role="group" aria-label="Popular tickers">
+        <div className="hidden items-center gap-2 xl:flex" role="group" aria-label="Popular tickers">
           {POPULAR_SYMBOLS.map((s) => (
             <Chip key={s} mono selected={s === value} onClick={() => commit(s)} title={`Use ${s}`}>
               {s}

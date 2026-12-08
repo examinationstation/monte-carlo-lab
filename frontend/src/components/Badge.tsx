@@ -27,7 +27,7 @@ export function Badge({ tone = 'neutral', icon, children, title, className = '',
   return (
     <span
       title={title}
-      className={`inline-flex max-w-full items-center gap-1 ${wrap ? 'whitespace-normal' : 'whitespace-nowrap'} rounded-sm px-2 py-0.5 text-xs font-medium ${TONE_CLASS[tone]} ${className}`}
+      className={`inline-flex max-w-full items-center gap-1 ${wrap ? 'whitespace-normal' : 'whitespace-nowrap'} rounded-sm px-2 py-1 text-xs font-medium ${TONE_CLASS[tone]} ${className}`}
     >
       {icon && <Icon icon={icon} size={12} />}
       {children}
@@ -86,7 +86,7 @@ export function Chip({
         <span title={title} className={`${base} ${look} ${onRemove ? 'rounded-r-none border-r-0' : ''}`}>{body}</span>
       )}
       {onRemove && (
-        <button type="button" aria-label={removeLabel} onClick={onRemove} className={`inline-grid h-7 cursor-pointer place-items-center rounded-sm rounded-l-none border px-1.5 ${MOTION} ${FOCUS} ${look}`}>
+        <button type="button" aria-label={removeLabel} onClick={onRemove} className={`inline-grid h-7 cursor-pointer place-items-center rounded-sm rounded-l-none border px-2 ${MOTION} ${FOCUS} ${look}`}>
           <Icon icon={X} size={12} />
         </button>
       )}

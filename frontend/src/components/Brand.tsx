@@ -1,5 +1,5 @@
 /** Logo mark: a monochrome fan of three paths leaving one point. Decorative (aria-hidden). */
-export function LogoMark({ size = 20 }: { size?: number }) {
+function LogoMark({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false" className="text-ink">
       <path d="M4 18 C9 18 11 12 20 6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />

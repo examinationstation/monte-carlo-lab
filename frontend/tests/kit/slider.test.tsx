@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { SliderField, type SliderFieldProps } from '../../src/components'
-import { nToPos, posToN } from '../../src/views/simulate/SimForm'
+import { nToPos, posToN } from '../../src/views/simulate/params'
 
 afterEach(cleanup)
 
@@ -221,4 +221,17 @@ test('disabled disables both controls; unit and format show up', () => {
 test('a null value shows an empty field and does not crash', () => {
   render(<SliderField label="Horizon" value={null} onChange={() => undefined} min={0} max={10} step={1} />)
   expect(field().value).toBe('')
+})
+
+test('the number field accepts a fitted value that is not on the step (native validation does not block submit)', () => {
+  render(<Harness min={0} max={100} step={0.5} initial={10} />)
+  fireEvent.change(field(), { target: { value: '14.9' } })
+  expect(field().checkValidity()).toBe(true)
+  expect(field()).toHaveAttribute('step', 'any')
+})
+
+test('the info button and range chips follow the label and the 32 px rule', () => {
+  render(<Harness help="Explains it" marks={[{ value: 10, label: '1Y' }]} />)
+  expect(screen.getByRole('button', { name: 'About Horizon' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '1Y' }).className).toContain('h-8')
 })

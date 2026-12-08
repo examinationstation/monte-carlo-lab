@@ -10,11 +10,14 @@ import {
 
 const DASHES = ['solid', 'dash', 'dot', 'dashdot', 'longdash', 'longdashdot']
 
-/** Stable colour + dash per model (Okabe-Ito palette; the dash style is the non-colour cue). */
+/** Palette slots free of meaning: c3 (good), c4 (caution) and c6 (bad) are reserved for outcomes, so models never use them. */
+const MODEL_SLOTS = [0, 1, 4, 6, 7] as const
+
+/** Stable colour + dash per model (neutral categorical slots; the dash style is the non-colour cue). */
 export function modelStyle(model: string, all: readonly string[], t: ThemeTokens): { color: string; dash: string } {
   const sorted = [...all].sort()
   const i = Math.max(0, sorted.indexOf(model))
-  return { color: t.c[i % t.c.length], dash: DASHES[i % DASHES.length] }
+  return { color: t.c[MODEL_SLOTS[i % MODEL_SLOTS.length] % t.c.length], dash: DASHES[i % DASHES.length] }
 }
 
 export interface ModelsVsActualProps {

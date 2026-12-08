@@ -47,7 +47,7 @@ export function EmptyState({
         <Icon icon={icon} size={24} className="text-muted" />
         <div className="flex items-center justify-center gap-1">
           <h2 className="text-sm font-medium text-ink">{title}</h2>
-          {hint != null && actions && actions.length > 0 && <InfoTip text={hint} />}
+          {hint != null && actions && actions.length > 0 && <InfoTip text={hint} label={`About ${title}`} />}
         </div>
         {hint != null && !(actions && actions.length > 0) && <p className="max-w-prose text-xs text-muted">{hint}</p>}
         {actions && actions.length > 0 && (
@@ -159,7 +159,7 @@ export function Notice({
   const look = tone === 'warning' ? 'border-warning bg-warning-soft' : 'border-line-strong bg-surface-2'
   return (
     <div role={role} data-testid={testId} className={`flex items-start gap-3 rounded-md border-l-[3px] border-solid p-3 text-sm text-ink-2 ${look}`}>
-      <Icon icon={icon} size={16} className={`mt-0.5 shrink-0 ${tone === 'warning' ? 'text-warning' : 'text-muted'}`} />
+      <Icon icon={icon} size={16} className={`mt-1 shrink-0 ${tone === 'warning' ? 'text-warning' : 'text-muted'}`} />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )

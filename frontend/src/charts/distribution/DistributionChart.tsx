@@ -69,10 +69,10 @@ export function distributionFigure(p: DistributionChartProps, tokens: ThemeToken
       showlegend: true,
       legend: { ...base.legend, orientation: 'h', y: -0.2 },
       margin: { l: 56, r: 24, t: 52, b: 56 },
-      xaxis: { ...base.xaxis, title: { text: 'Terminal price', font: { color: t.textDim } } },
-      yaxis: { ...base.yaxis, title: { text: 'Density', font: { color: t.textDim } }, tickformat: '.1e', range: [0, ymax], rangemode: 'tozero' },
+      xaxis: { ...base.xaxis, tickprefix: '$', tickformat: ',.0f', title: { text: 'Terminal price', font: { color: t.textDim } } },
+      yaxis: { ...base.yaxis, title: { text: 'Relative frequency', font: { color: t.textDim } }, showticklabels: false, range: [0, ymax], rangemode: 'tozero' },
       shapes: [vline(p.S0, t.borderStrong, 'dot'), vline(p.varPrice, t.loss, 'dash', true), vline(p.cvarPrice, t.warning, 'longdash')],
-      annotations: [ann(p.S0, 'Today', 0), ann(p.varPrice, `Value at Risk ${pct}%`, 14), ann(p.cvarPrice, `Expected Shortfall ${pct}%`, 0)],
+      annotations: [ann(p.S0, 'Today', 0), ann(p.varPrice, `Value at risk (${pct}%)`, 14), ann(p.cvarPrice, `Expected shortfall (${pct}%)`, 0)],
       uirevision: 'dist',
     },
   }

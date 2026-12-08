@@ -117,7 +117,7 @@ for (const [name, theme] of THEMES) {
       '--bg', '--surface', '--surface-2', '--border', '--border-strong', '--control-border', '--text-1', '--text-2', '--text-3',
       '--accent', '--accent-hover', '--on-accent', '--accent-soft', '--focus-ring', '--gain', '--loss', '--warning',
       '--gain-soft', '--loss-soft', '--warning-soft', '--c1', '--c2', '--c3', '--c4', '--c5', '--c6', '--c7', '--c8',
-      '--grid', '--band-tail-alpha', '--band-outer-alpha', '--band-inner-alpha', '--path-alpha', '--shadow-pop', '--scrim',
+      '--band-tail-alpha', '--band-outer-alpha', '--band-inner-alpha', '--path-alpha', '--shadow-pop', '--scrim',
       '--dur-fast', '--dur-base', '--dur-slow', '--ease-out', '--ease-in',
     ]) expect(theme[k], `${name} ${k}`).toBeTruthy()
   })
@@ -179,9 +179,9 @@ test('the categorical palette starts with the accent, follows the semantic colou
   }
 })
 
-test('aliases that stay: --grid is the border and --focus-ring is the accent', () => {
+test('--focus-ring is the accent, and the unused --grid token is gone', () => {
   for (const [name, theme] of THEMES) {
-    expect(color(theme, '--grid'), name).toBe(color(theme, '--border'))
+    expect(theme['--grid'], name).toBeUndefined()
     expect(color(theme, '--focus-ring'), name).toBe(color(theme, '--accent'))
   }
 })

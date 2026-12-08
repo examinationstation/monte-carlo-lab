@@ -74,7 +74,7 @@ function PickCard({
               <span id={nameId} className="text-sm font-semibold" title={name}>{name}</span>
               {tags}
             </span>
-            {note && <span id={noteId} className="mt-0.5 block text-xs text-muted [overflow-wrap:anywhere]">{note}</span>}
+            {note && <span id={noteId} className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]">{note}</span>}
           </span>
           <span
             aria-hidden="true"
@@ -211,7 +211,7 @@ export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: F
     >
       <FormSection title="Data" icon={Database} help="Which price history to forecast.">
         <TextField label="Symbol" value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="For example SPY, Apple or Bitcoin" />
-        <div className="col-span-full flex flex-wrap gap-1.5" role="group" aria-label="Quick tickers">
+        <div className="col-span-full flex flex-wrap gap-2" role="group" aria-label="Quick tickers">
           {TICKERS.map((t) => <Chip key={t} mono selected={symbol.trim().toUpperCase() === t} onClick={() => setSymbol(t)}>{t}</Chip>)}
         </div>
       </FormSection>
@@ -219,7 +219,7 @@ export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: F
       <FormSection title="Models" icon={Layers} min={230} help="Same holdout for every model. Random Walk always runs: it is the yardstick, and most models do not beat it.">
         {modelErr && <p role="alert" className="col-span-full text-sm text-loss">Could not load models: {modelErr}</p>}
         {!modelList && !modelErr && <span className="col-span-full text-sm text-muted">Loading models...</span>}
-        <div className="col-span-full grid min-w-0 gap-5">
+        <div className="col-span-full grid min-w-0 gap-4">
           {groups.map((g) => (
             <div key={g.id} role="group" aria-label={`${g.label} models`} className="grid min-w-0 gap-2">
               <div className="flex items-center gap-1 text-xs">

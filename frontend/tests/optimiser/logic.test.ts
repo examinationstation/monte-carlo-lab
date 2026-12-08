@@ -119,7 +119,7 @@ describe('figures', () => {
     expect(f.data[0].z).toHaveLength(4)
     expect(f.layout.annotations).toHaveLength(16)
     const best = f.layout.annotations.find((a: { text: string }) => a.text.includes('best'))
-    expect(best.text).toBe('0.90 (best)')
+    expect(best.text).toBe('0.900 (best)')
     // the best annotation is the one at category index (ix, iy) = (2, 2)
     const at = f.layout.annotations.find((a: { x: number; y: number }) => a.x === 2 && a.y === 2)
     expect(at).toBe(best)

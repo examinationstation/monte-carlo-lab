@@ -31,7 +31,16 @@ export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSi
 export const POPOVER = 'rounded-lg border border-line bg-surface shadow-(--shadow-pop)'
 
 /** Keyboard key cap (shortcut help, palette hints). */
-export const KBD = 'num inline-flex items-center rounded-sm border border-line bg-surface-2 px-1.5 text-xs font-medium text-ink-2'
+export const KBD = 'num items-center rounded-sm border border-line bg-surface-2 px-2 text-xs font-medium text-ink-2'
 
 /** Menu or list row. */
 export const MENU_ITEM = `flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-3 py-2 text-left text-sm text-ink ${MOTION} hover:bg-surface-2 focus-visible:bg-surface-2 ${FOCUS}`
+
+/** Page content width, shared by the top bar, the main column and the snapshot banner. */
+export const PAGE_MAX = 'max-w-[1440px]'
+
+/** Recessed panel (a surface-2 well inside a card). */
+export const INSET = 'rounded-md border border-line bg-surface-2'
+
+/** A floating layer that is not a menu (toast, dialog panel): surface, border, popover shadow. */
+export const SURFACE = 'rounded-lg border border-line bg-surface shadow-(--shadow-pop)'

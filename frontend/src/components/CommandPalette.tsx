@@ -95,7 +95,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
           }}
           className="h-12 w-full bg-transparent text-base text-ink outline-none placeholder:text-muted"
         />
-        <span className={`${KBD} shrink-0`}>Esc</span>
+        <span className={`${KBD} inline-flex shrink-0`}>Esc</span>
       </div>
       <ul ref={listRef} id={listId} role="listbox" aria-label="Commands" className="max-h-[50vh] overflow-auto p-2">
         {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">No matching command.</li>}
@@ -115,7 +115,7 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
               >
                 {it.icon && <Icon icon={it.icon} size={16} className="shrink-0 text-ink-2" />}
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.hint && <span className={`${KBD} shrink-0`}>{it.hint}</span>}
+                {it.hint && <span className={`${KBD} inline-flex shrink-0`}>{it.hint}</span>}
                 {i === idx && <Icon icon={CornerDownLeft} size={14} className="shrink-0 text-muted" />}
               </div>
             </li>

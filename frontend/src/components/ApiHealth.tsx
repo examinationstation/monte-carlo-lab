@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { Icon } from './icons'
 
-export const HEALTH_POLL_MS = 10_000
+const HEALTH_POLL_MS = 10_000
 
 /** Header indicator: polls GET /health every 10 s and on window focus. Never blocks the UI. */
 export function ApiHealth({ pollMs = HEALTH_POLL_MS }: { pollMs?: number }) {

@@ -195,3 +195,14 @@ export function annualVol(sigmaDaily: number, ppy: number): number {
 export function dailyVol(sigmaAnnual: number, ppy: number): number {
   return sigmaAnnual / Math.sqrt(ppy)
 }
+
+/**
+ * A number to `sig` significant figures with trailing zeros dropped: 14.9000001 gives "14.9". No grouping.
+ * Very small or large values keep JavaScript's exponent form. `ascii: true` uses a hyphen minus, for the text of an
+ * `<input type="number">` (the only place a hyphen is allowed); otherwise the minus is U+2212.
+ */
+export function fmtSig(v: number | null | undefined, sig: number, o: { ascii?: boolean } = {}): string {
+  if (!finite(v)) return MISSING
+  const s = String(Number(v.toPrecision(Math.min(21, Math.max(1, Math.trunc(sig))))))
+  return o.ascii ? s : s.replace('-', MINUS)
+}

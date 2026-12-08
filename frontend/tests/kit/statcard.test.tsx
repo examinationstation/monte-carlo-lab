@@ -53,7 +53,7 @@ test('format, unit, hint, help and icon are shown', () => {
   expect(tile()).toHaveTextContent('51.2%')
   expect(tile()).toHaveTextContent('of paths')
   expect(tile()).toHaveTextContent('95% confidence')
-  expect(screen.getByRole('button', { name: 'More information' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'About Chance of gain' })).toBeInTheDocument()
 })
 
 test('delta: a plus for gains, the true minus for losses, an arrow icon, colour by sign, never a hyphen', () => {
@@ -106,11 +106,24 @@ test('countUp={false} never tweens, even with the override', async () => {
   expect(screen.getByText('9')).toBeInTheDocument()
 })
 
-test('StatGrid auto fits with minmax(0, 1fr) style columns (default min 180)', () => {
-  const { container } = render(
+test('StatGrid is 2 columns below lg and `cols` from lg (never 3 plus 1)', () => {
+  const { container, rerender } = render(
     <StatGrid>
       <StatCard label="A" value={1} />
     </StatGrid>,
   )
-  expect((container.firstElementChild as HTMLElement).style.gridTemplateColumns).toContain('180px')
+  const cls = () => (container.firstElementChild as HTMLElement).className
+  expect(cls()).toContain('grid-cols-2')
+  expect(cls()).toContain('lg:grid-cols-4')
+  rerender(
+    <StatGrid cols={6}>
+      <StatCard label="A" value={1} />
+    </StatGrid>,
+  )
+  expect(cls()).toContain('lg:grid-cols-6')
+})
+
+test('the info button is named About and the label', () => {
+  render(<StatCard label="Sharpe" value={1} help="Return per unit of risk" />)
+  expect(screen.getByRole('button', { name: 'About Sharpe' })).toBeInTheDocument()
 })

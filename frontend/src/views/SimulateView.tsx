@@ -216,6 +216,7 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
           label={metricName('var95')}
           value={s.var95}
           format={(n) => fmtPct(n)}
+          tone="loss"
           help="Value at Risk: a loss that only 5 in 100 paths do worse than. In the other 95 paths the loss is smaller than this figure."
         />
         {hasStop ? (
@@ -233,7 +234,7 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
             label="Median drawdown"
             value={s.max_drawdown_quantiles?.p50}
             format={(n) => fmtPct(n)}
-            tone="warning"
+            tone="loss"
             help="Maximum drawdown is the biggest fall from a peak to a later low along one path. This is the middle value: half the paths fall less, half fall more."
           />
         )}

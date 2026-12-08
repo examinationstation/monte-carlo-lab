@@ -5,10 +5,10 @@ import { AUTO_UPDATE_MS, mayAutoRun, useAutoUpdate } from '../../src/views/simul
 import { initialSimState, useSimStore } from '../../src/state/simStore'
 import type { SimRun } from '../../src/views/useSimulate'
 
-function fakeSim(status: 'idle' | 'pending' = 'idle') {
+function fakeSim(status: 'idle' | 'pending' = 'idle', background = false) {
   const run = vi.fn()
   const cancel = vi.fn()
-  return { sim: { status, run, cancel } as unknown as SimRun, run, cancel }
+  return { sim: { status, run, cancel, background } as unknown as SimRun, run, cancel }
 }
 
 beforeEach(() => {
@@ -56,8 +56,17 @@ describe('useAutoUpdate', () => {
     expect(result.current.stale).toBe(false)
   })
 
-  test('a run in flight is cancelled first, then run is called', () => {
-    const { sim, run, cancel } = fakeSim('pending')
+  test('a synchronous run in flight is not cancelled first: run replaces it', () => {
+    const { sim, run, cancel } = fakeSim('pending', false)
+    const { result } = renderHook(() => useAutoUpdate(sim, true))
+    act(() => result.current.onCommit())
+    act(() => { vi.advanceTimersByTime(AUTO_UPDATE_MS) })
+    expect(cancel).not.toHaveBeenCalled()
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  test('a background run in flight is cancelled first, then run is called', () => {
+    const { sim, run, cancel } = fakeSim('pending', true)
     const order: string[] = []
     cancel.mockImplementation(() => order.push('cancel'))
     run.mockImplementation(() => order.push('run'))

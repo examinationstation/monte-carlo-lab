@@ -56,7 +56,7 @@ describe('run table', () => {
     expect(within(row).getByText('Simulation')).toBeInTheDocument()
     expect(within(row).getByText('SPY')).toBeInTheDocument()
     expect(within(row).getByText('Geometric Brownian Motion')).toBeInTheDocument()
-    expect(within(row).getByText('1.2 seconds')).toBeInTheDocument()
+    expect(within(row).getByText('1.2 s')).toBeInTheDocument()
   })
 
   test('empty state when there are no saved runs', async () => {

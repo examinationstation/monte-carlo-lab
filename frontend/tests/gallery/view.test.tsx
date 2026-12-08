@@ -185,7 +185,7 @@ describe('tiles', () => {
     await seed({ ...chart('Terrain'), is3d: true } as GalleryCapture, table('Leaderboard'))
     await show()
     expect(screen.getAllByTestId('gallery-cover')).toHaveLength(1)
-    expect(screen.getByText('3D')).toBeInTheDocument()
+    expect(screen.getByText('Old format')).toBeInTheDocument()
     const t = tiles().find((x) => x.getAttribute('data-kind') === 'table')!
     expect(t).toHaveTextContent('Random Walk')
     expect(t).toHaveTextContent('−0.12')

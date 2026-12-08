@@ -71,17 +71,35 @@ export function nearestStep(ms: ArrayLike<number>, t: number): number {
   return lo
 }
 
+/** Drawn points per path: about one per pixel column of a wide plot. Values read elsewhere always use the full paths. */
+export const PATH_DRAW_POINTS = 1000
+
+/** Step indices to draw: every k-th step, always including the first and the last. */
+export function drawIndices(len: number, maxPoints: number = PATH_DRAW_POINTS): number[] {
+  if (len <= maxPoints || maxPoints < 2) return Array.from({ length: len }, (_, i) => i)
+  const stride = Math.ceil((len - 1) / (maxPoints - 1))
+  const idx: number[] = []
+  for (let i = 0; i < len - 1; i += stride) idx.push(i)
+  idx.push(len - 1)
+  return idx
+}
+
 /**
- * Every path in ONE trace: paths one after another, a gap (NaN) between them. Typed arrays keep the build cheap for
- * 500 paths by 2,521 steps (about 1.3 million points). x is milliseconds, so the axis must be of type date.
+ * Every path in ONE trace: paths one after another, a gap (NaN) between them. Typed arrays keep the build cheap. x is
+ * milliseconds, so the axis must be of type date. Each path is decimated to at most `maxPoints` drawn points (first and
+ * last always kept); pass Infinity to draw every step.
  */
-export function pathsXY(ms: Float64Array, paths: number[][]): { x: Float64Array; y: Float64Array } {
+export function pathsXY(ms: Float64Array, paths: number[][], maxPoints: number = PATH_DRAW_POINTS): { x: Float64Array; y: Float64Array } {
   const n = paths.length
   const len = ms.length
   if (n === 0 || len === 0) return { x: new Float64Array(0), y: new Float64Array(0) }
-  const total = n * len + (n - 1)
+  const idx = drawIndices(len, maxPoints)
+  const m = idx.length
+  const total = n * m + (n - 1)
   const x = new Float64Array(total)
   const y = new Float64Array(total)
+  const xs = new Float64Array(m)
+  for (let j = 0; j < m; j++) xs[j] = ms[idx[j]]
   let k = 0
   for (let i = 0; i < n; i++) {
     if (i > 0) {
@@ -89,12 +107,13 @@ export function pathsXY(ms: Float64Array, paths: number[][]): { x: Float64Array;
       y[k] = NaN
       k++
     }
-    x.set(ms, k)
+    x.set(xs, k)
     const p = paths[i]
-    const m = p.length < len ? p.length : len
-    for (let t = 0; t < m; t++) y[k + t] = p[t]
-    for (let t = m; t < len; t++) y[k + t] = NaN
-    k += len
+    for (let j = 0; j < m; j++) {
+      const v = p[idx[j]]
+      y[k + j] = v === undefined ? NaN : v
+    }
+    k += m
   }
   return { x, y }
 }
@@ -219,7 +238,13 @@ export function buildFanFigure(input: FanInput, o: { webgl: boolean; tokens: The
   const level = (v: number | null | undefined, name: string, color: string, dash: string) => {
     if (!finite(v) || n === 0) return
     data.push({ type: 'scatter', mode: 'lines', name, x: [xMin, xMax], y: [v, v], line: { color, width: 1, dash }, hoverinfo: 'none', showlegend: false })
-    annotations.push({ xref: 'paper', x: 1, xanchor: 'right', y: v, yref: 'y', yanchor: 'bottom', text: `${name} ${fmtPrice(v)}`, showarrow: false, font: { color: t.text3, size: 12, family: t.fontSans } })
+    // Start sits at the left end of its line, on the plot background; Target and Stop stay at the right end.
+    const left = name === 'Start'
+    annotations.push({
+      xref: 'paper', x: left ? 0 : 1, xanchor: left ? 'left' : 'right', xshift: left ? 4 : 0, y: v, yref: 'y', yanchor: 'bottom',
+      text: `${name} ${fmtPrice(v)}`, showarrow: false, font: { color: t.text3, size: 12, family: t.fontSans },
+      ...(left ? { bgcolor: t.surface } : {}),
+    })
   }
   level(startPrice(input), 'Start', fc.start, 'dot')
   level(input.target, 'Target', fc.target, 'dash')

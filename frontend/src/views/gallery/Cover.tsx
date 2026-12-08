@@ -30,7 +30,7 @@ export function Cover({ seed, is3d }: { seed: string; is3d?: boolean }) {
   }, [seed])
   return (
     <>
-      {is3d && <span className="gx-mark">3D</span>}
+      {is3d && <span className="gx-mark">Old format</span>}
       <svg viewBox="0 0 480 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-testid="gallery-cover">
         {ridges.map((d, i) => (
           <path key={i} d={d} fill="none" strokeWidth="1.5" style={{ stroke: i === ridges.length - 1 ? 'var(--accent)' : 'var(--border-strong)' }} />

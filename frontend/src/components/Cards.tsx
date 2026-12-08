@@ -121,7 +121,7 @@ export function FormSection({
         <div className="flex items-center gap-2 text-xs font-medium text-ink-2">
           {icon && <Icon icon={icon} size={14} className="text-muted" />}
           <span id={id}>{title}</span>
-          {help != null && <InfoTip text={help} />}
+          {help != null && <InfoTip text={help} label={`About ${title}`} />}
           <span aria-hidden="true" className="ml-1 h-px flex-1 bg-line" />
         </div>
       )}

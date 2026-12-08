@@ -2,19 +2,19 @@ import { ChevronDown, ChevronRight, RotateCcw, Settings2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { SimResult } from '../api/client'
 import { Card, Field, Icon, IconButton } from '../components'
-import { fmtPct } from '../lib/format'
+import { fmtPct, fmtSig } from '../lib/format'
 import { minus } from '../lib/words'
 import { useSimStore } from '../state/simStore'
 import { groupParams, paramInfo, paramLabel } from './simulate/engineMeta'
 import { useEngines } from './useEngines'
 
 /** A number as the text of an `<input type="number">`: plain digits, point decimal, no grouping, 6 significant figures. */
-const fmtNum = (v: number) => String(Number(v.toPrecision(6)))
+const fmtNum = (v: number) => fmtSig(v, 6, { ascii: true })
 
 /** Compact read only rendering for lists, matrices and other non scalar params. */
 export function compact(v: unknown): string {
   const round = (x: unknown): unknown =>
-    typeof x === 'number' ? Number(x.toPrecision(4)) : Array.isArray(x) ? x.map(round) : x
+    typeof x === 'number' ? Number(fmtSig(x, 4, { ascii: true })) : Array.isArray(x) ? x.map(round) : x
   const s = JSON.stringify(round(v)) ?? String(v)
   return s.length > 90 ? `${s.slice(0, 87)}…` : s
 }
@@ -30,7 +30,7 @@ function ParamRow({ name, fitted, ppy, engine, exact = true }: { name: string; f
 
   if (typeof fitted !== 'number') {
     return (
-      <div className="grid min-w-0 content-start gap-1.5" data-testid={`param-${name}`}>
+      <div className="grid min-w-0 content-start gap-2" data-testid={`param-${name}`}>
         <span className="flex items-center gap-1 text-xs font-medium text-muted">
           {label} (read only)
         </span>
@@ -110,7 +110,7 @@ export function EngineParams({ result, bare = false, exclude = [] }: { result: S
   const content =
     open &&
     (keys.length > 0 && result ? (
-      <div className={`grid gap-5 ${bare ? 'mt-2' : 'mt-4'}`}>
+      <div className={`grid gap-4 ${bare ? 'mt-2' : 'mt-4'}`}>
         {groups.map((g) => (
           <div key={g.group} role="group" aria-label={g.group} className="grid min-w-0 gap-3">
             <div className="flex items-center gap-2 text-xs font-medium text-ink-2">

@@ -16,6 +16,21 @@ function formatCell(v: unknown, kind: 'request' | 'metric'): string {
   return plainWords(JSON.stringify(v), false)
 }
 
+/** +1 when a higher value is better, -1 when a lower value is better. A metric not listed has no known direction and is not coloured. */
+const BETTER_DIRECTION: Record<string, 1 | -1> = {
+  cagr: 1, net_return: 1, gross_return: 1, sharpe: 1, sortino: 1, calmar: 1, psr: 1, deflated_sharpe: 1, dsr: 1,
+  win_rate: 1, profit_factor: 1, expectancy: 1, directional_accuracy: 1, p_up: 1,
+  total_costs: -1, ulcer_index: -1, pbo: -1, ruin: -1, crps: -1, pinball: -1, rmse: -1, mae: -1, mape: -1, winkler90: -1,
+  max_dd_duration: -1,
+}
+
+/** Tone class of a change: green when it moved the better way, red when worse, neutral when unknown or zero. */
+function changeTone(metric: string, change: number): string {
+  const dir = BETTER_DIRECTION[metric.split('.')[0]]
+  if (!dir || change === 0) return 'text-ink-2'
+  return change * dir > 0 ? 'text-gain' : 'text-loss'
+}
+
 /** A dotted key such as data.start or max_drawdown_quantiles.p05 reads as words, part by part. */
 const dotted = (k: string, name: (id: string) => string): string => k.split('.').map((p) => (/^p\d+$/.test(p) ? p : name(p))).join(' ')
 
@@ -34,10 +49,10 @@ export function RunDiffView({ diff }: { diff: RunDiffBody }) {
       </p>
       {none && <p className="text-sm">No differences in request or metrics.</p>}
       {reqRows.length > 0 && (
-        <DiffTable title="Request changes" rows={reqRows.map(([k, [a, b]]) => [dotted(k, paramName), formatCell(a, 'request'), formatCell(b, 'request'), null])} />
+        <DiffTable title="Request changes" rows={reqRows.map(([k, [a, b]]) => [dotted(k, paramName), formatCell(a, 'request'), formatCell(b, 'request'), null, ''])} />
       )}
       {metRows.length > 0 && (
-        <DiffTable title="Metric changes" rows={metRows.map(([k, [a, b]]) => [dotted(k, metricName), formatCell(a, 'metric'), formatCell(b, 'metric'), changeOf(a, b)])} />
+        <DiffTable title="Metric changes" rows={metRows.map(([k, [a, b]]) => [dotted(k, metricName), formatCell(a, 'metric'), formatCell(b, 'metric'), changeOf(a, b), k])} />
       )}
     </Card>
   )
@@ -49,7 +64,7 @@ function changeOf(a: unknown, b: unknown): number | null {
   return b - a
 }
 
-function DiffTable({ title, rows }: { title: string; rows: [string, string, string, number | null][] }) {
+function DiffTable({ title, rows }: { title: string; rows: [string, string, string, number | null, string][] }) {
   return (
     <div className="ledger-wrap" style={{ maxHeight: 420 }}>
       <table className="ledger" data-testid="diff-table" style={{ minWidth: 420 }}>
@@ -63,7 +78,7 @@ function DiffTable({ title, rows }: { title: string; rows: [string, string, stri
           </tr>
         </thead>
         <tbody>
-          {rows.map(([key, a, b, change]) => {
+          {rows.map(([key, a, b, change, metric]) => {
             const differs = a !== b
             const cue = differs ? 'bg-warning-soft' : ''
             return (
@@ -73,7 +88,7 @@ function DiffTable({ title, rows }: { title: string; rows: [string, string, stri
                 <td className={`num-cell ${cue}`} style={{ overflowWrap: 'anywhere' }}>
                   {b}
                   {change !== null && (
-                    <span data-testid="diff-change" className={`ml-2 text-xs font-medium ${change > 0 ? 'text-gain' : 'text-loss'}`}>
+                    <span data-testid="diff-change" className={`ml-2 text-xs font-medium ${changeTone(metric, change)}`}>
                       {fmtNumber(change, { dp: 4, sign: 'always' })}
                     </span>
                   )}

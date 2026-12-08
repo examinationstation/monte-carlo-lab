@@ -200,14 +200,13 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                     return (
                       <tr
                         key={w.wave}
-                        className="border-t border-line"
+                        className={`border-t border-line ${isLogRow(w.wave) ? 'text-ink-2' : ''}`}
                         data-testid={isLogRow(w.wave) ? 'log-row' : 'wave-row'}
-                        style={{ opacity: isLogRow(w.wave) ? 0.6 : 1 }}
                         title={`${doc(w.status)}${gate ? `. ${gate}` : ''}`}
                       >
                         <td className="p-2 font-medium">{doc(w.wave)}</td>
                         <td className="p-2">
-                          <span className={`inline-flex items-center gap-2 rounded-full border px-2 py-0.5 text-xs font-semibold ${STEP_TONE[st]}`}>
+                          <span className={`inline-flex items-center gap-2 rounded-full border px-2 py-1 text-xs font-semibold ${STEP_TONE[st]}`}>
                             <Icon icon={STEP_ICON[st]} size={12} />
                             {STEP_LABEL[st]}
                           </span>

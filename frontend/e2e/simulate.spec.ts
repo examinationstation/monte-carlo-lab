@@ -37,7 +37,7 @@ test('SPY GBM runs from real data: fan, then paths on WebGL', async ({ page }) =
 
   const s = sim(page)
   await expect(s.getByTestId('stat-card')).toHaveCount(4)
-  const varCard = s.getByTestId('stat-card').filter({ hasText: /^Value at Risk, 95 Percent/ })
+  const varCard = s.getByTestId('stat-card').filter({ hasText: /^Value at risk \(95%\)/ })
   await expect(varCard).toContainText(/-?\d+(\.\d+)?%/)
   await expect(s.getByTestId('sim-chart').locator('.js-plotly-plot')).toHaveCount(1)
   await expect(s.getByTestId('sample-banner')).toHaveCount(0)
@@ -60,9 +60,9 @@ test('bad symbol shows error', async ({ page, allowConsole }) => {
   // The failed request is deliberate: the browser logs the 404 of POST /api/simulate itself (not an app message).
   allowConsole.push(/Failed to load resource: the server responded with a status of 404/)
   await page.goto('/#/simulate')
-  await page.getByLabel('Symbol').fill('ZZZZZZZZZZ9')
+  await page.getByLabel('Symbol', { exact: true }).fill('ZZZZZZZZZZ9')
   await openAdvanced(sim(page))
-  await page.getByLabel('Source').selectOption('yfinance')
+  await page.getByLabel('Source', { exact: true }).selectOption('yfinance')
   await runBtn(page).click()
 
   const panel = page.getByRole('alert').filter({ hasText: 'Simulation failed' })
@@ -74,7 +74,7 @@ test('bad symbol shows error', async ({ page, allowConsole }) => {
 test('sample source shows SAMPLE banner', async ({ page }) => {
   await page.goto('/#/simulate')
   await openAdvanced(sim(page))
-  await page.getByLabel('Source').selectOption('sample')
+  await page.getByLabel('Source', { exact: true }).selectOption('sample')
   await runBtn(page).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('SAMPLE DATA: synthetic series')).toBeVisible()
@@ -204,13 +204,8 @@ test('keyboard only: Tab reaches the chart and ArrowRight shows the tooltip and 
   await expect(tip).toBeHidden()
 })
 
-// APP BUG (found by this spec, reported to the orchestrator, not fixable from e2e): after a first result the Drift and
-// Volatility number fields show the fitted values rounded to 1 decimal (14.9, 18.2) but declare step=0.5, so native form
-// validation (stepMismatch) blocks the Run button's submit: nothing is sent and focus jumps to Drift. Ctrl+Enter and Auto
-// update use other code paths and work. Fix in src: step="any" on the number input in components/Slider.tsx (or noValidate on
-// the form). This test.fail flips to red when the bug is fixed; then delete the test.fail line.
+// Regression: fitted values like 14.9 once failed native step validation (step=0.5) and blocked the Run submit; fixed with step="any".
 test('the Run button starts a second run after a result', async ({ page }) => {
-  test.fail(true, 'App bug: step mismatch on the Drift field blocks the form submit (see comment above)')
   test.setTimeout(60_000)
   await page.goto('/#/simulate')
   await runBtn(page).click()

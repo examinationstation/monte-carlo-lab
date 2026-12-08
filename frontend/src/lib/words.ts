@@ -282,10 +282,10 @@ export const METRIC_NAMES: Record<string, string> = {
   n_origins: 'Number of Forecast Origins',
   // simulation statistics
   p_up: 'Chance of a Gain',
-  var95: 'Value at Risk, 95 Percent',
-  cvar95: 'Expected Shortfall, 95 Percent',
-  var99: 'Value at Risk, 99 Percent',
-  cvar99: 'Expected Shortfall, 99 Percent',
+  var95: 'Value at risk (95%)',
+  cvar95: 'Expected shortfall (95%)',
+  var99: 'Value at risk (99%)',
+  cvar99: 'Expected shortfall (99%)',
   mean: 'Mean',
   median: 'Median',
   std: 'Standard Deviation',
@@ -327,8 +327,8 @@ export const sourceName = (id: string): string => lookup(SOURCE_NAMES, id)
 
 /** Plain words for a jargon abbreviation on a label. */
 export const ABBREVIATIONS: Record<string, string> = {
-  VaR: 'Value at Risk',
-  CVaR: 'Expected Shortfall',
+  VaR: 'Value at risk',
+  CVaR: 'Expected shortfall',
   OOS: 'out of sample',
   DSR: 'Deflated Sharpe Ratio',
   PBO: 'Probability of Backtest Overfitting',

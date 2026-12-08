@@ -1,7 +1,7 @@
 import { Download, Table2 } from 'lucide-react'
 import { IconButton } from '../components/Button'
 import { TableCard } from '../components/TableCard'
-import { MINUS, MISSING, fmtPct } from '../lib/format'
+import { MINUS, MISSING, fmtPct, fmtSig } from '../lib/format'
 import { minus, paramName, plainWords } from '../lib/words'
 import { downloadText, rowsToCsv } from './common'
 
@@ -55,7 +55,7 @@ export function fmtNum(x: number): string {
   if (Number.isInteger(x)) return String(x)
   const a = Math.abs(x)
   if (a !== 0 && (a < 1e-3 || a >= 1e6)) return x.toExponential(3)
-  return String(Number(x.toPrecision(5)))
+  return fmtSig(x, 5)
 }
 
 export function fmtValue(v: unknown): string {

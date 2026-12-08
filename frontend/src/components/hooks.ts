@@ -45,6 +45,7 @@ export function useCountUp(target: number | null | undefined, enabled: boolean, 
   const active = enabled && finite && !reduced && (!IS_TEST || countUpInTest)
   const last = useRef<number | null>(finite ? (target as number) : null)
   const [shown, setShown] = useState<number | null>(finite ? (target as number) : (target ?? null))
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the tween writes its frames to state; the first value must show at once
   useEffect(() => {
     if (!finite) {
       last.current = null
@@ -88,16 +89,19 @@ export function useElapsedSeconds(running = true): number {
 /** Open layers in the order they opened; only the last one answers Escape. */
 const escapeLayers: symbol[] = []
 
-/** Calls `onEscape` on Escape while `active`. With several layers open (a dialog over a fullscreen chart), only the topmost reacts. */
-export function useEscape(active: boolean, onEscape: () => void) {
+/**
+ * Calls `onEscape` on Escape while `active`. With several layers open (a dialog over a fullscreen chart), only the topmost reacts.
+ * `layer: false` (tooltips) listens without joining the stack: it never blocks the layer underneath.
+ */
+export function useEscape(active: boolean, onEscape: () => void, layer = true) {
   const ref = useRef(onEscape)
   ref.current = onEscape
   useEffect(() => {
     if (!active) return
     const me = Symbol('escape-layer')
-    escapeLayers.push(me)
+    if (layer) escapeLayers.push(me)
     const h = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || escapeLayers[escapeLayers.length - 1] !== me) return
+      if (e.key !== 'Escape' || (layer && escapeLayers[escapeLayers.length - 1] !== me)) return
       ref.current()
     }
     window.addEventListener('keydown', h)
@@ -106,14 +110,7 @@ export function useEscape(active: boolean, onEscape: () => void) {
       const i = escapeLayers.indexOf(me)
       if (i >= 0) escapeLayers.splice(i, 1)
     }
-  }, [active])
-}
-
-/** A stable boolean toggle. */
-export function useToggle(initial = false): [boolean, () => void, (v: boolean) => void] {
-  const [v, setV] = useState(initial)
-  const toggle = useCallback(() => setV((x) => !x), [])
-  return [v, toggle, setV]
+  }, [active, layer])
 }
 
 /** Format seconds as 45s, 2m 05s. */

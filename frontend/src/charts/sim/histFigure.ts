@@ -86,10 +86,11 @@ export function buildHistFigure(h: Hist, o: HistOpts): HistFigure {
   const annotations: any[] = []
   // Labels that would overlap (same side, close together) stack upwards, 16 px apart.
   const placed: { v: number; right: boolean }[] = []
-  const mark = (v: number | null, text: string, color: string, dash: string, width: number) => {
+  const mark = (v: number | null, text: string, color: string, dash: string, width: number, side?: 'left' | 'right') => {
     if (!finite(v)) return
     shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: v, x1: v, y0: 0, y1: 1, line: { color, width, dash } })
-    const right = v > (xMin + xMax) / 2
+    // Start sits left of its line and the percentile right of its line, so the two labels can never collide.
+    const right = side ? side === 'right' : v > (xMin + xMax) / 2
     const shift = 16 * placed.filter((q) => q.right === right && Math.abs(q.v - v) < (xMax - xMin) * 0.3).length
     placed.push({ v, right })
     annotations.push({
@@ -97,9 +98,9 @@ export function buildHistFigure(h: Hist, o: HistOpts): HistFigure {
       font: { color: t.text3, size: 12, family: t.fontSans },
     })
   }
-  mark(o.S0, `Start ${fmtPrice(o.S0)}`, hc.start, 'dot', 1)
+  mark(o.S0, `Start ${fmtPrice(o.S0)}`, hc.start, 'dot', 1, 'left')
   mark(o.target, `Target ${fmtPrice(o.target)}`, hc.target, 'dash', 1)
-  mark(o.percentileValue, `${fmtPercentile(o.percentile)}, ${fmtPrice(o.percentileValue)}`, hc.percentile, 'solid', 2)
+  mark(o.percentileValue, `${fmtPercentile(o.percentile)}, ${fmtPrice(o.percentileValue)}`, hc.percentile, 'solid', 2, 'right')
 
   const base = plotBaseLayout(t)
   const yMax = Math.max(...y, 0.001) * 1.05

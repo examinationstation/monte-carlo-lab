@@ -198,3 +198,18 @@ describe('SimChart draw in and states', () => {
     expect(DATES.length).toBe(5)
   })
 })
+
+describe('SimChart readout visibility and announcements', () => {
+  test('the readout is screen reader only until the chart has focus; a pointer hover is not announced', () => {
+    render(<SimChart {...props()} />)
+    const readout = screen.getByTestId('chart-readout')
+    expect(readout.className).toContain('sr-only')
+    fireEvent.focus(chartBox())
+    expect(readout.className).not.toContain('sr-only')
+    fireEvent.keyDown(chartBox(), { key: 'ArrowRight' })
+    expect(readout).toHaveAttribute('aria-live', 'polite')
+    fireEvent.pointerMove(chartBox(), { clientX: 60, clientY: 60 })
+    fireEvent.blur(chartBox())
+    expect(readout.className).toContain('sr-only')
+  })
+})

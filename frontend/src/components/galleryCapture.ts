@@ -24,7 +24,7 @@ const quiet = (p: Promise<unknown> | undefined) => {
 }
 
 /** Plotly figure as plain JSON (typed arrays become arrays, functions are dropped). Null when it is too large to keep. */
-export function plainFigure(data: unknown, layout: unknown): { data: unknown[]; layout: Record<string, unknown> } | null {
+function plainFigure(data: unknown, layout: unknown): { data: unknown[]; layout: Record<string, unknown> } | null {
   try {
     const text = JSON.stringify({ data, layout }, (_k, v) => (ArrayBuffer.isView(v) && !(v instanceof DataView) ? Array.from(v as unknown as ArrayLike<number>) : v))
     if (text.length > 8_000_000) return null

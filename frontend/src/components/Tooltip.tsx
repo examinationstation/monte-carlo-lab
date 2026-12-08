@@ -1,12 +1,12 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Info } from 'lucide-react'
-import { IS_TEST } from './hooks'
+import { IS_TEST, useEscape } from './hooks'
 import { Icon } from './icons'
 import { FOCUS } from './styles'
 
 /** Hover opens after this delay (design-system section 7); keyboard focus opens at once. Tests open at once too. */
-export const TOOLTIP_HOVER_MS = 300
+const TOOLTIP_HOVER_MS = 300
 
 type TipProps = { 'aria-describedby'?: string; onFocus?: (e: unknown) => void; onBlur?: (e: unknown) => void }
 
@@ -62,12 +62,7 @@ export function Tooltip({ content, children, side = 'top', maxWidth = 280, force
     setPos({ left, top: above ? a.top - 8 : a.bottom + 8, flip: !above })
   }, [open, side, content])
 
-  useEffect(() => {
-    if (!open) return
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [open])
+  useEscape(open, () => setOpen(false), false)
 
   const child = isValidElement(children)
     ? cloneElement(children as ReactElement<TipProps>, { 'aria-describedby': id })
@@ -116,7 +111,7 @@ export function InfoTip({ text, label = 'More information', side, forceOpen }: {
       <button
         type="button"
         aria-label={label}
-        className={`inline-grid size-5 shrink-0 cursor-help place-items-center rounded-sm text-muted transition-colors duration-(--dur-fast) hover:text-accent ${FOCUS}`}
+        className={`-m-1.5 inline-grid size-8 shrink-0 cursor-help place-items-center rounded-sm text-muted transition-colors duration-(--dur-fast) hover:text-accent ${FOCUS}`}
       >
         <Icon icon={Info} size={14} />
       </button>

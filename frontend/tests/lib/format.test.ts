@@ -6,6 +6,7 @@ import {
   annualVol,
   dailyDrift,
   dailyVol,
+  fmtSig,
   fmtCompact,
   fmtDays,
   fmtInt,
@@ -141,5 +142,21 @@ describe('drift and volatility conversions', () => {
     expect(annualVol(0.01, 252)).toBeCloseTo(0.01 * Math.sqrt(252), 12)
     expect(annualVol(0.01, 365)).toBeCloseTo(0.191, 3)
     expect(dailyVol(0.2, 252)).toBeCloseTo(0.2 / Math.sqrt(252), 14)
+  })
+})
+
+describe('fmtSig', () => {
+  test('significant figures with trailing zeros dropped', () => {
+    expect(fmtSig(14.9000001, 4)).toBe('14.9')
+    expect(fmtSig(0.123456789, 5)).toBe('0.12346')
+    expect(fmtSig(100, 3)).toBe('100')
+  })
+  test('minus sign is U+2212 unless ascii is asked for', () => {
+    expect(fmtSig(-0.5, 3)).toBe('−0.5')
+    expect(fmtSig(-0.5, 3, { ascii: true })).toBe('-0.5')
+  })
+  test('missing values read Not available', () => {
+    expect(fmtSig(NaN, 3)).toBe(MISSING)
+    expect(fmtSig(null, 3)).toBe(MISSING)
   })
 })

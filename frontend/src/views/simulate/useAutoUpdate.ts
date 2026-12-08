@@ -17,16 +17,22 @@ export function mayAutoRun(): boolean {
   return cells <= BIG_CELLS && cells * assets <= MAX_CELLS
 }
 
-/** Keeps the previous result while a new run is in flight, so the inputs and the chart never go blank. */
+/**
+ * Keeps the previous result while a new run is in flight, so the inputs and the chart never go blank. The kept result is
+ * dropped when the symbol or the engine in the form no longer matches it (the old chart would sit next to other inputs).
+ */
 export function useLastResult(data: SimResult | undefined): SimResult | undefined {
-  const ref = useRef<SimResult | undefined>(undefined)
-  if (data) ref.current = data
-  return data ?? ref.current
+  const symbol = useSimStore((s) => s.symbol)
+  const engine = useSimStore((s) => s.engine)
+  const [kept, setKept] = useState<SimResult | undefined>(data)
+  if (data && data !== kept) setKept(data)
+  const same = !!kept && kept.engine === engine && kept.data.symbol.toUpperCase() === symbol.trim().toUpperCase()
+  return data ?? (same ? kept : undefined)
 }
 
 /**
  * Auto update: `onCommit` (called after a committed input change, never while dragging or typing) re runs the simulation
- * 400 ms after the last commit: the run in flight is cancelled first, then `sim.run()` is called, the same path as the Run
+ * 400 ms after the last commit: a background run in flight is cancelled first, then `sim.run()` is called, the same path as the Run
  * button. It never runs before the first result, never when automatic updates are off or the replay is a snapshot, and
  * never for a run that would go to the background; then `stale` is true and the form shows "Inputs changed, run to update".
  */
@@ -35,7 +41,9 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
   const [stale, setStale] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latest = useRef({ sim, hasResult, auto: autoUpdate && !SNAPSHOT })
-  latest.current = { sim, hasResult, auto: autoUpdate && !SNAPSHOT }
+  useEffect(() => {
+    latest.current = { sim, hasResult, auto: autoUpdate && !SNAPSHOT }
+  })
 
   const clear = () => {
     if (timer.current != null) clearTimeout(timer.current)
@@ -55,17 +63,20 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
         return
       }
       const cur = latest.current.sim
-      if (cur.status === 'pending') cur.cancel()
+      // A synchronous run is replaced by run() itself; only a background job needs a cancel request to free the server.
+      if (cur.status === 'pending' && cur.background) cur.cancel()
       cur.run()
     }, AUTO_UPDATE_MS)
   }, [])
 
   // A run that starts (by hand or automatic) makes the inputs current again.
+  const [seenStatus, setSeenStatus] = useState(sim.status)
+  if (seenStatus !== sim.status) {
+    setSeenStatus(sim.status)
+    if (sim.status === 'pending') setStale(false)
+  }
   useEffect(() => {
-    if (sim.status === 'pending') {
-      clear()
-      setStale(false)
-    }
+    if (sim.status === 'pending') clear()
   }, [sim.status])
   useEffect(() => clear, [])
   return { onCommit, stale }

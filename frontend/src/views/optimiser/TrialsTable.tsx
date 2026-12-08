@@ -4,6 +4,7 @@ import { downloadText } from '../../charts/common'
 import { ApiError } from '../../api/client'
 import { Button, Icon, TableCard } from '../../components'
 import type { TableColumn } from '../../gallery/types'
+import { fmtRatio } from '../../lib/format'
 import { MISSING } from '../../lib/words'
 import { paramLabel } from '../backtest/catalog'
 import { fetchTrialMatrixCsv, fmtParam, normaliseTrials, paramKeys, trialsCsv } from './trials'
@@ -66,7 +67,7 @@ export function TrialsTable({
     return best.map((r, i) => ({
       rank: String(i + 1),
       ...Object.fromEntries(keys.map((k) => [`p_${k}`, r.params[k] === undefined ? MISSING : show(r.params[k])])),
-      value: r.value == null ? MISSING : show(r.value),
+      value: r.value == null ? MISSING : fmtRatio(r.value, 3),
     }))
   }, [rows, keys])
 
@@ -127,7 +128,7 @@ export function TrialsTable({
                       </td>
                     ))}
                     <td className="num-cell font-semibold" title={r.value == null ? 'undefined' : undefined}>
-                      {r.value == null ? MISSING : show(r.value)}
+                      {r.value == null ? MISSING : fmtRatio(r.value, 3)}
                     </td>
                   </tr>
                 ))}

@@ -38,6 +38,12 @@ export function fmtRuntime(ms: number | null | undefined): string {
   return ms < 1000 ? `${fmtInt(Math.round(ms))} milliseconds` : `${fmtNumber(ms / 1000, { dp: 1 })} seconds`
 }
 
+/** The History table's short time: "39 ms", "1.0 s". */
+export function fmtRuntimeShort(ms: number | null | undefined): string {
+  if (!isNum(ms)) return MISSING
+  return ms < 1000 ? `${fmtInt(Math.round(ms))} ms` : `${fmtNumber(ms / 1000, { dp: 1 })} s`
+}
+
 /** A long date with the time: "20 November 2026 at 10:00". */
 export function fmtDate(iso: string): string {
   return fmtDateTime(iso)

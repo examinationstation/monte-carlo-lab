@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { buildFanFigure, datesToMs, fanGeometry, nearestStep, pathsXY, GL_PATH_THRESHOLD, PATHS_BAND_SCALE } from '../../src/charts/sim'
+import { buildFanFigure, datesToMs, drawIndices, fanGeometry, nearestStep, pathsXY, GL_PATH_THRESHOLD, PATHS_BAND_SCALE } from '../../src/charts/sim'
 import { buildHistFigure, binAt } from '../../src/charts/sim/histFigure'
 import { asHist, percentilePrice, probAtOrBelowStart, probBelow } from '../../src/charts/sim'
 import { readThemeTokens, withAlpha } from '../../src/charts/plotTheme'
@@ -123,6 +123,22 @@ describe('helpers', () => {
     expect(Number.isNaN(x[5]) && Number.isNaN(y[5])).toBe(true)
     expect(y[6]).toBe(6)
     expect(pathsXY(ms, []).x).toHaveLength(0)
+  })
+
+  test('pathsXY decimates long paths but keeps the first and the last point', () => {
+    const len = 2521
+    const idx = drawIndices(len)
+    expect(idx.length).toBeLessThanOrEqual(1000)
+    expect(idx[0]).toBe(0)
+    expect(idx[idx.length - 1]).toBe(len - 1)
+    const ms = new Float64Array(len).map((_, i) => i * 1000)
+    const path = Array.from({ length: len }, (_, i) => 100 + i)
+    const { x, y } = pathsXY(ms, [path, path])
+    expect(x).toHaveLength(2 * idx.length + 1)
+    expect(y[0]).toBe(100)
+    expect(y[idx.length - 1]).toBe(100 + len - 1)
+    expect(x[idx.length - 1]).toBe((len - 1) * 1000)
+    expect(drawIndices(50)).toHaveLength(50)
   })
 })
 

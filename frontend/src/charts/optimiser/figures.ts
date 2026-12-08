@@ -2,6 +2,7 @@ import { lerpColor, plotBaseLayout, readThemeTokens, sequentialScale, withAlpha,
 import { cellAnnotations, rowsToCsv } from '../common'
 import type { PlotSpec } from '../usePlotly'
 import { paramLabel } from '../../views/backtest/catalog'
+import { fmtRatio, fmtSig } from '../../lib/format'
 
 export interface SurfaceData {
   x_param: string
@@ -29,7 +30,7 @@ export function bestCell(z: (number | null)[][]): { iy: number; ix: number; valu
   return best
 }
 
-const label = (v: number) => String(+v.toPrecision(4))
+const label = (v: number) => fmtSig(v, 4)
 
 /** Colour at fraction f (0..1) along a piecewise colour scale (used so cell text contrasts with the real fill). */
 export function scaleColor(scale: [number, string][], f: number): string {
@@ -89,9 +90,10 @@ export function surfaceHeatmapFigure(s: SurfaceData | null | undefined, theme?: 
       xaxis: { ...base.xaxis, type: 'category', title: { text: xName, font: { color: t.textDim, size: 12 } } },
       yaxis: { ...base.yaxis, type: 'category', title: { text: yName, font: { color: t.textDim, size: 12 } } },
       annotations: [
-        ...annotations.map((a) =>
-          a.x === best.ix && a.y === best.iy ? { ...a, text: `${a.text} (best)`, font: { ...a.font, size: 13 } } : a,
-        ),
+        ...annotations.map((a) => {
+          const text = fmtRatio(s.z[a.y]?.[a.x], 3)
+          return a.x === best.ix && a.y === best.iy ? { ...a, text: `${text} (best)`, font: { ...a.font, size: 13 } } : { ...a, text }
+        }),
       ],
       shapes: [
         {

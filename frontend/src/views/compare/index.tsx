@@ -353,7 +353,7 @@ export default function CompareView() {
     <section aria-label="Engine compare" className="grid min-w-0 max-w-full gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="compare" chips={sampleData ? <SampleBadge /> : undefined} />
 
-      <Section id="compare-setup" title="Setup" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="compare-setup" title="Setup" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-4">
       <ControlCard
         title="Compare"
         icon={SlidersHorizontal}
@@ -403,7 +403,7 @@ export default function CompareView() {
       </ControlCard>
       </Section>
 
-      <Section id="compare-results" title="Results" icon={Scale} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="compare-results" title="Results" icon={Scale} reveal={false} className="grid min-w-0 gap-4">
       {running && (
         <div data-testid="run-progress">
           <JobProgress label="Comparison" pct={total > 0 ? (doneCount / total) * 100 : null} stage={`Engine ${Math.min(doneCount + 1, total)} of ${total}`} onCancel={cancel} />
@@ -464,7 +464,7 @@ export default function CompareView() {
               <div className="grid min-w-0 gap-2">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label="Show engines">
                   {results.map((r, i) => (
-                    <div key={r.engine} className="flex items-center gap-1.5">
+                    <div key={r.engine} className="flex items-center gap-2">
                       <span aria-hidden="true" className="size-3 rounded" style={{ background: engineColor(tokens, i) }} />
                       <CheckField label={engineName(r.engine)} checked={visible[r.engine] !== false} onChange={(v) => setVisible((s) => ({ ...s, [r.engine]: v }))} />
                     </div>
@@ -530,7 +530,7 @@ export default function CompareView() {
       )}
       </Section>
 
-      <Section id="compare-calibration" title="Calibration" icon={History} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="compare-calibration" title="Calibration" icon={History} reveal={false} className="grid min-w-0 gap-4">
       <ControlCard
         title="History test"
         icon={History}
@@ -538,7 +538,7 @@ export default function CompareView() {
         onSubmit={calibrate}
         actions={
           <>
-            <Button type="submit" variant="primary" icon={Sparkles} disabled={!countOk || !sym || busy} loading={busy}>
+            <Button type="submit" variant="secondary" icon={Sparkles} disabled={!countOk || !sym || busy} loading={busy}>
               Run calibration
             </Button>
             <InfoTip text="Scores the selected engines against a random walk on a rolling holdout. Does a model's 90% range hold about 90% of the time? A lower score is better." />

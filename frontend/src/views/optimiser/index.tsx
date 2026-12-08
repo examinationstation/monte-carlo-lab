@@ -298,7 +298,7 @@ export default function OptimiserView() {
           icon={BarChart3}
           title="No optimisation yet"
           hint="Pick a strategy and search space, then run. The surface, plateau, out of sample result, Deflated Sharpe Ratio and Probability of Backtest Overfitting appear here."
-          actions={[{ label: 'Reset defaults', icon: Play, onClick: quick }]}
+          actions={[{ label: 'Run with defaults', icon: Play, variant: 'secondary', onClick: quick }]}
         />
       )}
       {job.status === 'done' && job.result && <OptimiseResults r={job.result} />}

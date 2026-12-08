@@ -1,11 +1,10 @@
 import {
-  Activity, BarChart3, CalendarDays, ChartCandlestick, Flag, Flame, Gauge, Layers, Microscope, Percent, Repeat, Scale, ShieldAlert,
+  Activity, BarChart3, CalendarDays, ChartCandlestick, Flag, Flame, Gauge, Layers, Percent, Repeat, Scale,
   Sigma, Timer, TrendingDown, TrendingUp, Wallet, Hourglass, Coins, Waves, Ruler, Hash, ScanSearch, Skull, TriangleAlert, Sparkles, CircleCheck, Trophy, ArrowDownUp, Target, Table2,
-  type LucideIcon,
 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import type { BacktestResult } from '../../api/client'
-import { Card, ChartCard, Icon, SampleBadge, Section, StatCard, StatGrid, TableCard, WarningList, type StatCardProps } from '../../components'
+import { Card, ChartCard, Icon, Notice, SampleBadge, Section, StatCard, StatGrid, TableCard, WarningList, type StatCardProps } from '../../components'
 import type { TableColumn } from '../../gallery/types'
 import { MISSING, fmtRange, metricName, modeName, plainWords, strategyName } from '../../lib/words'
 import { fmtInt, fmtNumber, fmtPct as fmtPercent } from '../../lib/format'
@@ -25,6 +24,9 @@ const fmtSignedPct = (v: Num, d = 1): string => fmtPercent(v, { dp: d, sign: 'al
 /** Drawdowns are positive loss fractions in the API; show them as negative percents. */
 const fmtDd = (v: Num, d = 1): string => fmtPercent(v == null ? v : -v, { dp: d })
 
+/** Costs are a positive fraction in the API; like drawdowns they are a loss, so they show with a minus sign (returns are signed too). */
+const fmtCost = (v: Num): string => fmtPercent(v == null ? v : -v, { dp: 2 })
+
 /** Green for a positive number, red for a negative one, neutral when undefined or zero. */
 const signTone = (v: Num): StatCardProps['tone'] => (v == null || !Number.isFinite(v) || v === 0 ? 'neutral' : v > 0 ? 'gain' : 'loss')
 
@@ -35,18 +37,6 @@ function Tile(p: StatCardProps) {
 
 /** Short full word description of a run for the gallery caption. */
 const runLabel = (r: R) => `${strategyName(r.strategy)} with ${modeName(r.mode)}`
-
-function Group({ title, icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
-  return (
-    <div className="grid min-w-0 gap-2">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-2">
-        <Icon icon={icon} size={14} className="text-muted" />
-        {title}
-      </h3>
-      <StatGrid min={165}>{children}</StatGrid>
-    </div>
-  )
-}
 
 interface MetricEntry extends StatCardProps {
   group: 'Return' | 'Risk' | 'Trades' | 'Overfitting'
@@ -69,7 +59,7 @@ function metricEntries(r: R): MetricEntry[] {
     e('Return', { label: metricName('cagr'), icon: TrendingUp, value: m.cagr, format: fmtSignedPct, tone: signTone(m.cagr), help: H.cagr, countUp: true }, fmtSignedPct(m.cagr)),
     e('Return', { label: metricName('net_return'), icon: Wallet, value: m.net_return, format: fmtSignedPct, tone: signTone(m.net_return), help: H.net_return, countUp: true }, fmtSignedPct(m.net_return)),
     e('Return', { label: metricName('gross_return'), icon: Coins, value: m.gross_return, format: fmtSignedPct, tone: signTone(m.gross_return), help: H.gross_return }, fmtSignedPct(m.gross_return)),
-    e('Return', { label: metricName('total_costs'), icon: Percent, value: m.total_costs, format: (v) => fmtPct(v, 2), help: H.total_costs }, fmtPct(m.total_costs, 2)),
+    e('Return', { label: metricName('total_costs'), icon: Percent, value: m.total_costs, format: fmtCost, help: H.total_costs }, fmtCost(m.total_costs)),
     e('Return', { label: 'Alpha per year', icon: Sparkles, value: m.alpha, format: fmtSignedPct, tone: signTone(m.alpha), help: H.alpha }, fmtSignedPct(m.alpha)),
     e('Return', { label: metricName('beta'), icon: ArrowDownUp, value: m.beta, format: fmtNum, help: H.beta }, fmtNum(m.beta)),
     e('Risk', { label: metricName('volatility'), icon: Activity, value: m.volatility, format: fmtPct, help: H.volatility }, fmtPct(m.volatility)),
@@ -128,21 +118,29 @@ function metricEntries(r: R): MetricEntry[] {
   ]
 }
 
-const GROUP_ICON: Record<MetricEntry['group'], LucideIcon> = { Return: TrendingUp, Risk: ShieldAlert, Trades: Repeat, Overfitting: Microscope }
-const GROUPS: MetricEntry['group'][] = ['Return', 'Risk', 'Trades', 'Overfitting']
+/** The four headline metrics (by label); every other metric stays in the metrics table. */
+const HEADLINE = [metricName('cagr'), metricName('max_drawdown'), metricName('sharpe'), metricName('pbo')]
 
+/** Four headline cards above the full metrics table, plus the notes that go with the overfitting numbers. */
 export function MetricGrid({ r }: { r: R }) {
   const entries = metricEntries(r)
+  const cards = HEADLINE.map((l) => entries.find((x) => x.label === l)).filter((x): x is MetricEntry => x != null)
+  const dsr = entries.find((x) => x.label === metricName('deflated_sharpe'))
+  const trl = entries.find((x) => x.label.startsWith(metricName('min_trl')))
   return (
-    <div className="grid min-w-0 gap-5" data-testid="metric-grid">
-      {GROUPS.map((g) => (
-        <Group key={g} title={g} icon={GROUP_ICON[g]}>
-          {entries.filter((x) => x.group === g).map(({ group: _g, text: _t, ...tile }) => <Tile key={tile.label} {...tile} />)}
-        </Group>
-      ))}
+    <div className="grid min-w-0 gap-4" data-testid="metric-grid">
+      <StatGrid cols={4}>
+        {cards.map(({ group: _g, text: _t, ...tile }) => <Tile key={tile.label} {...tile} />)}
+      </StatGrid>
+      {(dsr?.hint != null || trl?.hint != null) && (
+        <div className="grid gap-1 text-xs text-muted">
+          {dsr?.hint}
+          {trl?.hint}
+        </div>
+      )}
       <details className="text-xs text-muted">
         <summary className="cursor-pointer font-medium">About the trial counts</summary>
-        <ul className="mt-1 list-disc pl-5" data-testid="ntrials-explain">
+        <ul className="mt-1 list-disc pl-4" data-testid="ntrials-explain">
           <li>Request: the number of trials you entered, trials tried elsewhere.</li>
           <li>Logged: distinct configurations the trial log holds for this symbol and strategy ({r.n_trials_logged}).</li>
           <li>Deflated Sharpe count: what the Deflated Sharpe Ratio used ({r.metrics.n_trials}), the larger of the two.</li>
@@ -304,7 +302,7 @@ function Risk({ r }: { r: R }) {
   const keys = sortQuantileKeys(Object.keys(r.drawdown_quantiles))
   return (
     <div data-testid="mc-risk">
-      <StatGrid min={165}>
+      <StatGrid cols={4}>
         <Tile label="Chance of ruin" icon={Skull} value={r.ruin_probability} format={fmtPct} tone={r.ruin_probability ? 'loss' : 'neutral'} help={H.ruin} countUp />
         {keys.map((k) => (
           <Tile key={k} label={`Maximum Drawdown, ${Number(k.slice(1))}th percentile`} icon={TrendingDown} value={r.drawdown_quantiles[k]} format={fmtDd} help={`The ${Number(k.slice(1))}th percentile of the maximum drawdown across simulated paths: ${Number(k.slice(1))} in 100 paths had a smaller worst fall.`} />
@@ -327,19 +325,20 @@ export default function Results({ r }: { r: R }) {
   const metrics = metricsTable(r)
   const folds = foldsTable(r.folds)
   return (
-    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="bt-results">
-      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-5" reveal={false}>
+    <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="bt-results">
+      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-4" reveal={false}>
         {sample && (
-          <div role="alert" data-testid="sample-banner" className="rounded-lg border border-line bg-surface flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warning">
-            <SampleBadge />
-            SAMPLE data: synthetic, not a real market history.
-          </div>
+          <Notice role="alert" tone="warning" testId="sample-banner" icon={TriangleAlert}>
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              <SampleBadge />
+              SAMPLE data: synthetic, not a real market history.
+            </span>
+          </Notice>
         )}
         {r.mode === 'split' && (
-          <div role="alert" data-testid="split-result-warning" className="rounded-lg border border-line bg-surface flex items-start gap-2 px-4 py-3 text-sm font-semibold text-warning">
-            <Icon icon={TriangleAlert} size={16} className="mt-0.5 shrink-0" />
-            <span>⚠ Single train and test split. Least trustworthy: one lucky split proves nothing.</span>
-          </div>
+          <Notice role="alert" tone="warning" testId="split-result-warning" icon={TriangleAlert}>
+            <span className="font-medium">⚠ Single train and test split. Least trustworthy: one lucky split proves nothing.</span>
+          </Notice>
         )}
         <WarningList warnings={warnings} defaultOpen />
         <p className="rounded-lg border border-line bg-surface flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-sm" data-testid="headline-period">
@@ -351,10 +350,10 @@ export default function Results({ r }: { r: R }) {
         </p>
       </Section>
 
-      <Section id="metrics" title="Metrics" icon={BarChart3} className="grid min-w-0 gap-5" reveal={false}>
-        <Card title="Key metrics" level={3} testId="sec-metrics" className="grid min-w-0 gap-4">
+      <Section id="metrics" title="Metrics" icon={BarChart3} className="grid min-w-0 gap-4" reveal={false}>
+        <div data-testid="sec-metrics" className="min-w-0">
           <MetricGrid r={r} />
-        </Card>
+        </div>
         <TableCard
           title="Metrics table"
           icon={Table2}
@@ -367,7 +366,7 @@ export default function Results({ r }: { r: R }) {
         />
       </Section>
 
-      <Section id="performance" title="Performance" icon={TrendingUp} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="performance" title="Performance" icon={TrendingUp} className="grid min-w-0 gap-4" reveal={false}>
         <ChartCard
           title="Equity and drawdown"
           icon={TrendingUp}
@@ -417,7 +416,7 @@ export default function Results({ r }: { r: R }) {
         </ChartCard>
       </Section>
 
-      <Section id="overfitting" title="Overfitting" icon={ScanSearch} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="overfitting" title="Overfitting" icon={ScanSearch} className="grid min-w-0 gap-4" reveal={false}>
         {hasPbo && (
           <ChartCard
             title="Probability of backtest overfitting"
@@ -450,7 +449,7 @@ export default function Results({ r }: { r: R }) {
         )}
       </Section>
 
-      <Section id="simulation" title="Simulation" icon={Skull} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="simulation" title="Simulation" icon={Skull} className="grid min-w-0 gap-4" reveal={false}>
         {hasBands && <BandsCard result={r} origin={origin} />}
         {hasRisk && (
           <Card title="Ruin and drawdown odds" level={3} testId="sec-risk" className="grid min-w-0 gap-4">
@@ -459,7 +458,7 @@ export default function Results({ r }: { r: R }) {
         )}
       </Section>
 
-      <Section id="folds-stress" title="Folds" icon={Layers} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="folds-stress" title="Folds" icon={Layers} className="grid min-w-0 gap-4" reveal={false}>
         {r.folds.length > 0 && (
           <TableCard
             title={`Folds (${r.folds.length})`}

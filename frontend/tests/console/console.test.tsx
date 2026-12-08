@@ -177,7 +177,8 @@ describe('wave helpers', () => {
     expect(screen.getByTestId('wave-progress')).toHaveTextContent('1 of 2 waves done')
     const log = screen.getByTestId('log-row')
     expect(log).toHaveTextContent('2 (log)')
-    expect(log.style.opacity).toBe('0.6')
+    expect(log.style.opacity).toBe('')
+    expect(log.className).toContain('text-ink-2')
     expect(screen.getAllByTestId('wave-row')).toHaveLength(2)
   })
 

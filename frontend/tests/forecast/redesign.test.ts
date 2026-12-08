@@ -126,3 +126,14 @@ describe('model groups', () => {
     expect(makeForecast().series[0].dates).toHaveLength(5)
   })
 })
+
+describe('model colours', () => {
+  it('never use the outcome colours c3 (good), c4 (caution) or c6 (bad)', async () => {
+    const { modelStyle } = await import('../../src/charts/forecast/ForecastCharts')
+    const { readThemeTokens } = await import('../../src/charts/plotTheme')
+    const t = readThemeTokens()
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const reserved = [t.c[2], t.c[3], t.c[5]]
+    for (const n of names) expect(reserved).not.toContain(modelStyle(n, names, t).color)
+  })
+})

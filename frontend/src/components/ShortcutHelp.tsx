@@ -28,7 +28,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
           {SHORTCUTS.map(([k, d]) => (
             <div key={k} className="grid gap-1 sm:grid-cols-[11rem_1fr] sm:gap-3">
               <dt>
-                <kbd className={KBD}>{k}</kbd>
+                <kbd className={`${KBD} inline-flex`}>{k}</kbd>
               </dt>
               <dd className="text-ink-2">{d}</dd>
             </div>

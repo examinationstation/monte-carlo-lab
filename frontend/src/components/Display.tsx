@@ -1,23 +1,7 @@
 import { ChevronDown, TriangleAlert } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Icon } from './icons'
 import { FOCUS } from './styles'
-import { StatCard } from './StatCard'
-
-/** A labelled number (legacy name; same look as StatCard). null / undefined / NaN reads "Not available". */
-export function MetricCard({
-  label,
-  value,
-  help,
-  unit,
-}: {
-  label: string
-  value: ReactNode | number | null | undefined
-  help?: string
-  unit?: string
-}) {
-  return <StatCard testId="metric-card" label={label} value={value} help={help} unit={unit} nativeTitle />
-}
 
 /** The API's statistical warnings. Collapsible; the count is always visible. Renders nothing when empty. */
 export function WarningList({ warnings, defaultOpen }: { warnings: readonly string[] | null | undefined; defaultOpen?: boolean }) {

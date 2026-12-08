@@ -48,26 +48,17 @@ export function Card({
     as,
     props,
     hasHeader && (
-      <div key="head" className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div key="head" className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1 basis-48">
           <div className="flex min-w-0 items-center gap-1">
             {title != null && <H className="text-base font-semibold text-ink">{title}</H>}
             {titleExtras}
           </div>
-          {subtitle != null && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
+          {subtitle != null && <p className="mt-1 text-xs text-muted">{subtitle}</p>}
         </div>
         {actions != null && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>
     ),
     children,
-  )
-}
-
-/** A Card whose children are sections separated by 1 px rules (the simulator's inputs panel). */
-export function Panel({ children, className = '', ...rest }: CardProps) {
-  return (
-    <Card {...rest} className={className}>
-      <div className="grid divide-y divide-line [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">{children}</div>
-    </Card>
   )
 }

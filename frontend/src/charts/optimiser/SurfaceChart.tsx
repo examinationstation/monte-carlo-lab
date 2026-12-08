@@ -80,7 +80,7 @@ export function PboGauge({ pbo }: { pbo: number | null | undefined }) {
   const ok = typeof pbo === 'number' && Number.isFinite(pbo)
   const pct = ok ? Math.max(0, Math.min(1, pbo)) * 100 : 0
   return (
-    <div data-testid="pbo-gauge" aria-label={ok ? `Probability of Backtest Overfitting ${fmtRatio(pbo)}` : 'Probability of Backtest Overfitting not available'} role="img" className="mt-1">
+    <div data-testid="pbo-gauge" aria-label={ok ? `Probability of Backtest Overfitting ${fmtRatio(pbo, 3)}` : 'Probability of Backtest Overfitting not available'} role="img" className="mt-1">
       <div className="relative flex h-2 overflow-visible rounded-sm">
         <span className="h-full rounded-l-sm bg-gain-soft" style={{ width: '20%' }} />
         <span className="h-full bg-warning-soft" style={{ width: '30%' }} />

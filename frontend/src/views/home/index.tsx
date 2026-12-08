@@ -6,8 +6,9 @@ import {
   type Tone,
 } from '../../components'
 import { fmtPct, fmtPrice, fmtProb } from '../../lib/format'
-import { engineName, fmtDate, methodName, modeName, modelName, plainWords, runKindName, runStatusName } from '../../lib/words'
+import { engineName, fmtDate, modelName, plainWords, runKindName, runStatusName } from '../../lib/words'
 import type { ViewId } from '../meta'
+import { methodLabel as historyMethodLabel } from '../history/summary'
 
 /** The latest finished simulation: the newest run in the list with kind simulate and status done, and its stored result. */
 function useLastRun(runs: RunSummary[] | undefined) {
@@ -126,8 +127,8 @@ function Journeys() {
 export function methodLabel(kind: RunSummary['kind'], method: string): string {
   if (kind === 'simulate') return engineName(method)
   if (kind === 'forecast') return method.split(',').map((m) => modelName(m.trim())).join(', ')
-  if (kind === 'backtest') return modeName(method)
-  return methodName(method)
+  // Backtests and searches store compound ids ("mc_signal/walk_forward"): History's label function names each part.
+  return historyMethodLabel(method)
 }
 
 const STATUS_TONE: Record<RunSummary['status'], Tone> = { queued: 'neutral', running: 'accent', done: 'gain', error: 'loss', cancelled: 'warning' }
@@ -148,7 +149,7 @@ function RecentRuns({ runs }: { runs: ReturnType<typeof useRunList> }) {
       title="Recent runs"
       testId="home-recent"
       actions={
-        <a href="#/history" aria-label="Open Run History" className="inline-flex items-center gap-1 text-sm font-medium">
+        <a href="#/history" aria-label="Open Run History" className="inline-flex min-h-8 items-center gap-1 text-sm font-medium">
           See all <Icon icon={ArrowRight} size={14} />
         </a>
       }
@@ -201,7 +202,7 @@ export default function HomeView() {
         actions={
           <>
             <ButtonLink href="#/simulate" variant="primary" icon={Waypoints}>Open Path Fan</ButtonLink>
-            <a href="#/intro" data-testid="tour-link" className="text-sm">New here? Take the tour</a>
+            <a href="#/intro" data-testid="tour-link" className="inline-flex min-h-8 items-center text-sm text-muted">New here? Take the tour</a>
           </>
         }
       />

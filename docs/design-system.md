@@ -26,7 +26,7 @@ Every colour is a CSS custom property in `theme.css`. Dark stays the default (`:
 | `--text-2` | secondary: labels, table body, descriptions | `#454B54` | `#BAC0C8` |
 | `--text-1` | primary: headings, values, body | `#16181D` | `#ECEDEF` |
 
-`--elevated` (legacy) = `var(--surface)`. Popovers differ from cards only by `--shadow-pop`, not by colour.
+Popovers use `--surface` and differ from cards only by `--shadow-pop`, not by colour. (The legacy `--elevated` alias was removed in 13c.)
 
 ### 1.2 Accent (primary action, focus, selection)
 
@@ -51,7 +51,7 @@ Accent is never a page, card or header background and never a decoration. In cha
 | `--loss-soft` | loss chip and error banner background | `#F8E9E9` | `#2C1A19` |
 | `--warning-soft` | warning chip and notice background | `#FAF0E1` | `#2A2115` |
 
-Colour is never the only signal: values carry a sign (`+`, `−`), risk carries a warning icon, gain/loss chips carry an arrow icon. Legacy names map: `--up` = `--gain`, `--down` = `--loss`, `--warn` = `--warning`, `--info` = `--accent`, `--text` = `--text-1`, `--text-dim` = `--text-2`.
+Colour is never the only signal: values carry a sign (`+`, `−`), risk carries a warning icon, gain/loss chips carry an arrow icon. The legacy names (`--up`, `--down`, `--warn`, `--info`, `--text-dim`, `--elevated`) were removed in Wave 13c; use the tokens above.
 
 ### 1.4 Categorical (multi series: engines, assets, regimes, models)
 

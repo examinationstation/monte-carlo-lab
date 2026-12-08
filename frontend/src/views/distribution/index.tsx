@@ -52,8 +52,9 @@ export default function DistributionView() {
     ? Math.abs(vc.varLoss - apiRef.v) * S0 <= binW / 2 && Math.abs(vc.cvarLoss - apiRef.c) * S0 <= binW / 2
     : null
   const touchSet = sim.request.target != null || sim.request.stop != null
-  const c = fmtNumber(confPct, { dp: 1 })
-  const tail = fmtNumber(100 - confPct, { dp: 1 })
+  const pctDp = (v: number) => fmtNumber(v, { dp: Number.isInteger(Math.round(v * 10) / 10) && Math.round(v * 10) % 10 === 0 ? 0 : 1 })
+  const c = pctDp(confPct)
+  const tail = pctDp(100 - confPct)
   const isSample = sim.data.is_sample
   const origin = { symbol: sim.data.symbol, runLabel: `${engineName(sim.engine)}, ${fmtInt(sim.n_paths)} paths, ${sim.horizon_days} days` }
 
@@ -93,19 +94,19 @@ export default function DistributionView() {
                   testId="conf"
                 />
               </div>
-              <output aria-live="polite" data-testid="conf-readout" className="num w-16 shrink-0 pb-1 text-right text-sm font-semibold">{fmtNumber(confPct, { dp: 1 })}%</output>
+              <output aria-live="off" data-testid="conf-readout" className="num w-16 shrink-0 pb-1 text-right text-sm font-semibold">{fmtNumber(confPct, { dp: 1 })}%</output>
             </div>
           </div>
         </FormSection>
         <Advanced persistKey="distribution-form" defaultOpen={touchSet}>
         <FormSection title="Levels" icon={Crosshair} help="Enter prices to read off how likely the simulation ends at or beyond them.">
-          <div className="grid min-w-0 gap-1.5">
+          <div className="grid min-w-0 gap-2">
             <NumberField label="Target price" value={target} onChange={setTarget} min={0} step="any" hint={`Today ${fmtPrice(S0)}`} help="Chance estimates come from the histogram." />
             <div data-testid="p-target" className="text-sm" title="Chance the price ends at or above the target, estimated from the histogram">
               At or above target: <strong className="num text-gain">{fmtPct(probs.pAbove)}</strong>
             </div>
           </div>
-          <div className="grid min-w-0 gap-1.5">
+          <div className="grid min-w-0 gap-2">
             <NumberField label="Stop price" value={stop} onChange={setStop} min={0} step="any" />
             <div data-testid="p-stop" className="text-sm" title="Chance the price ends at or below the stop, estimated from the histogram">
               At or below stop: <strong className="num text-loss">{fmtPct(probs.pBelow)}</strong>
@@ -127,44 +128,36 @@ export default function DistributionView() {
       <Section id="dist-key" title="Key numbers" icon={Scale} reveal={false}>
       <StatGrid>
         <StatCard
-          testId="metric-card" label={`Value at Risk ${c}% price`} value={vc.varPrice} format={(v) => fmtPrice(v)} icon={ShieldAlert} tone="loss"
-          help={`Value at Risk as a price: only ${tail} in 100 simulated paths end below it. Read from the histogram, so approximate.`}
+          testId="metric-card" label={`Value at risk (${c}%)`} value={vc.varLoss} format={(v) => fmtPct(v, { dp: 1 })} icon={TrendingDown} tone="loss"
+          help={`The loss against today's price that only ${tail} in 100 simulated paths do worse than: today's price minus the Value at Risk price, divided by today's price. Positive means a loss, the same sign as the API. Read from the histogram, so approximate.`}
         />
         <StatCard
-          testId="metric-card" label={`Value at Risk ${c}% loss`} value={vc.varLoss} format={(v) => fmtPct(v, { dp: 2 })} icon={TrendingDown} tone="loss"
-          help="The same cut off as a loss against today's price: today's price minus the Value at Risk price, divided by today's price. Positive means a loss, the same sign as the API."
+          testId="metric-card" label={`Expected shortfall (${c}%)`} value={vc.cvarLoss} format={(v) => fmtPct(v, { dp: 1 })} icon={OctagonX} tone="loss"
+          help="The average loss in the worst paths, those at or below the Value at Risk price, as a share of today's price. It shows how deep the bad cases go."
         />
         <StatCard
-          testId="metric-card" label={`Expected Shortfall ${c}% price`} value={vc.cvarPrice} format={(v) => fmtPrice(v)} icon={OctagonX} tone="loss"
-          help="The average end price over the worst paths, those at or below the Value at Risk price. It shows how deep the bad cases go."
-        />
-        <StatCard
-          testId="metric-card" label={`Expected Shortfall ${c}% loss`} value={vc.cvarLoss} format={(v) => fmtPct(v, { dp: 2 })} icon={TrendingDown} tone="loss"
-          help="The average loss in the worst paths, as a share of today's price."
-        />
-        <StatCard
-          label="Median end price" value={sim.stats.median_terminal} format={(v) => fmtPrice(v)} icon={Scale} tone="accent"
+          label="Median end price" value={sim.stats.median_terminal} format={(v) => fmtPrice(v)} icon={Scale}
           help="The middle end price from the simulation: half of the paths finish above it and half below. From all simulated paths."
         />
         <StatCard
-          label="Chance of a gain" value={sim.stats.p_up} format={(v) => fmtPct(v)} icon={TrendingUp} tone="gain"
+          label="Chance of a gain" value={sim.stats.p_up} format={(v) => fmtPct(v)} icon={TrendingUp}
           help="The chance of finishing higher than today: the share of simulated paths that end above the starting price."
         />
       </StatGrid>
       </Section>
 
-      <Section id="dist-histogram" title="Where paths end" icon={ChartColumn} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="dist-histogram" title="Where paths end" icon={ChartColumn} reveal={false} className="grid min-w-0 gap-4">
       <ChartCard
         title="Terminal price distribution"
         subtitle={`${sim.data.symbol} · ${sim.horizon_days} days · ${fmtInt(sim.n_paths)} paths`}
         icon={ChartColumn}
         info="Taller bars mean more paths ended at that price. The dashed line is Value at Risk and the long dashed line is Expected Shortfall. Drag the Value at Risk line to change the confidence level."
-        summary={`Value at Risk ${c}% price ${fmtPrice(vc.varPrice)}, Expected Shortfall ${c}% price ${fmtPrice(vc.cvarPrice)}, today ${fmtPrice(S0)}.`}
+        summary={`Value at risk (${c}%) price ${fmtPrice(vc.varPrice)}, expected shortfall (${c}%) price ${fmtPrice(vc.cvarPrice)}, today ${fmtPrice(S0)}.`}
         galleryOrigin={origin}
         isSample={isSample}
         height={HIST_H}
         testId="panel-distribution"
-        footer={<span data-testid="hist-note">Histogram estimate, bin width {fmtPrice(binW)}</span>}
+        footer={<span data-testid="hist-note">Value at risk price {fmtPrice(vc.varPrice)}, expected shortfall price {fmtPrice(vc.cvarPrice)}. Histogram estimate, bin width {fmtPrice(binW)}</span>}
       >
         {({ height }) => (
           <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden' }}>
@@ -183,11 +176,11 @@ export default function DistributionView() {
       </ChartCard>
 
       <div className="card flex min-w-0 items-start gap-3 text-sm" data-testid="api-reference">
-        <Icon icon={BadgeCheck} size={16} className="mt-0.5 shrink-0 text-accent" />
+        <Icon icon={BadgeCheck} size={16} className="mt-1 shrink-0 text-accent" />
         <div className="min-w-0">
           {apiRef ? (
             <>
-              <strong>API exact:</strong> Value at Risk {apiRef.tag}% {fmtPct(apiRef.v, { dp: 2 })}, Expected Shortfall {apiRef.tag}% {fmtPct(apiRef.c, { dp: 2 })}.{' '}
+              <strong>API exact:</strong> value at risk ({apiRef.tag}%) {fmtPct(apiRef.v, { dp: 1 })}, expected shortfall ({apiRef.tag}%) {fmtPct(apiRef.c, { dp: 1 })}.{' '}
               <span data-testid="agree" className={agree ? 'text-gain' : 'text-warning'} title={`Tolerance plus or minus ${fmtPrice(binW / 2)} (half a bin width)`}>
                 {agree ? 'Histogram agrees within half a bin.' : 'Histogram differs by more than half a bin.'}
               </span>
@@ -200,7 +193,7 @@ export default function DistributionView() {
 
       </Section>
 
-      <Section id="dist-surface" title="Density over time" icon={Mountain} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="dist-surface" title="Density over time" icon={Mountain} reveal={false} className="grid min-w-0 gap-4">
       <ChartCard
         title="Density across horizons"
         icon={Mountain}

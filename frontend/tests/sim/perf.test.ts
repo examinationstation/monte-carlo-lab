@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { buildFanFigure, datesToMs } from '../../src/charts/sim'
+import { buildFanFigure, datesToMs, drawIndices } from '../../src/charts/sim'
 import { readThemeTokens } from '../../src/charts/plotTheme'
 
 /** 500 display paths by 2,521 steps (a 10 year horizon): about 1.26 million points. */
@@ -25,7 +25,7 @@ function bigInput() {
   return { futureDates, quantiles, paths, S0: 100 }
 }
 
-test('building the Paths figure for 500 paths by 2521 steps takes under 50 ms (median of 5 runs after one warm up)', () => {
+test('building the Paths figure for 500 paths by 2521 steps takes under 50 ms and draws at most about 1000 points per path (median of 5 runs after one warm up)', () => {
   const input = bigInput()
   const tokens = readThemeTokens()
   const ms = datesToMs(input.futureDates)
@@ -34,7 +34,7 @@ test('building the Paths figure for 500 paths by 2521 steps takes under 50 ms (m
     const fig = buildFanFigure(input, { webgl: true, tokens, mode: 'paths', ms })
     const dt = performance.now() - t0
     // keep the work observable so it cannot be optimised away
-    expect(fig.data[fig.geometry.pathTrace].x).toHaveLength(PATHS * STEPS + PATHS - 1)
+    expect(fig.data[fig.geometry.pathTrace].x).toHaveLength(PATHS * drawIndices(STEPS).length + PATHS - 1)
     return dt
   }
   run() // warm up

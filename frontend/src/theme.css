@@ -54,7 +54,6 @@
   --hist-bar-alpha: 0.75;
   --hist-below-alpha: 0.75;
   --hist-above-alpha: 0.8;
-  --grid: var(--border);
 
   /* Elevation, scrim */
   --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3);
@@ -194,6 +193,12 @@ input,
 }
 
 :focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  /* The ring appears at once: outline-color is left out of the transitioned properties. */
+  transition-property: color, background-color, border-color, fill, stroke, text-decoration-color;
+}
+.js-plotly-plot .modebar-btn:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

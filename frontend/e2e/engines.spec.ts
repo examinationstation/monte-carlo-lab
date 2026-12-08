@@ -34,10 +34,10 @@ async function openDetails(page: Page) {
 async function setup(page: Page, engine: string, source = 'sample') {
   await page.goto('/#/simulate')
   await openAdvanced(page)
-  await page.getByLabel('Source').selectOption(source)
+  await page.getByLabel('Source', { exact: true }).selectOption(source)
   // engine options come from /engines; wait until the target one is enabled
   await expect(page.locator(`#cb-engine option[value="${engine}"]`)).toBeEnabled()
-  await page.getByLabel('Engine').selectOption(engine)
+  await page.getByLabel('Engine', { exact: true }).selectOption(engine)
 }
 
 const plot = (page: Page, panel?: string): Locator =>
@@ -70,9 +70,9 @@ test('engine picker lists 13 engines; heston disables QMC with a tooltip', async
   await expect(page.locator('#cb-engine option[value="heston"]')).toBeEnabled()
 
   await openAdvanced(page)
-  const qmc = page.getByLabel('Quasi Monte Carlo')
+  const qmc = page.getByLabel('Quasi Monte Carlo', { exact: true })
   await expect(qmc).toBeEnabled() // gbm supports QMC
-  await page.getByLabel('Engine').selectOption('heston')
+  await page.getByLabel('Engine', { exact: true }).selectOption('heston')
   await expect(qmc).toBeDisabled()
   await expect(page.locator('label[title*="quasi Monte Carlo"]')).toHaveCount(1)
 })
@@ -137,7 +137,7 @@ test('copula (sample): 3 assets + portfolio, 2 heatmaps, student t in Model deta
   const c = await traces(corr)
   expect(c.data.filter((t) => t.type === 'heatmap')).toHaveLength(2)
 
-  await page.getByLabel('Family').selectOption('student_t')
+  await page.getByLabel('Family', { exact: true }).selectOption('student_t')
   await run(page, 'copula')
   await openDetails(page)
   const row = page
@@ -178,7 +178,7 @@ test('privacy: every Plotly element has no cloud/Chart Studio/logo', async ({ pa
   }
   expect(await audit()).toBeGreaterThanOrEqual(2)
 
-  await page.getByLabel('Engine').selectOption('hmm')
+  await page.getByLabel('Engine', { exact: true }).selectOption('hmm')
   await run(page, 'hmm')
   await openDetails(page)
   await traces(plot(page, 'regime-chart'))
@@ -212,6 +212,6 @@ test('real-data smoke: garch on SPY via yfinance', async ({ page }) => {
   await setup(page, 'garch', 'yfinance')
   await run(page, 'garch')
   await expect(page.getByTestId('sample-banner')).toHaveCount(0)
-  await expect(page.getByTestId('stat-card').filter({ hasText: /^Value at Risk, 95 Percent/ })).toContainText(/-?\d+(\.\d+)?%/)
+  await expect(page.getByTestId('stat-card').filter({ hasText: /^Value at risk \(95%\)/ })).toContainText(/-?\d+(\.\d+)?%/)
   await traces(plot(page, 'sim-chart').first())
 })

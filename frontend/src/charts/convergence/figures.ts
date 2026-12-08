@@ -89,7 +89,7 @@ export function meanBandFigure(points: ConvPoint[], t: ThemeTokens = readThemeTo
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
     xaxis: { ...base.xaxis, type: 'log', dtick: 1, tickformat: ',d', exponentformat: 'none', title: { text: 'Number of paths', font: { color: t.textDim } } },
-    yaxis: { ...base.yaxis, tickformat: ',.2f', title: { text: 'Mean end price', font: { color: t.textDim } } },
+    yaxis: { ...base.yaxis, tickprefix: '$', tickformat: ',.2f', title: { text: 'Mean end price', font: { color: t.textDim } } },
     uirevision: 'conv-mean',
   }
   return { data, layout }

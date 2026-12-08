@@ -13,7 +13,7 @@ import {
   spread, tailMean, tailStdError, varianceReduction,
   type NamedSeries, type SeedMetric,
 } from '../../charts/convergence/figures'
-import { fmtInt, fmtNumber, fmtPct, fmtRatio } from '../../lib/format'
+import { fmtInt, fmtNumber, fmtPct, fmtPrice, fmtRatio } from '../../lib/format'
 import { MISSING, engineName, metricName } from '../../lib/words'
 import { useSequentialRuns, type RunSpec, type SequentialRuns } from './useSequentialRuns'
 
@@ -177,7 +177,7 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
       <RunStatus runs={runs} label="Comparison" />
       {rows.length > 0 && (
         <StatGrid>
-          <StatCard label="Methods compared" value={rows.length} icon={Layers} tone="accent" help="How many of the three methods ran." />
+          <StatCard label="Methods compared" value={rows.length} icon={Layers} help="How many of the three methods ran." />
           <StatCard
             label="Best variance reduction"
             value={best?.vr ?? null}
@@ -277,10 +277,10 @@ function SeedStability({ base }: { base: SimRequest }) {
         title="Seed sweep"
         icon={Repeat2}
         ariaLabel="Seed stability controls"
-        description={<InfoTip text={`Same request, ${SEED_MIN} to ${SEED_MAX} consecutive seeds from ${base.seed ?? 42}. A large coefficient of variation means the number depends on the seed, not the model.`} />}
+        description={`Same request, ${SEED_MIN} to ${SEED_MAX} consecutive seeds from ${base.seed ?? 42}. A large coefficient of variation means the number depends on the seed, not the model.`}
         onSubmit={() => void runs.start(specs)}
         actions={
-          <Button type="submit" variant="primary" icon={Play} disabled={running || specs.length === 0} loading={running}>
+          <Button type="submit" variant="secondary" icon={Play} disabled={running || specs.length === 0} loading={running}>
             Run seed sweep
           </Button>
         }
@@ -294,7 +294,7 @@ function SeedStability({ base }: { base: SimRequest }) {
       {done.length > 0 && (
         <>
           <StatGrid>
-            <StatCard label="Seeds run" value={done.length} icon={Repeat2} tone="accent" countUp help="How many seeds finished." />
+            <StatCard label="Seeds run" value={done.length} icon={Repeat2} countUp help="How many seeds finished." />
             <StatCard
               label="Least stable metric"
               value={worst?.m.label ?? null}
@@ -348,7 +348,7 @@ export default function ConvergenceView() {
   const engines = useEngines()
   if (!lastSim) {
     return (
-      <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <PageHeader view="convergence" />
         <EmptyState
           icon={Layers}
@@ -370,18 +370,17 @@ export default function ConvergenceView() {
     <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="convergence-view">
       <PageHeader view="convergence" chips={lastSim.data.is_sample ? <SampleBadge /> : undefined} />
       {lastSim.data.is_sample && <SampleBanner />}
-      <Section id="convergence-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="convergence-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-4">
       {conv.length > 0 && (
         <StatGrid>
-          <StatCard label="Paths simulated" value={lastN} icon={Layers} tone="accent" countUp format={(v) => fmtInt(v)} help={HELP.paths} />
-          <StatCard label="Mean terminal price" value={mean} icon={Target} format={(v) => fmtNumber(v, { dp: 2 })} help={HELP.mean} />
-          <StatCard label="Standard error" value={se} icon={Ruler} tone="accent" format={(v) => fmtNumber(v, { dp: 4 })} help={HELP.se} />
+          <StatCard label="Paths simulated" value={lastN} icon={Layers} countUp format={(v) => fmtInt(v)} help={HELP.paths} />
+          <StatCard label="Mean terminal price" value={mean} icon={Target} format={(v) => fmtPrice(v)} help={HELP.mean} />
+          <StatCard label="Standard error" value={se} icon={Ruler} format={(v) => fmtNumber(v, { dp: 2 })} help={HELP.se} />
           <StatCard
             label="Relative standard error"
             value={se !== null && mean ? (se / Math.abs(mean)) * 100 : null}
             format={(v) => fmtNumber(v, { dp: 3 }) + '%'}
             icon={Gauge}
-            tone={se !== null && mean && se / Math.abs(mean) < 0.01 ? 'gain' : 'warning'}
             help={HELP.rel}
           />
         </StatGrid>
