@@ -197,7 +197,7 @@ export function BacktestForm({
           <ModePicker modes={modes} value={form.mode} onChange={pickMode} />
         </div>
         {form.mode === 'split' && (
-          <p role="alert" className="glass px-3 py-2 text-sm font-semibold text-warn" style={FULL} data-testid="split-warning">
+          <p role="alert" className="rounded-lg border border-line bg-warning-soft px-3 py-2 text-sm font-semibold text-warning" style={FULL} data-testid="split-warning">
             <span aria-hidden="true">{'⚠ '}</span>
             {(mode?.description && plainWords(mode.description, false)) || 'Single train and test split. Least trustworthy: one lucky split proves nothing.'}
           </p>

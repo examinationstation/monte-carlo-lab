@@ -1,6 +1,7 @@
 import type { PlotSpec } from '../usePlotly'
-import { MISSING, fmtDate, modelName } from '../../lib/words'
-import { plotBaseLayout, readThemeTokens, sceneLayout, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
+import { MISSING } from '../../lib/words'
+import { fmtNumber } from '../../lib/format'
+import { crosshairX, fanColors, plotBaseLayout, readThemeTokens, type ThemeTokens } from '../plotTheme'
 import type { Series } from './helpers'
 
 /**
@@ -55,7 +56,7 @@ export function fanSummary(model: string, grid: FanGrid | null): string {
   if (!grid) return `Quantile fan for ${model}: no data.`
   const w = bandWidths(grid)
   const last = grid.steps.length - 1
-  const f = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : MISSING)
+  const f = (v: number) => (Number.isFinite(v) ? fmtNumber(v, { dp: 2 }) : MISSING)
   return (
     `Quantile fan for ${model} over ${grid.steps.length} trading days. ` +
     `At day ${grid.steps[last]} the 5% to 95% range is ${f(grid.z[0][last])} to ${f(grid.z[grid.z.length - 1][last])}, ` +
@@ -63,64 +64,28 @@ export function fanSummary(model: string, grid: FanGrid | null): string {
   )
 }
 
-export function quantileFan3dFigure(model: string, grid: FanGrid | null, t: ThemeTokens = readThemeTokens()): PlotSpec | null {
-  if (!grid) return null
-  const base = plotBaseLayout(t)
-  const s = sceneLayout(t)
-  const point = grid.z[2]
-  const text = grid.dates.map((d) => fmtDate(d.slice(0, 10), 'short'))
-  return {
-    data: [
-      {
-        type: 'surface', name: modelName(model), x: grid.steps, y: grid.levels, z: grid.z,
-        colorscale: sequentialScale(t), showscale: false, opacity: 0.94, ...surfaceLighting(t),
-        customdata: grid.levels.map(() => text),
-        hovertemplate: 'Day %{x} (%{customdata})<br>Level %{y:.0%}<br>Price %{z:,.2f}<extra></extra>',
-        contours: { z: { show: true, usecolormap: true, project: { z: true } } },
-      },
-      {
-        type: 'scatter3d', mode: 'lines+markers', name: 'point forecast', x: grid.steps, y: grid.steps.map(() => 0.5), z: point,
-        line: { color: t.text, width: 5 }, marker: { color: t.text, size: 3 },
-        hovertemplate: 'Day %{x}<br>Point %{z:,.2f}<extra></extra>',
-      },
-    ],
-    layout: {
-      ...base, autosize: true, showlegend: false, margin: { l: 0, r: 0, t: 8, b: 0 },
-      scene: {
-        ...s,
-        xaxis: { ...s.xaxis, title: { ...s.xaxis.title, text: 'Horizon in trading days' }, dtick: 1 },
-        yaxis: { ...s.yaxis, title: { ...s.yaxis.title, text: 'Quantile level' }, tickvals: grid.levels, ticktext: grid.labels },
-        zaxis: { ...s.zaxis, title: { ...s.zaxis.title, text: 'Forecast price' } },
-        aspectmode: 'manual', aspectratio: { x: 1.5, y: 1, z: 0.9 },
-      },
-      uirevision: `fan3d-${model}`,
-    },
-  }
-}
-
 export function quantileFan2dFigure(model: string, grid: FanGrid | null, t: ThemeTokens = readThemeTokens()): PlotSpec | null {
   if (!grid) return null
   const base = plotBaseLayout(t)
-  const color = t.c[0]
+  const fc = fanColors(t)
   const dates = grid.dates
   const line = (name: string, y: number[], extra: Record<string, unknown> = {}) => ({
-    type: 'scatter', mode: 'lines', name, x: dates, y, legendgroup: name, hoverinfo: 'skip', showlegend: false,
-    line: { width: 0.8, color: withAlpha(color, 0.7) }, ...extra,
+    type: 'scatter', mode: 'lines', name, x: dates, y, legendgroup: name, hoverinfo: 'skip', showlegend: false, line: { width: 0 }, ...extra,
   })
   return {
     data: [
       line('95%', grid.z[4]),
-      line('5%', grid.z[0], { fill: 'tonexty', fillcolor: withAlpha(color, 0.22) }),
-      line('75%', grid.z[3], { line: { width: 0, color } }),
-      line('25%', grid.z[1], { fill: 'tonexty', fillcolor: withAlpha(color, 0.4), line: { width: 0, color } }),
+      line('5%', grid.z[0], { fill: 'tonexty', fillcolor: fc.outer }),
+      line('75%', grid.z[3]),
+      line('25%', grid.z[1], { fill: 'tonexty', fillcolor: fc.inner }),
       {
-        type: 'scatter', mode: 'lines+markers', name: 'point forecast', x: dates, y: grid.z[2], line: { color, width: 2.5 }, marker: { color, size: 4 },
+        type: 'scatter', mode: 'lines', name: 'point forecast', x: dates, y: grid.z[2], line: { color: fc.median, width: 2 },
         hovertemplate: 'Point %{y:,.2f}<extra></extra>',
       },
     ],
     layout: {
       ...base, autosize: true, showlegend: false, hovermode: 'x unified', margin: { l: 64, r: 24, t: 24, b: 48 },
-      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', hoverformat: '%d %B %Y' },
       yaxis: { ...base.yaxis, title: { text: 'Forecast price', font: { color: t.textDim } } },
       uirevision: `fan2d-${model}`,
     },

@@ -20,9 +20,20 @@ it('EmptyState shows its title and one action', () => {
   expect(go).toHaveBeenCalled()
 })
 
-it('Button carries the press class', () => {
-  render(<Button>Go</Button>)
-  expect(screen.getByRole('button', { name: 'Go' }).className).toContain('press')
+it('Button is flat: colour changes only, no press or lift effect, and the variants map to tokens', () => {
+  render(
+    <>
+      <Button variant="primary">Go</Button>
+      <Button variant="secondary">Two</Button>
+      <Button variant="danger">Three</Button>
+    </>,
+  )
+  const go = screen.getByRole('button', { name: 'Go' })
+  expect(go.className).not.toMatch(/press|lift|translate|scale/)
+  expect(go.className).toContain('bg-accent')
+  expect(go.className).toContain('text-on-accent')
+  expect(screen.getByRole('button', { name: 'Two' }).className).toContain('border-control')
+  expect(screen.getByRole('button', { name: 'Three' }).className).toContain('text-loss')
 })
 
 it('PageHeader renders one h1 and the Research only pill once', () => {

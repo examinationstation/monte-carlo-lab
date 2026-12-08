@@ -1,6 +1,7 @@
 import type { Forecast } from '../../api/client'
+import { fmtNumber, fmtPct } from '../../lib/format'
 import { MISSING, modelName } from '../../lib/words'
-import { fullTokens, plotBaseLayout, readThemeTokens, sceneLayout, withAlpha, type ThemeTokens } from '../plotTheme'
+import { categorical, fullTokens, plotBaseLayout, readThemeTokens, withAlpha, type ThemeTokens } from '../plotTheme'
 import type { PlotSpec } from '../usePlotly'
 
 /** Nominal coverage of the 90% interval the API reports as `coverage90`. */
@@ -25,14 +26,13 @@ export function modelFamily(model: string): Family {
   return FAMILY_OF[key] ?? 'Other'
 }
 
-/** Family colour from the categorical palette (colour-blind safe), so a family keeps one colour in every chart. */
+/** Family colour from the categorical tokens, so a family keeps one colour in every chart. Baseline is the neutral text colour. */
 export function familyColor(f: Family, t: ThemeTokens): string {
-  const full = fullTokens(t)
-  if (f === 'Baseline') return full.textDim
+  if (f === 'Baseline') return fullTokens(t).textDim
   const idx: Record<Exclude<Family, 'Baseline'>, number> = {
     'Diffusion and jumps': 1, 'GARCH volatility': 0, Resampling: 2, 'Regime switching': 5, 'Levy processes': 6, Other: 4,
   }
-  return full.c[idx[f]] ?? full.c[0]
+  return categorical(t, idx[f])
 }
 
 /** |coverage - nominal|: 0 is perfectly calibrated, bigger is worse (in either direction). */
@@ -91,76 +91,34 @@ export function calibrationPoints(fc: Pick<Forecast, 'scores' | 'series'>): CalP
   return out
 }
 
-/** The 3D view needs a band width on at least two points (otherwise the z axis says nothing). */
-export function has3d(points: CalPoint[]): boolean {
-  return points.filter((p) => p.bandWidth !== null).length >= 2
-}
-
 export function calibrationSummary(points: CalPoint[]): string {
   if (points.length === 0) return 'No scored models.'
   const best = points.reduce((a, b) => (b.crps < a.crps ? b : a))
-  return `${points.length} models scored. Lowest Continuous Ranked Probability Score ${best.crps.toFixed(4)} (${modelName(best.model)}), coverage error ${(best.covErr * 100).toFixed(1)} points.`
+  return `${points.length} models scored. Lowest Continuous Ranked Probability Score ${fmtNumber(best.crps, { dp: 4 })} (${modelName(best.model)}), coverage error ${fmtNumber(best.covErr * 100, { dp: 1 })} points.`
 }
 
-const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`
-
 /**
- * 2D: CRPS (x) against coverage error (y), marker size by band width.
- * 3D: CRPS (x), coverage error (y), band width (z), labelled points coloured by engine family.
- * `webgl: false` always draws the 2D version.
+ * 2D scatter: Continuous Ranked Probability Score (x) against coverage error (y), marker size by 90% band width,
+ * one trace per engine family, coloured with the family token.
  */
-export function calibrationFigure(points: CalPoint[], opts: { mode: '2d' | '3d'; webgl: boolean }, tokens: ThemeTokens = readThemeTokens()): PlotSpec | null {
+export function calibrationFigure(points: CalPoint[], tokens: ThemeTokens = readThemeTokens()): PlotSpec | null {
   if (points.length === 0) return null
   const t = fullTokens(tokens)
   const base = plotBaseLayout(t)
-  const threeD = opts.mode === '3d' && opts.webgl && has3d(points)
   const families = FAMILIES.filter((f) => points.some((p) => p.family === f))
-  const dim = (c: string) => withAlpha(c, 0.9)
   const widths = points.map((p) => p.bandWidth).filter((w): w is number => w !== null)
   const wMax = widths.length ? Math.max(...widths) : 0
-
-  if (threeD) {
-    const data = families.map((f) => {
-      const ps = points.filter((p) => p.family === f && p.bandWidth !== null)
-      return {
-        type: 'scatter3d', mode: 'markers+text', name: f, legendgroup: f,
-        x: ps.map((p) => p.crps), y: ps.map((p) => p.covErr * 100), z: ps.map((p) => (p.bandWidth as number) * 100),
-        text: ps.map((p) => modelName(p.model)), textposition: 'top center', textfont: { color: t.text, size: 11, family: t.fontSans },
-        marker: { size: 8, color: familyColor(f, t), opacity: 0.95, line: { color: t.text, width: 1 } },
-        customdata: ps.map((p) => [p.coverage * 100, p.nOrigins]),
-        hovertemplate: '<b>%{text}</b><br>Score %{x:.4f}<br>coverage error %{y:.1f} points (coverage %{customdata[0]:.0f}%)<br>band width %{z:.1f}% of forecast<br>based on %{customdata[1]} forecast origins<extra></extra>',
-      }
-    }).filter((d) => d.x.length > 0)
-    const sc = sceneLayout(t)
-    const title = (text: string, ax: object) => ({ ...ax, title: { ...(ax as { title: object }).title, text } })
-    return {
-      data,
-      layout: {
-        ...base, autosize: true, showlegend: true,
-        legend: { ...base.legend, orientation: 'h', x: 0, y: 0 },
-        margin: { l: 0, r: 0, t: 8, b: 0 },
-        scene: {
-          ...sc,
-          xaxis: title('Continuous Ranked Probability Score, lower is better', sc.xaxis),
-          yaxis: title('Coverage error (points off 90%)', sc.yaxis),
-          zaxis: title('90% band width (% of forecast)', sc.zaxis),
-        },
-        uirevision: 'compare-cal-3d',
-      },
-    }
-  }
-
   const data = families.map((f) => {
     const ps = points.filter((p) => p.family === f)
     return {
       type: 'scatter', mode: 'markers+text', name: f, legendgroup: f,
       x: ps.map((p) => p.crps), y: ps.map((p) => p.covErr * 100),
-      text: ps.map((p) => modelName(p.model)), textposition: 'top center', textfont: { color: t.textDim, size: 11 },
+      text: ps.map((p) => modelName(p.model)), textposition: 'top center', textfont: { color: t.textDim, size: 12 },
       marker: {
-        color: dim(familyColor(f, t)), line: { color: t.text, width: 1 },
+        color: withAlpha(familyColor(f, t), 0.9), line: { color: t.borderStrong, width: 1 },
         size: ps.map((p) => (p.bandWidth !== null && wMax > 0 ? 10 + 22 * (p.bandWidth / wMax) : 14)),
       },
-      customdata: ps.map((p) => [p.coverage * 100, p.nOrigins, p.bandWidth === null ? MISSING : pct1(p.bandWidth)]),
+      customdata: ps.map((p) => [p.coverage * 100, p.nOrigins, p.bandWidth === null ? MISSING : fmtPct(p.bandWidth)]),
       hovertemplate: '<b>%{text}</b><br>Score %{x:.4f}<br>coverage error %{y:.1f} points (coverage %{customdata[0]:.0f}%)<br>band width %{customdata[2]}<br>based on %{customdata[1]} forecast origins<extra></extra>',
     }
   })
@@ -172,7 +130,7 @@ export function calibrationFigure(points: CalPoint[], opts: { mode: '2d' | '3d';
       margin: { l: 64, r: 24, t: 24, b: 56 },
       xaxis: { ...base.xaxis, title: { text: 'Continuous Ranked Probability Score, lower is better', font: { color: t.textDim } }, rangemode: 'tozero' },
       yaxis: { ...base.yaxis, title: { text: 'Coverage error (points off 90%)', font: { color: t.textDim } }, rangemode: 'tozero' },
-      uirevision: 'compare-cal-2d',
+      uirevision: 'compare-cal',
     },
   }
 }

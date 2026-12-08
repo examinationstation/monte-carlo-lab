@@ -55,20 +55,33 @@ describe('A5-4 EngineParams keeps the true fit', () => {
 })
 
 describe('A5-7 horizon box', () => {
-  it('can be cleared while typing, and an out of range value shows an inline error instead of clamping', () => {
+  it('can be cleared while typing (error, last value kept), and an out of range value clamps on commit', () => {
     render(<SimForm onRun={() => {}} running={false} />)
-    const box = screen.getByLabelText('Horizon (days)') as HTMLInputElement
+    const box = screen.getByRole('spinbutton', { name: 'Horizon' }) as HTMLInputElement
+    expect(box).toHaveAttribute('id', 'cb-horizon')
     fireEvent.change(box, { target: { value: '' } })
     expect(box.value).toBe('')
-    expect(screen.getByText(/whole number of days from 1 to 2,520/)).toBeInTheDocument()
+    expect(screen.getByText('Enter a number.')).toBeInTheDocument()
+    expect(useSimStore.getState().horizon).toBe(252)
+    fireEvent.blur(box)
+    expect(box.value).toBe('252') // the last valid value is back on screen
     fireEvent.change(box, { target: { value: '3000' } })
     expect(box.value).toBe('3000')
-    expect(screen.getByText(/whole number of days from 1 to 2,520/)).toBeInTheDocument()
-    expect(useSimStore.getState().horizon).toBe(252)
-    expect(screen.getByRole('button', { name: 'Run' })).toBeDisabled()
+    expect(useSimStore.getState().horizon).toBe(252) // not valid yet, so nothing reaches the store
+    fireEvent.blur(box)
+    expect(useSimStore.getState().horizon).toBe(2520) // clamped to the API maximum on commit
+    expect(box.value).toBe('2520')
     fireEvent.change(box, { target: { value: '90' } })
+    fireEvent.blur(box)
     expect(useSimStore.getState().horizon).toBe(90)
     expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled()
+  })
+  it('the 1Y 3Y 5Y 10Y marks set 252, 756, 1260 and 2520 days', () => {
+    render(<SimForm onRun={() => {}} running={false} />)
+    for (const [label, days] of [['3Y', 756], ['5Y', 1260], ['10Y', 2520], ['1Y', 252]] as const) {
+      fireEvent.click(screen.getByRole('button', { name: label }))
+      expect(useSimStore.getState().horizon).toBe(days)
+    }
   })
 })
 

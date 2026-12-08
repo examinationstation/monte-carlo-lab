@@ -4,14 +4,14 @@ import { downloadText } from '../../charts/common'
 import { ApiError } from '../../api/client'
 import { Button, Icon, TableCard } from '../../components'
 import type { TableColumn } from '../../gallery/types'
-import { MISSING, minus } from '../../lib/words'
+import { MISSING } from '../../lib/words'
 import { paramLabel } from '../backtest/catalog'
-import { fetchTrialMatrixCsv, normaliseTrials, paramKeys, trialsCsv } from './trials'
+import { fetchTrialMatrixCsv, fmtParam, normaliseTrials, paramKeys, trialsCsv } from './trials'
 
 const PAGE = 20
 /** The gallery keeps the best trials, not every one of thousands. */
 const GALLERY_ROWS = 50
-const show = (v: unknown) => (typeof v === 'number' ? minus(String(+v.toPrecision(6))) : String(v))
+const show = fmtParam
 
 export function TrialsTable({
   trials, runId, isSample, origin,

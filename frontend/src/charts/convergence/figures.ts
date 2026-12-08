@@ -1,4 +1,4 @@
-import { plotBaseLayout, readThemeTokens, withAlpha, type ThemeTokens } from '../plotTheme'
+import { categorical, dashFor, plotBaseLayout, readThemeTokens, withAlpha, type ThemeTokens } from '../plotTheme'
 import { rowsToCsv } from '../common'
 import type { PlotSpec } from '../usePlotly'
 
@@ -105,11 +105,9 @@ export function compareFigure(series: NamedSeries[], t: ThemeTokens = readThemeT
   const withData = series.map((s) => ({ ...s, points: usable(s.points) })).filter((s) => s.points.length > 0)
   if (withData.length === 0) return null
   const base = plotBaseLayout(t)
-  const colors = [t.c[1], t.c[0], t.c[2], t.c[4]]
-  const dashes = ['solid', 'dash', 'dot', 'dashdot']
   const data = withData.map((s, i) => ({
     type: 'scatter', mode: 'lines+markers', name: s.name, x: s.points.map((p) => p.n), y: s.points.map((p) => p.std_error),
-    line: { color: colors[i % colors.length], width: 2, dash: dashes[i % dashes.length] }, marker: { size: 5 },
+    line: { color: categorical(t, i), width: 2, dash: dashFor(i) }, marker: { size: 5 },
     hovertemplate: `${s.name}: paths %{x:,}, standard error %{y:.4g}<extra></extra>`,
   }))
   const layout = {

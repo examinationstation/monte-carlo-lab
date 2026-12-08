@@ -1,5 +1,5 @@
 import { usePlotly, type PlotSpec } from './usePlotly'
-import { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha } from './plotTheme'
+import { crosshairX, hoverLabel, plotBaseLayout, readThemeTokens, useThemeVersion } from './plotTheme'
 import { ALIGNED_MARGIN, PlotFrame, bandTraces, rowsToCsv, sortQuantileKeys } from './common'
 
 export interface VolFanProps {
@@ -22,12 +22,13 @@ export function volFanFigure(p: VolFanProps): PlotSpec | null {
     layout: {
       ...base,
       autosize: true,
-      hovermode: 'x unified',
+      hovermode: 'x',
+      hoverlabel: hoverLabel(t),
       showlegend: false,
       margin: ALIGNED_MARGIN,
-      title: { text: 'Volatility as a yearly figure', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
-      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y', automargin: false, ...(p.xRange ? { range: p.xRange } : {}) },
-      yaxis: { ...base.yaxis, automargin: false, ticksuffix: '%', tickformat: '.0f', rangemode: 'tozero', gridcolor: withAlpha(t.text, 0.08) },
+      title: { text: 'Volatility as a yearly figure', font: { color: t.textDim, size: 12, family: t.fontSans }, x: 0.02, xanchor: 'left' },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', hoverformat: '%d %B %Y', automargin: false, ...(p.xRange ? { range: p.xRange } : {}) },
+      yaxis: { ...base.yaxis, automargin: false, ticksuffix: '%', tickformat: '.0f', rangemode: 'tozero' },
       uirevision: 'vol',
     },
   }

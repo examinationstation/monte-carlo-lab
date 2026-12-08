@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Icon } from '../icons'
+import { FOCUS } from '../styles'
 
 const PREFIX = 'omega-adv:'
 
@@ -49,31 +50,21 @@ export function Advanced({ title = 'Advanced', hint, persistKey, defaultOpen = f
       return !o
     })
   return (
-    <div className={`drawer ${className}`} data-advanced={open ? 'open' : 'closed'}>
+    <div className={`rounded-lg border border-line bg-surface ${className}`} data-advanced={open ? 'open' : 'closed'}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panel}
         onClick={toggle}
-        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[inherit] border-0 bg-transparent px-3.5 text-left text-sm font-medium text-ink hover:bg-hover"
+        className={`flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-3 text-left text-sm font-medium text-ink hover:bg-surface-2 ${FOCUS}`}
       >
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-hover">
-          <Icon icon={ChevronDown} size={15} className={`text-accent transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-        </span>
+        <Icon icon={ChevronDown} size={16} className={`shrink-0 text-muted ${open ? 'rotate-180' : ''}`} />
         <span>{title}</span>
         {hint != null && <span className="min-w-0 truncate text-xs font-normal text-muted">{hint}</span>}
       </button>
-      {/* The drawer slides open inside its plate (grid rows 0fr to 1fr, a keyframe animation). The children stay mounted; closed, the panel is hidden. */}
-      <div className="drawer-grid" data-open={open}>
-        <div className="drawer-inner">
-          <div
-            id={panel}
-            hidden={!open}
-            className="grid min-w-0 gap-5 border-t border-dashed border-line-strong p-3.5"
-          >
-            {children}
-          </div>
-        </div>
+      {/* The children stay mounted; closed, the panel is hidden. */}
+      <div id={panel} hidden={!open} className="grid min-w-0 gap-4 border-0 border-t border-solid border-line p-3">
+        {children}
       </div>
     </div>
   )

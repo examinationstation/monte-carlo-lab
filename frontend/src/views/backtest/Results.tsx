@@ -5,9 +5,10 @@ import {
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { BacktestResult } from '../../api/client'
-import { ChartCard, Icon, Plate, SampleBadge, Section, StatGrid, StatTile, TableCard, WarningList, type StatTileProps } from '../../components'
+import { Card, ChartCard, Icon, SampleBadge, Section, StatCard, StatGrid, TableCard, WarningList, type StatCardProps } from '../../components'
 import type { TableColumn } from '../../gallery/types'
-import { MISSING, fmtRange, metricName, minus, modeName, plainWords, strategyName } from '../../lib/words'
+import { MISSING, fmtRange, metricName, modeName, plainWords, strategyName } from '../../lib/words'
+import { fmtInt, fmtNumber, fmtPct as fmtPercent } from '../../lib/format'
 import {
   BandsCard, CandleChart, EquityChart, MonthlyHeatmap, PboGauge, PboHistogram, RollingSharpeChart, SharpeDistribution,
 } from '../../charts/backtest/BacktestCharts'
@@ -18,30 +19,28 @@ import { METRIC_HELP as H, N_TRIALS_HELP, paramLabel } from './catalog'
 type R = BacktestResult
 type Num = number | null | undefined
 
-export const fmtNum = (v: Num, d = 2): string => (v == null || !Number.isFinite(v) ? MISSING : minus(v.toFixed(d)))
-export const fmtPct = (v: Num, d = 1): string => (v == null || !Number.isFinite(v) ? MISSING : minus(`${(v * 100).toFixed(d)}%`))
-export const fmtSignedPct = (v: Num, d = 1): string => (v == null || !Number.isFinite(v) ? MISSING : `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(d)}%`)
+const fmtNum = (v: Num, d = 2): string => fmtNumber(v, { dp: d })
+const fmtPct = (v: Num, d = 1): string => fmtPercent(v, { dp: d })
+const fmtSignedPct = (v: Num, d = 1): string => fmtPercent(v, { dp: d, sign: 'always' })
 /** Drawdowns are positive loss fractions in the API; show them as negative percents. */
-export const fmtDd = (v: Num, d = 1): string => (v == null || !Number.isFinite(v) ? MISSING : v === 0 ? '0.0%' : `−${(v * 100).toFixed(d)}%`)
+const fmtDd = (v: Num, d = 1): string => fmtPercent(v == null ? v : -v, { dp: d })
 
 /** Green for a positive number, red for a negative one, neutral when undefined or zero. */
-const signTone = (v: Num): StatTileProps['tone'] => (v == null || !Number.isFinite(v) || v === 0 ? 'neutral' : v > 0 ? 'up' : 'down')
+const signTone = (v: Num): StatCardProps['tone'] => (v == null || !Number.isFinite(v) || v === 0 ? 'neutral' : v > 0 ? 'gain' : 'loss')
 
 /** A metric tile (kept on the legacy `metric-card` test id). */
-function Tile(p: StatTileProps) {
-  return <StatTile testId="metric-card" {...p} />
+function Tile(p: StatCardProps) {
+  return <StatCard testId="metric-card" {...p} />
 }
 
 /** Short full word description of a run for the gallery caption. */
 const runLabel = (r: R) => `${strategyName(r.strategy)} with ${modeName(r.mode)}`
 
-const FACE = 'grid min-w-0 gap-4 !p-4 !pt-8 sm:!p-5 sm:!pt-9'
-
 function Group({ title, icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
   return (
-    <div className="grid min-w-0 gap-2.5">
-      <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
-        <Icon icon={icon} size={14} className="text-accent" />
+    <div className="grid min-w-0 gap-2">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-2">
+        <Icon icon={icon} size={14} className="text-muted" />
         {title}
       </h3>
       <StatGrid min={165}>{children}</StatGrid>
@@ -49,7 +48,7 @@ function Group({ title, icon, children }: { title: string; icon: LucideIcon; chi
   )
 }
 
-interface MetricEntry extends StatTileProps {
+interface MetricEntry extends StatCardProps {
   group: 'Return' | 'Risk' | 'Trades' | 'Overfitting'
   /** The text shown for the value (also what the metrics table keeps). */
   text: string
@@ -62,9 +61,9 @@ function metricEntries(r: R): MetricEntry[] {
   const minTrl = m.min_track_record_length
   const minTrlOk = minTrl != null && Number.isFinite(minTrl)
   const trlShort = minTrlOk && minTrl > m.n_obs
-  const probTone = (v: Num): StatTileProps['tone'] => (v == null || !Number.isFinite(v) ? 'neutral' : v >= 0.95 ? 'up' : v < 0.5 ? 'warn' : 'neutral')
+  const probTone = (v: Num): StatCardProps['tone'] => (v == null || !Number.isFinite(v) ? 'neutral' : v >= 0.95 ? 'gain' : v < 0.5 ? 'warning' : 'neutral')
   const pbo = pboZone(m.pbo)
-  const e = (group: MetricEntry['group'], p: StatTileProps, text: string): MetricEntry => ({ group, ...p, text })
+  const e = (group: MetricEntry['group'], p: StatCardProps, text: string): MetricEntry => ({ group, ...p, text })
   const numText = (v: Num, f: (n: number) => string) => (v == null || !Number.isFinite(v) ? MISSING : f(v))
   return [
     e('Return', { label: metricName('cagr'), icon: TrendingUp, value: m.cagr, format: fmtSignedPct, tone: signTone(m.cagr), help: H.cagr, countUp: true }, fmtSignedPct(m.cagr)),
@@ -77,12 +76,12 @@ function metricEntries(r: R): MetricEntry[] {
     e('Risk', { label: metricName('sharpe'), icon: Gauge, value: m.sharpe, format: fmtNum, tone: signTone(m.sharpe), help: H.sharpe, countUp: true }, fmtNum(m.sharpe)),
     e('Risk', { label: metricName('sortino'), icon: Gauge, value: m.sortino, format: fmtNum, help: H.sortino }, fmtNum(m.sortino)),
     e('Risk', { label: metricName('calmar'), icon: Scale, value: m.calmar, format: fmtNum, help: H.calmar }, fmtNum(m.calmar)),
-    e('Risk', { label: metricName('max_drawdown'), icon: TrendingDown, value: m.max_drawdown == null ? null : m.max_drawdown, format: fmtDd, tone: m.max_drawdown ? 'down' : 'neutral', help: H.max_drawdown, countUp: true }, fmtDd(m.max_drawdown)),
+    e('Risk', { label: metricName('max_drawdown'), icon: TrendingDown, value: m.max_drawdown == null ? null : m.max_drawdown, format: fmtDd, tone: m.max_drawdown ? 'loss' : 'neutral', help: H.max_drawdown, countUp: true }, fmtDd(m.max_drawdown)),
     e('Risk', { label: metricName('max_dd_duration'), icon: Hourglass, value: m.max_drawdown_duration_days, unit: 'days', help: H.max_dd_duration }, numText(m.max_drawdown_duration_days, (v) => `${v} days`)),
     e('Risk', { label: metricName('ulcer_index'), icon: Waves, value: m.ulcer_index, format: (v) => fmtNum(v, 3), help: H.ulcer_index }, fmtNum(m.ulcer_index, 3)),
     e('Risk', { label: metricName('skew'), icon: Ruler, value: m.skew, format: fmtNum, help: H.skew }, fmtNum(m.skew)),
     e('Risk', { label: metricName('kurtosis'), icon: Sigma, value: m.kurtosis, format: fmtNum, help: H.kurtosis }, fmtNum(m.kurtosis)),
-    e('Trades', { label: metricName('trades'), icon: Hash, value: m.n_trades, help: H.trades }, numText(m.n_trades, String)),
+    e('Trades', { label: metricName('trades'), icon: Hash, value: m.n_trades, help: H.trades }, numText(m.n_trades, fmtInt)),
     e('Trades', { label: metricName('win_rate'), icon: Trophy, value: m.win_rate, format: fmtPct, help: H.win_rate }, fmtPct(m.win_rate)),
     e('Trades', { label: metricName('profit_factor'), icon: Scale, value: m.profit_factor, format: fmtNum, help: H.profit_factor }, fmtNum(m.profit_factor)),
     e('Trades', { label: metricName('expectancy'), icon: Target, value: m.expectancy, format: (v) => fmtSignedPct(v, 2), tone: signTone(m.expectancy), help: H.expectancy }, fmtSignedPct(m.expectancy, 2)),
@@ -95,7 +94,7 @@ function metricEntries(r: R): MetricEntry[] {
         label: metricName('deflated_sharpe'), icon: Sigma, value: m.deflated_sharpe == null ? null : m.deflated_sharpe, format: fmtPct, tone: probTone(m.deflated_sharpe), help: H.dsr, countUp: true,
         hint:
           m.deflated_sharpe == null ? (
-            <span className="text-warn" data-testid="dsr-note">
+            <span className="text-warning" data-testid="dsr-note">
               {dsrWarn ? plainWords(dsrWarn, false) : 'The Deflated Sharpe Ratio is undefined for this run (not enough trials or observations).'}
             </span>
           ) : undefined,
@@ -106,9 +105,9 @@ function metricEntries(r: R): MetricEntry[] {
       'Overfitting',
       {
         label: `${metricName('min_trl')} (bars)`, icon: Timer, value: minTrlOk ? `${Math.ceil(minTrl)} vs ${m.n_obs} observations` : null,
-        tone: minTrlOk ? (trlShort ? 'warn' : 'up') : 'neutral', help: H.min_trl,
+        tone: minTrlOk ? (trlShort ? 'warning' : 'gain') : 'neutral', help: H.min_trl,
         hint: minTrlOk ? (
-          <span className={trlShort ? 'text-warn' : ''} data-testid="mintrl-note">
+          <span className={trlShort ? 'text-warning' : ''} data-testid="mintrl-note">
             {trlShort ? '⚠ Track record too short' : '✓ Track record long enough'}
           </span>
         ) : undefined,
@@ -118,14 +117,14 @@ function metricEntries(r: R): MetricEntry[] {
     e(
       'Overfitting',
       {
-        label: metricName('pbo'), icon: ScanSearch, value: m.pbo == null ? null : `${m.pbo.toFixed(2)} (${pbo?.label ?? ''})`,
-        tone: pbo ? (pbo.key === 'low' ? 'up' : pbo.key === 'moderate' ? 'warn' : 'down') : 'neutral', help: H.pbo,
+        label: metricName('pbo'), icon: ScanSearch, value: m.pbo == null ? null : `${fmtNum(m.pbo)} (${pbo?.label ?? ''})`,
+        tone: pbo ? (pbo.key === 'low' ? 'gain' : pbo.key === 'moderate' ? 'warning' : 'loss') : 'neutral', help: H.pbo,
       },
-      m.pbo == null ? MISSING : `${m.pbo.toFixed(2)} (${pbo?.label ?? ''})`,
+      m.pbo == null ? MISSING : `${fmtNum(m.pbo)} (${pbo?.label ?? ''})`,
     ),
-    e('Overfitting', { label: 'Number of Trials used by the Deflated Sharpe Ratio', icon: Hash, value: m.n_trials, help: N_TRIALS_HELP, nativeTitle: true }, numText(m.n_trials, String)),
-    e('Overfitting', { label: 'Number of Trials Logged', icon: Hash, value: r.n_trials_logged, help: N_TRIALS_HELP, nativeTitle: true }, numText(r.n_trials_logged, String)),
-    e('Overfitting', { label: metricName('n_obs'), icon: BarChart3, value: m.n_obs, help: H.n_obs }, numText(m.n_obs, String)),
+    e('Overfitting', { label: 'Number of Trials used by the Deflated Sharpe Ratio', icon: Hash, value: m.n_trials, help: N_TRIALS_HELP, nativeTitle: true }, numText(m.n_trials, fmtInt)),
+    e('Overfitting', { label: 'Number of Trials Logged', icon: Hash, value: r.n_trials_logged, help: N_TRIALS_HELP, nativeTitle: true }, numText(r.n_trials_logged, fmtInt)),
+    e('Overfitting', { label: metricName('n_obs'), icon: BarChart3, value: m.n_obs, help: H.n_obs }, numText(m.n_obs, fmtInt)),
   ]
 }
 
@@ -178,11 +177,11 @@ function MiniTimeline({ f, lo, hi }: { f: R['folds'][number]; lo: number; hi: nu
   const ranges = f.train_ranges.length > 0 ? f.train_ranges : [[f.train_start, f.train_end] as [string, string]]
   return (
     <svg viewBox="0 0 160 14" width="160" height="14" role="img" aria-label={`Train ${ranges.map((q) => fmtRange(q[0], q[1], 'short')).join(', ')}; test ${fmtRange(f.test_start, f.test_end, 'short')}`} data-testid="mini-timeline">
-      <line x1="0" x2="160" y1="7" y2="7" stroke="var(--panel-border)" strokeWidth="1" />
+      <line x1="0" x2="160" y1="7" y2="7" stroke="var(--border)" strokeWidth="1" />
       {ranges.map((q, i) => (
         <rect key={i} data-kind="train" x={x(q[0])} y="3" width={Math.max(1.5, x(q[1]) - x(q[0]))} height="8" rx="2" fill="var(--c5)" />
       ))}
-      <rect data-kind="test" x={x(f.test_start)} y="1" width={Math.max(2.5, x(f.test_end) - x(f.test_start))} height="12" rx="2" fill="var(--c1)" stroke="var(--text)" strokeWidth="1" />
+      <rect data-kind="test" x={x(f.test_start)} y="1" width={Math.max(2.5, x(f.test_end) - x(f.test_start))} height="12" rx="2" fill="var(--accent)" stroke="var(--text-1)" strokeWidth="1" />
     </svg>
   )
 }
@@ -227,7 +226,7 @@ export function FoldsTable({ folds }: { folds: R['folds'] }) {
                 role="row"
                 aria-rowindex={first + i + 2}
                 className="num grid items-center gap-2 px-3 text-sm"
-                style={{ gridTemplateColumns: cols, position: 'absolute', top: (first + i) * ROW_H, height: ROW_H, left: 0, right: 0, borderTop: '1px solid var(--panel-border)' }}
+                style={{ gridTemplateColumns: cols, position: 'absolute', top: (first + i) * ROW_H, height: ROW_H, left: 0, right: 0, borderTop: '1px solid var(--border)' }}
               >
                 <span role="cell">{f.fold}</span>
                 <span role="cell">
@@ -241,7 +240,7 @@ export function FoldsTable({ folds }: { folds: R['folds'] }) {
                   {paramText(f.params)}
                 </span>
                 <span role="cell">{fmtNum(f.sharpe)}</span>
-                <span role="cell" className={f.net_return == null ? '' : f.net_return >= 0 ? 'text-up' : 'text-down'}>{fmtSignedPct(f.net_return)}</span>
+                <span role="cell" className={f.net_return == null ? '' : f.net_return >= 0 ? 'text-gain' : 'text-loss'}>{fmtSignedPct(f.net_return)}</span>
               </div>
             ))}
           </div>
@@ -282,7 +281,7 @@ function stressRows(rows: R['stress']): Record<string, string>[] {
 
 export function StressTable({ rows, sample, origin }: { rows: R['stress']; sample?: boolean; origin?: { symbol?: string; runLabel?: string } }) {
   if (rows.length === 0) return <p className="text-sm text-muted">No stress windows overlap the data.</p>
-  const tone = (v: string) => (v.startsWith('+') ? 'text-up' : v.startsWith('−') ? 'text-down' : '')
+  const tone = (v: string) => (v.startsWith('+') ? 'text-gain' : v.startsWith('−') ? 'text-loss' : '')
   return (
     <TableCard
       title="Stress windows"
@@ -295,7 +294,7 @@ export function StressTable({ rows, sample, origin }: { rows: R['stress']; sampl
       testId="sec-stress"
       renderCell={(v, _row, c) => {
         const t = v == null ? MISSING : String(v)
-        return <span className={c.key === 'strategy' || c.key === 'benchmark' ? tone(t) : c.key === 'drawdown' && t !== MISSING ? 'text-down' : ''}>{t}</span>
+        return <span className={c.key === 'strategy' || c.key === 'benchmark' ? tone(t) : c.key === 'drawdown' && t !== MISSING ? 'text-loss' : ''}>{t}</span>
       }}
     />
   )
@@ -306,7 +305,7 @@ function Risk({ r }: { r: R }) {
   return (
     <div data-testid="mc-risk">
       <StatGrid min={165}>
-        <Tile label="Chance of ruin" icon={Skull} value={r.ruin_probability} format={fmtPct} tone={r.ruin_probability ? 'down' : 'neutral'} help={H.ruin} countUp />
+        <Tile label="Chance of ruin" icon={Skull} value={r.ruin_probability} format={fmtPct} tone={r.ruin_probability ? 'loss' : 'neutral'} help={H.ruin} countUp />
         {keys.map((k) => (
           <Tile key={k} label={`Maximum Drawdown, ${Number(k.slice(1))}th percentile`} icon={TrendingDown} value={r.drawdown_quantiles[k]} format={fmtDd} help={`The ${Number(k.slice(1))}th percentile of the maximum drawdown across simulated paths: ${Number(k.slice(1))} in 100 paths had a smaller worst fall.`} />
         ))}
@@ -328,34 +327,34 @@ export default function Results({ r }: { r: R }) {
   const metrics = metricsTable(r)
   const folds = foldsTable(r.folds)
   return (
-    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="bt-results">
+    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="bt-results">
       <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-5" reveal={false}>
         {sample && (
-          <div role="alert" data-testid="sample-banner" className="glass flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warn">
+          <div role="alert" data-testid="sample-banner" className="rounded-lg border border-line bg-surface flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warning">
             <SampleBadge />
             SAMPLE data: synthetic, not a real market history.
           </div>
         )}
         {r.mode === 'split' && (
-          <div role="alert" data-testid="split-result-warning" className="glass flex items-start gap-2 px-4 py-3 text-sm font-semibold text-warn">
+          <div role="alert" data-testid="split-result-warning" className="rounded-lg border border-line bg-surface flex items-start gap-2 px-4 py-3 text-sm font-semibold text-warning">
             <Icon icon={TriangleAlert} size={16} className="mt-0.5 shrink-0" />
             <span>⚠ Single train and test split. Least trustworthy: one lucky split proves nothing.</span>
           </div>
         )}
         <WarningList warnings={warnings} defaultOpen />
-        <p className="glass flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-sm" data-testid="headline-period">
+        <p className="rounded-lg border border-line bg-surface flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 text-sm" data-testid="headline-period">
           <Icon icon={Flag} size={16} className="text-accent" />
           <span>
             <strong>Headline:</strong> {headline}.{' '}
-            <span className="num">{r.data.symbol} · {strategyName(r.strategy)} · {modeName(r.mode)} · {r.data.n_bars.toLocaleString()} bars ({fmtRange(r.data.first, r.data.last)}).</span>
+            <span className="num">{r.data.symbol} · {strategyName(r.strategy)} · {modeName(r.mode)} · {fmtInt(r.data.n_bars)} bars ({fmtRange(r.data.first, r.data.last)}).</span>
           </span>
         </p>
       </Section>
 
       <Section id="metrics" title="Metrics" icon={BarChart3} className="grid min-w-0 gap-5" reveal={false}>
-        <Plate label="Key metrics" icon={BarChart3} level={3} testId="sec-metrics" bodyClassName={FACE}>
+        <Card title="Key metrics" level={3} testId="sec-metrics" className="grid min-w-0 gap-4">
           <MetricGrid r={r} />
-        </Plate>
+        </Card>
         <TableCard
           title="Metrics table"
           icon={Table2}
@@ -454,9 +453,9 @@ export default function Results({ r }: { r: R }) {
       <Section id="simulation" title="Simulation" icon={Skull} className="grid min-w-0 gap-5" reveal={false}>
         {hasBands && <BandsCard result={r} origin={origin} />}
         {hasRisk && (
-          <Plate label="Ruin and drawdown odds" icon={Skull} level={3} testId="sec-risk" bodyClassName={FACE}>
+          <Card title="Ruin and drawdown odds" level={3} testId="sec-risk" className="grid min-w-0 gap-4">
             <Risk r={r} />
-          </Plate>
+          </Card>
         )}
       </Section>
 
@@ -479,7 +478,7 @@ export default function Results({ r }: { r: R }) {
       </Section>
       <p className="text-xs text-muted" data-run-id={r.run_id}>
         <Icon icon={CircleCheck} size={12} className="mr-1 inline" />
-        Research only, not investment advice. <span className="num">{Math.round(r.runtime_ms).toLocaleString()}</span> milliseconds.
+        Research only, not investment advice. <span className="num">{fmtInt(Math.round(r.runtime_ms))}</span> milliseconds.
       </p>
     </div>
   )

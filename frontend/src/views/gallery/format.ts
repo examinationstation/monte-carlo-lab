@@ -1,17 +1,10 @@
 import type { GalleryItem, TableCapture } from '../../gallery/types'
+import { fmtInt, fmtNumber } from '../../lib/format'
+import { fmtDate, minus } from '../../lib/words'
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-/** "25 November 2026" (never an ISO date). */
+/** '25 November 2026' (never an ISO date). */
 export function longDate(ms: number): string {
-  const d = new Date(ms)
-  if (Number.isNaN(d.getTime())) return ''
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
-}
-
-/** Negative numbers read with the true minus sign (U+2212). */
-export function minus(s: string): string {
-  return s.replace(/(^|[\s(\[])-(?=[\d.])/g, '$1−')
+  return Number.isNaN(new Date(ms).getTime()) ? '' : fmtDate(ms)
 }
 
 /** A ticker such as BTC-USD or BRK.B is data and stays as typed. */
@@ -32,7 +25,10 @@ export function tidy(s: string | undefined | null): string {
 /** A cell as shown on screen. */
 export function cellText(v: string | number | null | undefined): string {
   if (v === null || v === undefined) return ''
-  if (typeof v === 'number') return Number.isFinite(v) ? minus(v.toLocaleString('en-US', { maximumFractionDigits: 6 })) : ''
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) return ''
+    return fmtNumber(v, { dp: Math.min(6, (String(Math.abs(v)).split('.')[1] ?? '').replace(/e.*$/, '').length) })
+  }
   return minus(tidy(v))
 }
 
@@ -69,5 +65,5 @@ export function downloadBlob(blob: Blob, filename: string): void {
 }
 
 export function plural(n: number, one: string, many: string): string {
-  return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+  return `${fmtInt(n)} ${n === 1 ? one : many}`
 }

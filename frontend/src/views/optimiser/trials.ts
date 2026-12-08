@@ -1,9 +1,17 @@
 import { ApiError, api } from '../../api/client'
 import { rowsToCsv } from '../../charts/common'
+import { fmtNumber } from '../../lib/format'
 
 export interface TrialRow {
   params: Record<string, unknown>
   value: number | null
+}
+
+/** A parameter or objective value in words: up to 6 significant digits, no trailing zeros, a true minus sign. */
+export function fmtParam(v: unknown): string {
+  if (typeof v !== 'number') return String(v)
+  const rounded = +v.toPrecision(6)
+  return fmtNumber(rounded, { dp: 6 }).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
 }
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)

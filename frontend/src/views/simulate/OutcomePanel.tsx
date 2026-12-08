@@ -1,0 +1,112 @@
+import { useId } from 'react'
+import type { SimResult } from '../../api/client'
+import { Card } from '../../components'
+import { OutcomeHistogram, PERCENTILE_CHOICES, asHist, percentilePrice, probAtOrBelowStart, probBelow } from '../../charts/sim'
+import { fmtPct, fmtPercentile, fmtPrice, fmtProb } from '../../lib/format'
+import { MISSING } from '../../lib/words'
+import { useSimStore } from '../../state/simStore'
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** Outcome histogram of the final prices, its percentile select, the compare price and the two probabilities beside it. */
+export function OutcomePanel({ r, height }: { r: SimResult; height: number }) {
+  const percentile = useSimStore((s) => s.percentile)
+  const setPercentile = useSimStore((s) => s.setPercentile)
+  const outcomeTarget = useSimStore((s) => s.outcomeTarget)
+  const setOutcomeTarget = useSimStore((s) => s.setOutcomeTarget)
+  const selectId = useId()
+  const targetId = useId()
+  const hist = asHist(r.terminal_hist)
+  const S0 = finite(r.S0) ? r.S0 : null
+  const reqTarget = finite(r.request?.target) ? r.request.target : null
+  const target = outcomeTarget ?? reqTarget
+  const pValue = percentilePrice(r.quantiles, hist, percentile)
+  const belowStart = probAtOrBelowStart(r.stats)
+  const belowTarget = target != null ? probBelow(hist, target) : null
+  const options = PERCENTILE_CHOICES.includes(percentile) ? PERCENTILE_CHOICES : [...PERCENTILE_CHOICES, percentile].sort((a, b) => a - b)
+
+  return (
+    <Card title="Final prices" subtitle="Share of paths by the price they end at" level={3} testId="panel-outcome" className="h-full">
+      <div className="mb-3 flex flex-wrap items-end gap-4">
+        <div className="grid gap-1">
+          <label htmlFor={selectId} className="text-xs font-medium text-ink-2">Percentile</label>
+          <select id={selectId} data-testid="percentile-select" className="field" value={percentile} onChange={(e) => setPercentile(Number(e.target.value))}>
+            {options.map((p) => (
+              <option key={p} value={p}>{cap(fmtPercentile(p))}</option>
+            ))}
+          </select>
+        </div>
+        <div className="grid gap-1">
+          <label htmlFor={targetId} className="text-xs font-medium text-ink-2">Price to compare</label>
+          <input
+            id={targetId}
+            data-testid="outcome-target"
+            type="number"
+            min={0}
+            step="any"
+            className="field num w-32"
+            value={outcomeTarget ?? reqTarget ?? ''}
+            onChange={(e) => {
+              const n = Number(e.target.value)
+              setOutcomeTarget(e.target.value.trim() === '' || !Number.isFinite(n) || n <= 0 ? null : n)
+            }}
+          />
+        </div>
+      </div>
+      <OutcomeHistogram hist={hist} S0={S0} target={target} percentile={percentile} percentileValue={pValue} height={height} />
+      <dl className="mt-3 grid gap-2 text-sm">
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-ink-2">Chance to end at or below start</dt>
+          <dd data-testid="prob-below-start" className="num font-medium text-loss">{belowStart == null ? MISSING : fmtProb(belowStart, { exact: true })}</dd>
+        </div>
+        {target != null && (
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-ink-2">Chance to end below {fmtPrice(target)} <span className="text-xs text-muted">(from the histogram)</span></dt>
+            <dd data-testid="prob-below-target" className="num font-medium text-loss">{belowTarget == null ? MISSING : fmtProb(belowTarget, { exact: true })}</dd>
+          </div>
+        )}
+      </dl>
+    </Card>
+  )
+}
+
+/** The percentile table: the text alternative of the fan and the histogram. */
+export function PercentileTable({ r }: { r: SimResult }) {
+  const q = r.quantiles
+  const last = r.future_dates.length - 1
+  const S0 = finite(r.S0) ? r.S0 : null
+  const rows = [99, 95, 75, 50, 25, 5, 1]
+    .map((p) => ({ p, v: q[`p${String(p).padStart(2, '0')}`]?.[last] }))
+    .filter((x): x is { p: number; v: number } => finite(x.v))
+  return (
+    <Card title="Percentiles" subtitle="End prices at the last day" level={3} testId="panel-percentiles" className="h-full">
+      <div className="min-w-0 overflow-x-auto">
+        <table data-testid="percentile-table" className="w-full text-sm">
+          <caption className="sr-only">End price at each percentile, and the change from the start price</caption>
+          <thead>
+            <tr className="bg-surface-2 text-xs font-medium text-ink-2">
+              <th scope="col" className="h-9 px-3 text-left font-medium">Percentile</th>
+              <th scope="col" className="h-9 px-3 text-right font-medium">End price</th>
+              <th scope="col" className="h-9 px-3 text-right font-medium">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ p, v }) => {
+              const change = S0 != null && S0 > 0 ? v / S0 - 1 : null
+              return (
+                <tr key={p} className="h-9 border-0 border-t border-solid border-line hover:bg-surface-2">
+                  <th scope="row" className="px-3 text-left font-normal text-ink">{cap(fmtPercentile(p))}</th>
+                  <td className="num px-3 text-right text-ink">{fmtPrice(v)}</td>
+                  <td className={`num px-3 text-right ${change == null ? 'text-muted' : change > 0 ? 'text-gain' : change < 0 ? 'text-loss' : 'text-ink-2'}`}>
+                    {change == null ? MISSING : fmtPct(change, { sign: 'always' })}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}

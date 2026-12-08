@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { ArrowRight, CalendarClock, Gauge, Layers, Radar, RefreshCw, Repeat2, Shuffle, Table2, Timer, TriangleAlert, Waves } from 'lucide-react'
 import { api, type SimRequest, type SimResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import { estimateSimulate, SYNC_MAX_SECONDS } from '../useSimulate'
 import {
-  Button, ChartCard, EmptyState, ErrorState, Icon, InfoTip, JobProgress, PageHeader, SampleBadge, Section, StatGrid, StatTile, TableCard, WarningList, type ChartMode,
+  Button, ChartCard, EmptyState, ErrorState, InfoTip, JobProgress, Notice, PageHeader, SampleBadge, Section, StatCard, StatGrid, TableCard, WarningList,
 } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { RegimeShareChart, regimeColor, regimeName } from '../../charts/RegimeChart'
-import { RegimeCloudChart, RegimePriceChart, TransitionChart } from '../../charts/regime/Charts'
+import { RegimePriceChart, RegimeScatterChart, TransitionChart } from '../../charts/regime/Charts'
 import { ROLL_WINDOW, cloudSummary, expectedDuration, regimeCloud } from '../../charts/regime/cloud'
 import { alignHistory, parseRegimes, stateRows } from '../../charts/regime/figures'
-import { detectWebGL } from '../../charts/usePlotly'
 import { useThemeTokens } from '../../charts/plotTheme'
-import { MISSING, engineName, plainWords } from '../../lib/words'
+import { fmtInt, fmtNumber, fmtPct } from '../../lib/format'
+import { engineName, plainWords } from '../../lib/words'
 import { friendlyError } from '../simulate/friendlyError'
 
-const pct = (v: number | null, digits = 1) => (v === null || !Number.isFinite(v) ? MISSING : `${(v * 100).toFixed(digits)}%`)
+const pct = (v: number | null) => fmtPct(v)
 
 /** Plain-English explanations of every metric on this page. */
 const HELP = {
@@ -30,7 +30,7 @@ const HELP = {
   end: 'The share of simulated paths that are in this regime on the last forecast day.',
   transition: 'Each row is where the market is now; each cell is the chance of being in the column regime on the next bar. Strong diagonals mean regimes persist.',
   share: 'On each forecast day, the share of simulated paths currently in each regime. The bands always add up to 100%.',
-  cloud: `Every dot is one trading bar. Left to right is time, up and down is that bar’s return, and the height is the rolling volatility of the last ${ROLL_WINDOW} bars. Colour is the regime the model assigned. If the colours form separate clouds, the regimes capture real differences.`,
+  returns: `Every dot is one trading bar. Left to right is time and up and down is that bar’s return. Colour and shape show the regime the model assigned. Hover a dot to see the volatility of the last ${ROLL_WINDOW} bars. Calm regimes should sit close to zero and stormy ones should swing wider.`,
 }
 
 /** Same symbol, horizon and paths as the last run, engine HMM. Plain pseudo-random so the engine's capability flags never block it. */
@@ -50,19 +50,15 @@ const Th = ({ children, help }: { children: ReactNode; help: string }) => (
 )
 
 const SampleBanner = () => (
-  <div role="alert" className="glass lozenge flex items-center gap-3 px-4 py-2 text-sm font-bold tracking-wider text-warn">
-    <Icon icon={TriangleAlert} size={16} />
+  <Notice icon={TriangleAlert} tone="warning" role="alert">
     SAMPLE DATA: synthetic series, not real market prices
-  </div>
+  </Notice>
 )
 
 export default function RegimeView() {
   const lastSim = useResultStore((s) => s.lastSim)
   const setLastSim = useResultStore((s) => s.setLastSim)
-  const [mode, setMode] = useState<ChartMode>('2d')
-  const camera = useRef<HTMLDivElement | null>(null)
   const tokens = useThemeTokens()
-  const webgl = useMemo(() => detectWebGL(), [])
 
   const info = useMemo(() => parseRegimes(lastSim?.regimes as Record<string, unknown> | null | undefined), [lastSim])
   const history = useMemo(
@@ -99,7 +95,7 @@ export default function RegimeView() {
 
   if (!lastSim) {
     return (
-      <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <PageHeader view="regime" />
         <EmptyState
           icon={Radar}
@@ -118,7 +114,7 @@ export default function RegimeView() {
 
   if (!info) {
     return (
-      <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <PageHeader view="regime" chips={sampleBadge} />
         {progress}
         {error && <ErrorState title="The regime run failed" detail={friendlyError(error.message)} onRetry={() => runHmm()} />}
@@ -142,10 +138,9 @@ export default function RegimeView() {
   const latestLabel = latest === undefined ? null : (info.labels[latest] ?? null)
   const stay = latest === undefined ? null : (info.transition_matrix[latest]?.[latest] ?? null)
   const dur = latest === undefined ? null : expectedDuration(info.transition_matrix, latest)
-  const disable3d = !webgl ? 'Needs WebGL' : cloud.length === 0 ? 'Needs more history' : false
   const isSample = lastSim.data.is_sample
-  const origin = { symbol: lastSim.data.symbol, runLabel: `${engineName(lastSim.engine)}, ${lastSim.n_paths.toLocaleString('en-US')} paths, ${lastSim.horizon_days} days` }
-  const meanText = (v: number | null) => (v === null ? MISSING : `${v >= 0 ? '+' : '−'}${pct(Math.abs(v))}`)
+  const origin = { symbol: lastSim.data.symbol, runLabel: `${engineName(lastSim.engine)}, ${fmtInt(lastSim.n_paths)} paths, ${lastSim.horizon_days} days` }
+  const meanText = (v: number | null) => fmtPct(v, { sign: 'always' })
   const ledgerColumns = [
     { key: 'state', label: 'State' },
     { key: 'mean', label: 'Mean as a yearly figure', align: 'right' as const },
@@ -156,7 +151,7 @@ export default function RegimeView() {
   const ledgerRows = rows.map((r) => ({ state: regimeName(r.label), mean: meanText(r.meanAnn), vol: pct(r.volAnn), history: pct(r.historyShare), end: pct(r.endShare) }))
 
   return (
-    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="regime-view">
+    <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="regime-view">
       <PageHeader
         view="regime"
         chips={sampleBadge}
@@ -176,10 +171,10 @@ export default function RegimeView() {
       </p>
 
       <StatGrid>
-        <StatTile label="States fitted" value={info.labels.length} icon={Layers} tone="accent" countUp help={HELP.states} />
-        <StatTile label="Latest state" value={latestLabel === null ? null : regimeName(latestLabel)} icon={Radar} tone="info" help={HELP.latest} />
-        <StatTile label="Chance it stays" value={stay} format={(v) => pct(v)} icon={Repeat2} tone="up" help={HELP.stay} />
-        <StatTile label="Typical stay" value={dur} format={(v) => `${v.toFixed(1)} bars`} icon={Timer} tone="warn" help={HELP.duration} />
+        <StatCard label="States fitted" value={info.labels.length} icon={Layers} tone="accent" countUp help={HELP.states} />
+        <StatCard label="Latest state" value={latestLabel === null ? null : regimeName(latestLabel)} icon={Radar} tone="accent" help={HELP.latest} />
+        <StatCard label="Chance it stays" value={stay} format={(v) => pct(v)} icon={Repeat2} tone="gain" help={HELP.stay} />
+        <StatCard label="Typical stay" value={dur} format={(v) => `${fmtNumber(v, { dp: 1 })} bars`} icon={Timer} tone="warning" help={HELP.duration} />
       </StatGrid>
       </Section>
 
@@ -187,31 +182,35 @@ export default function RegimeView() {
       <ChartCard
         title="Price by regime"
         ariaLabel="Price by regime"
-        info={mode === '3d' ? HELP.cloud : 'Price history coloured by the most likely state. Each stretch of the line takes the colour (and dash style) of the regime the model thinks the market was in.'}
+        info="Price history coloured by the most likely state. Each stretch of the line takes the colour (and dash style) of the regime the model thinks the market was in."
         icon={Radar}
-        mode={mode}
-        onModeChange={setMode}
-        modeLabels={{ '2d': 'Price by state', '3d': 'Return × volatility' }}
-        disable3d={disable3d}
-        cameraRef={camera}
-        cameraPresets
         isSample={isSample}
         galleryOrigin={origin}
-        summary={mode === '3d' ? cloudSummary(cloud, info.labels) : `Price history by state, ${hist.dates.length} bars.`}
+        summary={`Price history by state, ${hist.dates.length} bars.`}
         footer={
           hist.dates.length < info.history_states.length ? (
-            <span>Showing the last {hist.dates.length.toLocaleString('en-US')} of {info.history_states.length.toLocaleString('en-US')} fitted bars (the API sends a bounded price history).</span>
+            <span>Showing the last {fmtInt(hist.dates.length)} of {fmtInt(info.history_states.length)} fitted bars (the API sends a bounded price history).</span>
           ) : undefined
         }
         testId="price-card"
       >
-        {({ height }) =>
-          mode === '3d' ? (
-            <RegimeCloudChart points={cloud} labels={info.labels} height={height} cameraRef={camera} />
-          ) : (
-            <RegimePriceChart history={hist} labels={info.labels} height={height} />
-          )
-        }
+        {({ height }) => <RegimePriceChart history={hist} labels={info.labels} height={height} />}
+      </ChartCard>
+      </Section>
+
+      <Section id="regime-returns" title="Returns by state" icon={Layers} reveal={false}>
+      <ChartCard
+        title="Returns by regime"
+        ariaLabel="Returns by regime"
+        info={HELP.returns}
+        icon={Layers}
+        isSample={isSample}
+        galleryOrigin={origin}
+        summary={cloudSummary(cloud, info.labels)}
+        height={360}
+        testId="returns-card"
+      >
+        {({ height }) => <RegimeScatterChart points={cloud} labels={info.labels} height={height} isSample={isSample} />}
       </ChartCard>
       </Section>
 

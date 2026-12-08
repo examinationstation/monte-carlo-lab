@@ -60,7 +60,7 @@ export interface SectionProps {
 }
 
 /**
- * A major block of a view, introduced by a label tab on a ruled shelf (the page's "labels for each section").
+ * A major block of a view, introduced by a label on a hairline rule (the page's "labels for each section").
  * It registers itself so the page header's Jump to dropdown can list it, scrolls into view smoothly, and reveals on
  * scroll. Layout (grid, gap) of the content goes in `className` (it applies to the content, not the tab).
  */
@@ -79,9 +79,9 @@ export function Section({ id, title, children, className = '', reveal = true, ic
   return (
     <section id={id} ref={ref} tabIndex={-1} data-section={id} className="grid min-w-0 scroll-mt-28 content-start gap-3 outline-none">
       {tab && (
-        <div className="shelf" data-testid="section-tab">
-          <span className="shelf-tab" aria-hidden="true">
-            {icon ? <Icon icon={icon} size={14} className="text-accent" /> : <span className="size-1.5 rounded-full" style={{ background: 'var(--grad)' }} />}
+        <div className="flex items-center gap-2 border-0 border-b border-solid border-line pb-2" data-testid="section-tab">
+          <span className="flex items-center gap-2 text-base font-semibold text-ink" aria-hidden="true">
+            {icon && <Icon icon={icon} size={16} className="text-muted" />}
             <span>{label}</span>
           </span>
         </div>

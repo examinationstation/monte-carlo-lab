@@ -2,17 +2,17 @@
 import { Download, ImageDown } from 'lucide-react'
 import { SampleBadge } from '../components/Badge'
 import { IconButton } from '../components/Button'
-import { readableOn, withAlpha, type ThemeTokens } from './plotTheme'
+import { fanColors, readableOn, type ThemeTokens } from './plotTheme'
 import { loadPlotly, usePlotlyReady } from './usePlotly'
 
 export const toolbarBtn: CSSProperties = {
-  background: 'var(--elevated)',
-  color: 'var(--text-dim)',
-  border: '1px solid var(--border-strong)',
-  borderRadius: 8,
-  padding: '3px 10px',
+  background: 'var(--surface)',
+  color: 'var(--text-2)',
+  border: '1px solid var(--control-border)',
+  borderRadius: 6,
+  padding: '4px 12px',
   fontSize: 12,
-  fontWeight: 600,
+  fontWeight: 500,
   cursor: 'pointer',
 }
 
@@ -72,17 +72,16 @@ export function bandTraces(
     hovertemplate: `${/^p\d+$/.test(k) ? `${Number(k.slice(1))}th percentile` : k}: %{y:${hoverFmt}}${suffix}<extra></extra>`,
     ...extra,
   })
-  const edge90 = { color: withAlpha(t.accent, 0.55), width: 0.75 }
-  const edge50 = { color: withAlpha(t.accent, 0.8), width: 0.75 }
+  const fc = fanColors(t)
   if (has('p95') && has('p05')) {
-    out.push(base('p95', { line: edge90 }))
-    out.push(base('p05', { line: edge90, fill: 'tonexty', fillcolor: withAlpha(t.accent, 0.18) }))
+    out.push(base('p95', { line: { width: 0 } }))
+    out.push(base('p05', { line: { width: 0 }, fill: 'tonexty', fillcolor: fc.outer }))
   }
   if (has('p75') && has('p25')) {
-    out.push(base('p75', { line: edge50 }))
-    out.push(base('p25', { line: edge50, fill: 'tonexty', fillcolor: withAlpha(t.accent, 0.3) }))
+    out.push(base('p75', { line: { width: 0 } }))
+    out.push(base('p25', { line: { width: 0 }, fill: 'tonexty', fillcolor: fc.inner }))
   }
-  if (has('p50')) out.push(base('p50', { line: { color: t.text, width: 2.5 } }))
+  if (has('p50')) out.push(base('p50', { line: { color: fc.median, width: 2 } }))
   return out
 }
 
@@ -110,7 +109,7 @@ export function PlotFrame(p: PlotFrameProps) {
   return (
     <div style={{ position: 'relative' }} data-testid={p.testId}>
       {!p.hasData && (
-        <div style={{ height: p.height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' }}>
+        <div style={{ height: p.height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)', fontSize: 14 }}>
           {p.emptyText}
         </div>
       )}
@@ -136,9 +135,9 @@ export function PlotFrame(p: PlotFrameProps) {
           role="status"
           aria-label="Loading chart"
           data-testid="chart-skeleton"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: p.height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)', background: 'var(--surface, transparent)', pointerEvents: 'none' }}
+          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: p.height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)', fontSize: 14, background: 'var(--surface)', pointerEvents: 'none' }}
         >
-          Loading chart...
+          Loading chart
         </div>
       )}
       <div ref={p.plotRef} style={{ width: '100%', height: p.height, display: p.hasData ? 'block' : 'none' }} />

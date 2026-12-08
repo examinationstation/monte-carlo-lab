@@ -1,4 +1,7 @@
+import { Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { SampleBadge } from '../components/Badge'
+import { Notice } from '../components/Feedback'
 import { fmtDate } from '../lib/words'
 import { snapshotMeta } from './replay'
 
@@ -13,10 +16,15 @@ export function SnapshotBanner() {
     }
   }, [])
   return (
-    <div role="note" data-testid="snapshot-banner" className="mx-auto mt-3 w-full max-w-[1480px] px-2 sm:px-4">
-      <p className="glass m-0 px-4 py-2 text-sm text-ink" title="Pages show the recorded runs. New settings need the lab running on your own computer.">
-        <strong className="font-medium">Snapshot</strong> of real recorded runs{meta ? `, ${fmtDate(meta.recorded, 'short')}` : ''}. Not investment advice.
-      </p>
+    <div role="note" data-testid="snapshot-banner" className="mx-auto mt-4 w-full max-w-[1440px] px-4 sm:px-6">
+      <Notice tone="warning" icon={Info}>
+        <p className="m-0 flex flex-wrap items-center gap-2" title="Pages show the recorded runs. New settings need the lab running on your own computer.">
+          <SampleBadge />
+          <span>
+            <strong className="font-medium text-ink">Snapshot</strong> of real recorded runs{meta ? `, ${fmtDate(meta.recorded, 'short')}` : ''}. Not investment advice.
+          </span>
+        </p>
+      </Notice>
     </div>
   )
 }

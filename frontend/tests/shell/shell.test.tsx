@@ -265,18 +265,19 @@ test('Escape closes a dialog exactly once (Dialog owns it)', async () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('Atrium shell: one backdrop canvas, the scroll progress line on the bar edge, one sliding pill on the active item, a compact-able bar, a toast host', async () => {
+test('Plain shell: no backdrop canvas, no scroll progress line, one accent pill on the active item, a fixed bar, a toast host, the disclaimer footer', async () => {
   render(<App />)
   await screen.findByTestId('home-root', {}, { timeout: 15000 })
-  expect(screen.getAllByTestId('backdrop')).toHaveLength(1)
-  expect(screen.getByTestId('backdrop')).toHaveAttribute('aria-hidden', 'true')
+  expect(screen.queryByTestId('backdrop')).toBeNull()
+  expect(document.querySelector('.app-bg')).toBeNull()
   const bar = screen.getByTestId('top-bar')
-  expect(within(bar).getByTestId('scroll-progress')).toHaveAttribute('aria-hidden', 'true')
+  expect(within(bar).queryByTestId('scroll-progress')).toBeNull()
+  expect(screen.getByRole('contentinfo')).toHaveTextContent('Research and education tool. Not investment advice.')
   const nav = screen.getByRole('navigation', { name: 'Views' })
   const pills = nav.querySelectorAll('[data-testid="nav-pill"]')
   expect(pills).toHaveLength(1)
   expect(pills[0].closest('a')).toHaveAttribute('aria-current', 'page')
-  expect(bar).toHaveAttribute('data-compact', 'false')
+  expect(bar).toHaveClass('h-14')
   expect(screen.getByTestId('toast-host')).toBeInTheDocument()
   // the pill moves with the route: Regime lives in the Simulate group
   await setHash('#/regime')

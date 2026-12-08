@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fanColors, readThemeTokens } from '../../src/charts/plotTheme'
 import { bandOf, chanceOfGain, gbmPaths, mulberry32, shocks, theoreticalMedian } from '../../src/views/intro/fan'
 import IntroView from '../../src/views/intro'
 import { driftText } from '../../src/views/intro/FanIllustration'
@@ -89,5 +90,37 @@ describe('drift text', () => {
     expect(driftText(0.1)).toBe('10%')
     expect(driftText(-0.001)).toBe('0%')
     for (const v of [-0.2, -0.05, 0, 0.4]) expect(driftText(v)).not.toMatch(/[-−–—]/)
+  })
+})
+
+describe('flat welcome page', () => {
+  it('has a text-2xl headline, a 720 px measure, and no gradient text, tilt or magnetic wrappers', () => {
+    const { container } = render(<IntroView />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-2xl')
+    expect(screen.getByTestId('intro-view').className).toMatch(/max-w-\[720px\]/)
+    expect(container.querySelector('.grad-text')).toBeNull()
+    expect(container.querySelector('[data-tilt],[data-magnetic]')).toBeNull()
+    expect(container.innerHTML).not.toMatch(/gradient/)
+  })
+
+  it('draws the canvas fan only with token colours (accent bands at the band alphas, accent median)', () => {
+    const used: { fill: string[]; stroke: string[] } = { fill: [], stroke: [] }
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (t, k) => (k in t ? t[k as string] : () => undefined),
+      set: (t, k, v) => {
+        t[k as string] = v
+        if (k === 'fillStyle') used.fill.push(String(v))
+        if (k === 'strokeStyle') used.stroke.push(String(v))
+        return true
+      },
+    })
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never)
+    render(<IntroView />)
+    spy.mockRestore()
+    const colors = fanColors(readThemeTokens())
+    expect(used.fill).toContain(colors.outer)
+    expect(used.stroke).toContain(colors.median)
+    expect(used.stroke).toContain(colors.inner)
+    for (const c of [...used.fill, ...used.stroke]) expect(c).toMatch(/^rgba\(/)
   })
 })

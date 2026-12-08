@@ -122,16 +122,15 @@ describe('pickers and help', () => {
   })
 })
 
-describe('equity-band terrain', () => {
-  it('mc_paths offers a 3D terrain toggle and it is disabled without WebGL', () => {
+describe('equity fan', () => {
+  it('mc_paths shows the 2D equity fan card with no 3D toggle or WebGL note', () => {
     render(<Results r={mcResult()} />)
     const card = screen.getByTestId('sec-bands')
-    const three = within(card).getByRole('radio', { name: /3D terrain/ })
-    expect(three).toBeDisabled() // jsdom has no WebGL
-    expect(card).toHaveTextContent('Needs WebGL')
-    expect(within(card).getByRole('radio', { name: /2D bands/ })).toHaveAttribute('aria-checked', 'true')
+    expect(within(card).queryByRole('radio', { name: /3D/ })).toBeNull()
+    expect(card).not.toHaveTextContent('Needs WebGL')
+    expect(within(card).getByRole('img', { name: /Equity fan over 3 bars/ })).toBeInTheDocument()
   })
-  it('runs without bands show no terrain card at all', () => {
+  it('runs without bands show no equity fan card at all', () => {
     render(<Results r={makeResult()} />)
     expect(screen.queryByTestId('sec-bands')).toBeNull()
   })

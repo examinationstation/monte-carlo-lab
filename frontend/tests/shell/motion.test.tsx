@@ -1,10 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { Advanced, Button, Magnetic, PageHeader, Reveal, RevealGroup, Section, SectionScope, Tilt, TopBar, useMagnetic } from '../../src/components'
-import { magneticOffset, MAGNETIC_MAX } from '../../src/components/motion/Magnetic'
-import { PointerSheen } from '../../src/components/motion/pointer'
-import { tiltAngles, TILT_MAX } from '../../src/components/motion/Tilt'
+import { Advanced, Button, Magnetic, PageHeader, PointerSheen, Reveal, RevealGroup, ScrollProgress, Section, SectionScope, Tilt, TopBar, useMagnetic } from '../../src/components'
 
 /** matchMedia where only the queries accepted by `on` match. */
 function media(on: (q: string) => boolean) {
@@ -187,59 +184,25 @@ test('Section titles and tab labels are passed through the word sanitiser (no un
   expect(screen.getByTestId('section-tab')).toHaveTextContent('walk forward results')
 })
 
-// ---------- Tilt ----------
+// ---------- Tilt (inert shim since Wave 13) ----------
 
-test('tiltAngles: centred pointer is flat, corners reach the limit and never exceed it', () => {
-  expect(tiltAngles(0.5, 0.5)).toEqual({ rx: 0, ry: 0 })
-  const corner = tiltAngles(1, 0)
-  expect(corner.ry).toBeCloseTo(TILT_MAX)
-  expect(corner.rx).toBeCloseTo(TILT_MAX)
-  const wild = tiltAngles(40, -40, 99)
-  expect(Math.abs(wild.rx)).toBeLessThanOrEqual(99)
-  expect(Math.abs(tiltAngles(5, 5).ry)).toBeLessThanOrEqual(TILT_MAX)
-})
-
-test('Tilt (Wave 12): tilts by at most 4 degrees for a fine mouse, clears on leave, and is off for touch and reduced motion', async () => {
+test('Tilt is inert: a plain div that keeps its props and never sets a transform, even for a fine mouse', () => {
   media(FINE)
   render(
-    <Tilt className="glass" max={30} data-testid="t">
+    <Tilt className="card" max={30} data-testid="t">
       <span>card</span>
     </Tilt>,
   )
   const t = screen.getByTestId('t')
-  expect(t).toHaveAttribute('data-tilt', 'on')
   expect(t).toHaveTextContent('card')
+  expect(t).toHaveClass('card')
+  expect(t).not.toHaveAttribute('data-tilt')
   rect(t)
   fireEvent.pointerMove(t, { clientX: 200, clientY: 0, pointerType: 'mouse' })
-  const m = /rotateX\((-?[\d.]+)deg\) rotateY\((-?[\d.]+)deg\)/.exec(t.style.transform)
-  expect(m).not.toBeNull()
-  expect(Math.abs(Number(m![1]))).toBeLessThanOrEqual(TILT_MAX + 1e-9)
-  expect(Math.abs(Number(m![2]))).toBeLessThanOrEqual(TILT_MAX + 1e-9)
-  expect(Math.abs(Number(m![2]))).toBeGreaterThan(0)
-  fireEvent.pointerLeave(t)
   expect(t.style.transform).toBe('')
-  fireEvent.pointerMove(t, { clientX: 200, clientY: 0, pointerType: 'touch' })
-  expect(t.style.transform).toBe('')
-  cleanup()
-
-  media((q) => FINE(q) || REDUCED(q))
-  render(<Tilt data-testid="r">x</Tilt>)
-  const r = screen.getByTestId('r')
-  expect(r).toHaveAttribute('data-tilt', 'off')
-  rect(r)
-  fireEvent.pointerMove(r, { clientX: 200, clientY: 0, pointerType: 'mouse' })
-  expect(r.style.transform).toBe('')
 })
 
-// ---------- Magnetic ----------
-
-test('magneticOffset (kept pure helper) pulls toward the pointer by at most 6 px, from any direction', () => {
-  expect(magneticOffset(0, 0, 100, 40)).toEqual({ x: 0, y: 0 })
-  expect(magneticOffset(50, 0, 100, 40).x).toBeCloseTo(MAGNETIC_MAX)
-  const far = magneticOffset(900, 900, 100, 40)
-  expect(Math.hypot(far.x, far.y)).toBeLessThanOrEqual(MAGNETIC_MAX + 1e-9)
-  expect(magneticOffset(5, 5, 0, 0)).toEqual({ x: 0, y: 0 })
-})
+// ---------- Magnetic (inert shim since Wave 13) ----------
 
 function Mag() {
   const ref = useRef<HTMLButtonElement>(null)
@@ -251,42 +214,24 @@ function Mag() {
   )
 }
 
-test('Magnetic (Wave 12): pulls a wrapped call to action by at most 6 px; plain Buttons stay put; reduced motion renders children untouched', async () => {
+test('Magnetic and useMagnetic are inert: no wrapper element, no transform, even for a fine mouse', async () => {
   media(FINE)
   render(
     <>
       <Mag />
-      <Button variant="primary">Run</Button>
       <Magnetic>
         <a href="#/x">link</a>
       </Magnetic>
     </>,
   )
   const m = screen.getByTestId('m')
-  const primary = screen.getByRole('button', { name: 'Run' })
   rect(m, { left: 0, top: 0, width: 100, height: 40 })
-  rect(primary, { left: 0, top: 0, width: 100, height: 40 })
   fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'mouse' })
-  fireEvent.pointerMove(primary, { clientX: 100, clientY: 20, pointerType: 'mouse' })
   await flush()
-  const px = /translate\((-?[\d.]+)px(?:, (-?[\d.]+)px)?\)/.exec(m.style.transform)
-  expect(px).not.toBeNull()
-  expect(Math.hypot(Number(px![1]), Number(px![2] ?? 0))).toBeLessThanOrEqual(MAGNETIC_MAX + 1e-9)
-  expect(Number(px![1])).toBeGreaterThan(0)
-  fireEvent.pointerLeave(m)
   expect(m.style.transform).toBe('')
-  expect(primary.style.transform).toBe('') // Buttons are not magnetic by themselves
   const link = screen.getByRole('link', { name: 'link' })
-  expect(link.parentElement).toHaveAttribute('data-magnetic', 'on')
-  cleanup()
-
-  media((q) => FINE(q) || REDUCED(q))
-  render(
-    <Magnetic>
-      <a href="#/y">plain</a>
-    </Magnetic>,
-  )
-  expect(screen.getByRole('link', { name: 'plain' }).parentElement).not.toHaveAttribute('data-magnetic')
+  expect(link.parentElement).not.toHaveAttribute('data-magnetic')
+  expect(link.parentElement).toBe(link.ownerDocument.body.firstElementChild)
 })
 
 test('there is no click ripple any more: a press leaves no data-ripple and no --rx/--ry on any Button', () => {
@@ -367,39 +312,36 @@ test('with IntersectionObserver Reveal starts hidden and its settled element dro
   expect(wrap.style.opacity).toBe('0')
 })
 
-test('one shared pointer handler writes --mx/--my on the glass under the cursor (inside an animation frame)', async () => {
-  render(
+test('PointerSheen and ScrollProgress render nothing and PointerSheen writes no --mx/--my', async () => {
+  const { container } = render(
     <>
       <PointerSheen />
-      <div className="glass" data-testid="g">
+      <ScrollProgress edge />
+      <div className="card" data-testid="g">
         <span data-testid="inner">x</span>
       </div>
     </>,
   )
+  expect(screen.queryByTestId('scroll-progress')).toBeNull()
+  expect(container.children).toHaveLength(1)
   const g = screen.getByTestId('g')
   rect(g)
   fireEvent.pointerMove(screen.getByTestId('inner'), { clientX: 80, clientY: 30, pointerType: 'mouse' })
-  expect(g.style.getPropertyValue('--mx')).toBe('') // nothing is written synchronously
   await flush()
-  expect(g.style.getPropertyValue('--mx')).toBe('80px')
-  expect(g.style.getPropertyValue('--my')).toBe('30px')
+  expect(g.style.getPropertyValue('--mx')).toBe('')
 })
 
-test('TopBar goes compact after 24 px of scroll', async () => {
+test('TopBar is a fixed 56 px bar: it does not change when the page scrolls', async () => {
   const props = { current: 'home' as const, onHelp: vi.fn(), onPalette: vi.fn(), symbol: 'SPY', onSymbol: vi.fn() }
   render(<TopBar {...props} />)
   const bar = screen.getByTestId('top-bar')
-  expect(bar).toHaveAttribute('data-compact', 'false')
+  expect(bar).toHaveClass('h-14')
+  expect(bar).not.toHaveAttribute('data-compact')
   Object.defineProperty(window, 'scrollY', { value: 60, configurable: true })
   await act(async () => {
     window.dispatchEvent(new Event('scroll'))
     await flush()
   })
-  expect(bar).toHaveAttribute('data-compact', 'true')
+  expect(bar).toHaveClass('h-14')
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
-  await act(async () => {
-    window.dispatchEvent(new Event('scroll'))
-    await flush()
-  })
-  expect(bar).toHaveAttribute('data-compact', 'false')
 })

@@ -1,6 +1,7 @@
-import { ArrowRight, Equal, GitCompareArrows } from 'lucide-react'
+import { ArrowRight, Equal } from 'lucide-react'
 import type { RunDiff as RunDiffBody } from '../../api/client'
-import { Badge, Icon, Plate } from '../../components'
+import { Badge, Card, Icon } from '../../components'
+import { fmtNumber } from '../../lib/format'
 import { MISSING, metricName, paramName, plainWords } from '../../lib/words'
 import { fmtNum } from './summary'
 
@@ -23,26 +24,32 @@ export function RunDiffView({ diff }: { diff: RunDiffBody }) {
   const metRows = Object.entries(diff.metric_changes)
   const none = reqRows.length === 0 && metRows.length === 0
   return (
-    <Plate label="Run diff" icon={GitCompareArrows} level={3} ariaLabel="Run diff" testId="run-diff" bodyClassName="grid min-w-0 gap-3 !p-4 !pt-8 sm:!p-5 sm:!pt-9">
+    <Card title="Run diff" level={3} ariaLabel="Run diff" testId="run-diff" className="grid min-w-0 gap-4">
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <Badge tone="accent">A</Badge>
         <span className="font-mono" style={{ overflowWrap: 'anywhere' }}>{diff.a}</span>
         <Icon icon={ArrowRight} size={14} />
-        <Badge tone="info">B</Badge>
+        <Badge tone="neutral">B</Badge>
         <span className="font-mono" style={{ overflowWrap: 'anywhere' }}>{diff.b}</span>
       </p>
       {none && <p className="text-sm">No differences in request or metrics.</p>}
       {reqRows.length > 0 && (
-        <DiffTable title="Request changes" rows={reqRows.map(([k, [a, b]]) => [dotted(k, paramName), formatCell(a, 'request'), formatCell(b, 'request')])} />
+        <DiffTable title="Request changes" rows={reqRows.map(([k, [a, b]]) => [dotted(k, paramName), formatCell(a, 'request'), formatCell(b, 'request'), null])} />
       )}
       {metRows.length > 0 && (
-        <DiffTable title="Metric changes" rows={metRows.map(([k, [a, b]]) => [dotted(k, metricName), formatCell(a, 'metric'), formatCell(b, 'metric')])} />
+        <DiffTable title="Metric changes" rows={metRows.map(([k, [a, b]]) => [dotted(k, metricName), formatCell(a, 'metric'), formatCell(b, 'metric'), changeOf(a, b)])} />
       )}
-    </Plate>
+    </Card>
   )
 }
 
-function DiffTable({ title, rows }: { title: string; rows: [string, string, string][] }) {
+/** Signed change from run A to run B for two numbers; null when either is missing or they are equal. */
+function changeOf(a: unknown, b: unknown): number | null {
+  if (typeof a !== 'number' || typeof b !== 'number' || !Number.isFinite(a) || !Number.isFinite(b) || a === b) return null
+  return b - a
+}
+
+function DiffTable({ title, rows }: { title: string; rows: [string, string, string, number | null][] }) {
   return (
     <div className="ledger-wrap" style={{ maxHeight: 420 }}>
       <table className="ledger" data-testid="diff-table" style={{ minWidth: 420 }}>
@@ -56,19 +63,22 @@ function DiffTable({ title, rows }: { title: string; rows: [string, string, stri
           </tr>
         </thead>
         <tbody>
-          {rows.map(([key, a, b]) => {
+          {rows.map(([key, a, b, change]) => {
             const differs = a !== b
-            const mark = differs ? { background: 'color-mix(in srgb, var(--warn) 9%, transparent)' } : undefined
+            const cue = differs ? 'bg-warning-soft' : ''
             return (
               <tr key={key}>
-                <td style={{ ...mark, overflowWrap: 'anywhere', boxShadow: differs ? 'inset 3px 0 0 var(--warn)' : undefined }}>{key}</td>
-                <td className="num-cell" style={{ ...mark, overflowWrap: 'anywhere' }}>
-                  <span className={differs ? 'rounded bg-down/15 px-1.5 py-0.5 text-down' : ''}>{a}</span>
+                <td className={cue} style={{ overflowWrap: 'anywhere' }}>{key}</td>
+                <td className={`num-cell ${cue}`} style={{ overflowWrap: 'anywhere' }}>{a}</td>
+                <td className={`num-cell ${cue}`} style={{ overflowWrap: 'anywhere' }}>
+                  {b}
+                  {change !== null && (
+                    <span data-testid="diff-change" className={`ml-2 text-xs font-medium ${change > 0 ? 'text-gain' : 'text-loss'}`}>
+                      {fmtNumber(change, { dp: 4, sign: 'always' })}
+                    </span>
+                  )}
                 </td>
-                <td className="num-cell" style={{ ...mark, overflowWrap: 'anywhere' }}>
-                  <span className={differs ? 'rounded bg-up/15 px-1.5 py-0.5 text-up' : ''}>{b}</span>
-                </td>
-                <td className={`font-bold ${differs ? 'text-warn' : 'text-muted'}`} style={mark}>
+                <td className={`font-medium ${cue} ${differs ? 'text-warning' : 'text-muted'}`}>
                   {differs ? (
                     <span aria-label="differs" className="inline-flex items-center gap-1">{NOT_EQUAL} differs</span>
                   ) : (

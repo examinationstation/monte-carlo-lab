@@ -4,6 +4,7 @@ import { api, type SymbolHit } from '../api/client'
 import { useUiStore } from '../state/uiStore'
 import { Chip } from './Badge'
 import { Icon } from './icons'
+import { POPOVER } from './styles'
 
 /** Quick-pick tickers (equities, ETFs and crypto the app can fetch). */
 export const POPULAR_SYMBOLS = ['SPY', 'QQQ', 'AAPL', 'NVDA', 'BTC/USD', 'ETH/USD'] as const
@@ -92,7 +93,7 @@ export function SymbolPicker({
           spellCheck={false}
           placeholder="Ticker"
           value={text}
-          className="field num w-28 pl-9 font-semibold uppercase min-[420px]:w-36 sm:w-44"
+          className="field num w-28 pl-9 font-medium uppercase min-[420px]:w-36 sm:w-44"
           onChange={(e) => {
             setDraft(e.target.value.toUpperCase())
             setOpen(true)
@@ -125,8 +126,7 @@ export function SymbolPicker({
         />
         {open && (
           <div
-            className="panel absolute left-0 top-full z-40 mt-2 grid w-[min(22rem,calc(100vw-2rem))] gap-3 p-3"
-            style={{ boxShadow: 'var(--shadow-2)' }}
+            className={`${POPOVER} absolute left-0 top-full z-40 mt-2 grid w-[min(22rem,calc(100vw-2rem))] gap-3 p-3`}
             onMouseDown={keep}
           >
             <ul id={listId} role="listbox" aria-label="Ticker suggestions" className="grid gap-0.5" hidden={!showList}>
@@ -136,19 +136,19 @@ export function SymbolPicker({
                   id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === active}
-                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm ${i === active ? 'bg-hover' : 'hover:bg-hover'}`}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm ${i === active ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                   onClick={() => commit(h.symbol)}
                 >
                   <span className="min-w-0 truncate">
                     <strong className="font-mono">{h.symbol}</strong>
                     <span className="text-muted"> {h.name}</span>
                   </span>
-                  {h.asset_class && <span className="shrink-0 rounded border border-line-strong px-1.5 text-xs text-accent">{h.asset_class}</span>}
+                  {h.asset_class && <span className="shrink-0 rounded-sm bg-surface-2 px-1.5 text-xs text-ink-2">{h.asset_class}</span>}
                 </li>
               ))}
             </ul>
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Popular</p>
+              <p className="mb-1 text-xs font-medium text-ink-2">Popular</p>
               <div className="flex flex-wrap gap-1.5">
                 {POPULAR_SYMBOLS.map((s) => (
                   <Chip key={s} mono selected={s === value} onClick={() => commit(s)}>
@@ -159,7 +159,7 @@ export function SymbolPicker({
             </div>
             {recentList.length > 0 && (
               <div>
-                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Recent</p>
+                <p className="mb-1 text-xs font-medium text-ink-2">Recent</p>
                 <div className="flex flex-wrap gap-1.5">
                   {recentList.map((s) => (
                     <Chip key={s} mono selected={s === value} onClick={() => commit(s)}>

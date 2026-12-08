@@ -14,7 +14,8 @@ test('Skeleton, EmptyState, ErrorState', () => {
       <ErrorState title="Backtest failed" detail="symbol not found: ZZZ" onRetry={retry} />
     </>,
   )
-  expect(screen.getByTestId('skeleton').children.length).toBe(4) // style + 3 bars
+  expect(screen.getByTestId('skeleton').children.length).toBe(3)
+  expect(screen.getByTestId('skeleton')).toHaveAttribute('aria-busy', 'true')
   expect(screen.getByText('Press Run.')).toBeInTheDocument()
   expect(screen.getByRole('alert')).toHaveTextContent('symbol not found: ZZZ')
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }))

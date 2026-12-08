@@ -1,7 +1,12 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Info } from 'lucide-react'
+import { IS_TEST } from './hooks'
 import { Icon } from './icons'
+import { FOCUS } from './styles'
+
+/** Hover opens after this delay (design-system section 7); keyboard focus opens at once. Tests open at once too. */
+export const TOOLTIP_HOVER_MS = 300
 
 type TipProps = { 'aria-describedby'?: string; onFocus?: (e: unknown) => void; onBlur?: (e: unknown) => void }
 
@@ -20,10 +25,20 @@ export function Tooltip({ content, children, side = 'top', maxWidth = 280, force
 
   /** True between a pointer press and blur: that focus came from the mouse, so it must not open the tooltip. */
   const pointerFocus = useRef(false)
-  const show = useCallback(() => setOpen(true), [])
-  const hide = useCallback(() => setOpen(false), [])
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const show = useCallback(() => {
+    clearTimeout(timer.current)
+    if (IS_TEST) return setOpen(true)
+    timer.current = setTimeout(() => setOpen(true), TOOLTIP_HOVER_MS)
+  }, [])
+  const hide = useCallback(() => {
+    clearTimeout(timer.current)
+    setOpen(false)
+  }, [])
   const onPointerDown = useCallback(() => {
     pointerFocus.current = true
+    clearTimeout(timer.current)
     setOpen(false)
   }, [])
   const onFocus = useCallback(() => {
@@ -79,9 +94,9 @@ export function Tooltip({ content, children, side = 'top', maxWidth = 280, force
               opacity: open ? 1 : 0,
               pointerEvents: 'none',
               zIndex: 80,
-              transition: `opacity 120ms ease, visibility 0s linear ${open ? 0 : 120}ms`, // visibility waits for the fade out
+              transition: `opacity var(--dur-fast) var(--ease-out), visibility 0s linear ${open ? '0s' : 'var(--dur-fast)'}`, // visibility waits for the fade out
             }}
-            className="rounded-control border border-line-strong bg-elevated px-3 py-2 text-xs leading-relaxed text-ink shadow-lift"
+            className="rounded-sm border border-line-strong bg-surface px-3 py-2 text-xs text-ink shadow-(--shadow-pop)"
           >
             {content}
           </div>,
@@ -101,7 +116,7 @@ export function InfoTip({ text, label = 'More information', side, forceOpen }: {
       <button
         type="button"
         aria-label={label}
-        className="inline-grid size-5 shrink-0 cursor-help place-items-center rounded-full text-muted transition-colors hover:text-accent"
+        className={`inline-grid size-5 shrink-0 cursor-help place-items-center rounded-sm text-muted transition-colors duration-(--dur-fast) hover:text-accent ${FOCUS}`}
       >
         <Icon icon={Info} size={14} />
       </button>

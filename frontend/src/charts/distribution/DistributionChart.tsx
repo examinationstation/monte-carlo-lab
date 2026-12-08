@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { plotlyIfLoaded, usePlotly, type PlotSpec } from '../usePlotly'
-import { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from '../plotTheme'
+import { fullTokens, histColors, plotBaseLayout, readThemeTokens, useThemeVersion, type ThemeTokens } from '../plotTheme'
 import { PlotFrame, rowsToCsv } from '../common'
 import { histTotal, histCdf, type Hist } from './histMath'
 
@@ -35,9 +35,11 @@ function vline(x: number, color: string, dash: string, editable = false) {
   }
 }
 
-export function distributionFigure(p: DistributionChartProps, t: ThemeTokens = readThemeTokens()): PlotSpec | null {
+export function distributionFigure(p: DistributionChartProps, tokens: ThemeTokens = readThemeTokens()): PlotSpec | null {
+  const t = fullTokens(tokens)
   if (!p.hist || p.hist.counts.length === 0) return null
   const base = plotBaseLayout(t)
+  const hc = histColors(t)
   const mid = p.hist.counts.map((_, i) => (p.hist.bin_edges[i] + p.hist.bin_edges[i + 1]) / 2)
   const width = p.hist.counts.map((_, i) => p.hist.bin_edges[i + 1] - p.hist.bin_edges[i])
   const dens = histDensity(p.hist)
@@ -45,17 +47,17 @@ export function distributionFigure(p: DistributionChartProps, t: ThemeTokens = r
   const data: PlotSpec['data'] = [
     {
       type: 'bar', name: 'Terminal price (histogram)', x: mid, width, y: dens,
-      marker: { color: withAlpha(t.c[1], 0.55), line: { color: withAlpha(t.c[1], 0.9), width: 0.5 } },
+      marker: { color: hc.bar },
       hovertemplate: 'price %{x:,.2f}<br>density %{y:.4g}<extra></extra>',
     },
   ]
   if (p.kde && p.kde.x.length > 0) {
-    data.push({ type: 'scatter', mode: 'lines', name: 'Smoothed density', x: p.kde.x, y: p.kde.y, line: { color: t.c[0], width: 2.5 }, hoverinfo: 'skip' })
+    data.push({ type: 'scatter', mode: 'lines', name: 'Smoothed density', x: p.kde.x, y: p.kde.y, line: { color: t.accent, width: 2 }, hoverinfo: 'skip' })
   }
   const ymax = Math.max(...dens, ...(p.kde?.y ?? [0])) * 1.12
   const ann = (x: number, text: string, shift: number) => ({
     x, y: 1, yref: 'paper', xref: 'x', text, showarrow: false, yanchor: 'bottom', xanchor: 'center',
-    font: { color: t.text, size: 11 }, yshift: shift,
+    font: { color: t.text, size: 12 }, yshift: shift,
   })
   return {
     data,
@@ -69,7 +71,7 @@ export function distributionFigure(p: DistributionChartProps, t: ThemeTokens = r
       margin: { l: 56, r: 24, t: 52, b: 56 },
       xaxis: { ...base.xaxis, title: { text: 'Terminal price', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, title: { text: 'Density', font: { color: t.textDim } }, tickformat: '.1e', range: [0, ymax], rangemode: 'tozero' },
-      shapes: [vline(p.S0, t.text, 'dot'), vline(p.varPrice, t.c[5], 'dash', true), vline(p.cvarPrice, t.c[6], 'longdash')],
+      shapes: [vline(p.S0, t.borderStrong, 'dot'), vline(p.varPrice, t.loss, 'dash', true), vline(p.cvarPrice, t.warning, 'longdash')],
       annotations: [ann(p.S0, 'Today', 0), ann(p.varPrice, `Value at Risk ${pct}%`, 14), ann(p.cvarPrice, `Expected Shortfall ${pct}%`, 0)],
       uirevision: 'dist',
     },

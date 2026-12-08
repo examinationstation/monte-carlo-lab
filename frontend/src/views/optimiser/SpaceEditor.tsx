@@ -1,5 +1,6 @@
 import { SlidersHorizontal } from 'lucide-react'
 import { Icon, InfoTip, TextField } from '../../components'
+import { fmtInt } from '../../lib/format'
 import { paramLabel } from '../backtest/catalog'
 import { MAX_GRID_CELLS, MAX_SPACE_PARAMS, checkSpace, type Method, type ParamRow } from './space'
 
@@ -27,7 +28,7 @@ export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; meth
         />
       </legend>
       {rows.length === 0 && <p className="text-sm text-muted">No parameters for this strategy.</p>}
-      <div className="grid min-w-0 gap-2.5">
+      <div className="grid min-w-0 gap-3">
         {rows.map((r) => {
           const err = check.errors[r.name]
           const invalid = err ? ({ 'aria-invalid': true } as const) : {}
@@ -35,14 +36,14 @@ export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; meth
           return (
             <div
               key={r.name}
-              className="glass grid min-w-0 items-end gap-x-3 gap-y-2 p-3"
+              className="grid min-w-0 items-end gap-x-3 gap-y-2 rounded-md border border-line bg-surface p-3"
               style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))' }}
               data-testid={`space-row-${r.name}`}
             >
-              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold">
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium">
                 <input
                   type="checkbox"
-                  className="size-4 cursor-pointer accent-[var(--accent-1)] disabled:cursor-not-allowed"
+                  className="size-4 cursor-pointer accent-accent disabled:cursor-not-allowed"
                   checked={r.search}
                   disabled={!r.search && searched >= MAX_SPACE_PARAMS}
                   onChange={(e) => patch(r.name, { search: e.target.checked })}
@@ -62,7 +63,7 @@ export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; meth
                 </>
               )}
               {err && (
-                <span role="alert" className="text-xs text-down" style={{ gridColumn: '1 / -1' }}>
+                <span role="alert" className="text-xs text-loss" style={{ gridColumn: '1 / -1' }}>
                   {err}
                 </span>
               )}
@@ -71,12 +72,12 @@ export function SpaceEditor({ rows, method, onChange }: { rows: ParamRow[]; meth
         })}
       </div>
       {method === 'grid' && check.cells > 0 && (
-        <p className={`num text-sm font-medium ${overLimit ? 'text-down' : ''}`} data-testid="cell-count" role={overLimit ? 'alert' : undefined}>
-          {check.cells.toLocaleString()} grid cells{overLimit ? ` (over the ${MAX_GRID_CELLS} limit)` : ''}
+        <p className={`num text-sm font-medium ${overLimit ? 'text-loss' : ''}`} data-testid="cell-count" role={overLimit ? 'alert' : undefined}>
+          {fmtInt(check.cells)} grid cells{overLimit ? ` (over the ${MAX_GRID_CELLS} limit)` : ''}
         </p>
       )}
       {check.errors[''] && (
-        <p role="alert" className="text-sm text-down" data-testid="space-error">
+        <p role="alert" className="text-sm text-loss" data-testid="space-error">
           {check.errors['']}
         </p>
       )}

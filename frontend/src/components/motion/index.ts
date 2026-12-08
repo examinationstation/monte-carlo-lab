@@ -1,7 +1,8 @@
-// Wave 9 motion kit. See docs/plans/ui_kit.md ("Wave 9 additions").
+// Motion kit. Wave 13 keeps only Reveal (a 200 ms fade), Section and Advanced. Tilt, Magnetic, PointerSheen and ScrollProgress
+// are inert shims until 13c deletes them.
 export { Reveal, RevealGroup, type RevealProps, type RevealGroupProps } from './Reveal'
-export { Tilt, tiltAngles, TILT_MAX, type TiltProps } from './Tilt'
-export { Magnetic, useMagnetic, magneticOffset, MAGNETIC_MAX } from './Magnetic'
+export { Tilt, type TiltProps } from './Tilt'
+export { Magnetic, useMagnetic } from './Magnetic'
 export { useRipple } from './Ripple'
 export { ScrollProgress } from './ScrollProgress'
 export { Section, SectionScope, useSections, type SectionProps, type SectionEntry } from './Section'

@@ -5,10 +5,10 @@ import { MISSING, plainWords } from '../../lib/words'
 import { fmtDate, fmtRelative, fmtRuntime, isActive, KIND_LABEL, methodLabel, STATUS_LABEL } from './summary'
 
 const STATUS_TONE: Record<RunStatus, Tone> = {
-  queued: 'info',
+  queued: 'neutral',
   running: 'accent',
-  done: 'up',
-  error: 'down',
+  done: 'gain',
+  error: 'loss',
   cancelled: 'neutral',
 }
 
@@ -82,42 +82,45 @@ export function RunTable({
               const label = plainWords(r.label, false)
               const name = r.label ? label : r.run_id
               const selected = r.run_id === selectedId
-              const mark = selected ? { boxShadow: 'inset 3px 0 0 var(--accent-1)', background: 'color-mix(in srgb, var(--accent-1) 14%, transparent)' } : undefined
               return (
-                <tr key={r.run_id} data-testid="run-row" data-selected={selected || undefined}>
-                  <td style={mark}>
+                <tr
+                  key={r.run_id}
+                  data-testid="run-row"
+                  data-selected={selected || undefined}
+                  className="[&[data-selected]>td]:bg-accent-soft [&[data-selected]>td:first-child]:border-l-[3px] [&[data-selected]>td:first-child]:border-l-accent"
+                >
+                  <td>
                     <input
                       type="checkbox"
-                      className="h-4 w-4 cursor-pointer"
-                      style={{ accentColor: 'var(--accent-1)' }}
+                      className="size-4 cursor-pointer accent-accent"
                       aria-label={`Select ${name} for diff`}
                       checked={isChecked}
                       disabled={full && !isChecked}
                       onChange={() => onToggle(r.run_id)}
                     />
                   </td>
-                  <td className="whitespace-nowrap" style={mark}>
+                  <td className="whitespace-nowrap">
                     <span className="inline-flex items-center gap-2">
                       <span className="text-accent"><Icon icon={KIND_ICON[r.kind]} size={16} /></span>
                       <span>{KIND_LABEL[r.kind]}</span>
                     </span>
                   </td>
-                  <td className="font-mono font-semibold" style={mark}>{r.symbol}</td>
-                  <td style={mark}>{methodLabel(r.method)}</td>
-                  <td style={mark}>
+                  <td className="font-mono font-medium">{r.symbol}</td>
+                  <td>{methodLabel(r.method)}</td>
+                  <td>
                     <StatusBadge status={r.status} />
                   </td>
-                  <td className="whitespace-nowrap" style={mark} title={fmtDate(r.created_at)}>
+                  <td className="whitespace-nowrap" title={fmtDate(r.created_at)}>
                     {fmtRelative(r.created_at)}
                   </td>
-                  <td className="num-cell whitespace-nowrap" style={mark}>{fmtRuntime(r.runtime_ms)}</td>
-                  <td style={{ ...mark, overflowWrap: 'anywhere' }} title={label.length > LABEL_CHARS ? label : undefined}>
+                  <td className="num-cell whitespace-nowrap num">{fmtRuntime(r.runtime_ms)}</td>
+                  <td style={{ overflowWrap: 'anywhere' }} title={label.length > LABEL_CHARS ? label : undefined}>
                     {label ? shortLabel(label) : <span className="text-muted">{MISSING}</span>}
                     {/sample/i.test(r.label) && <SampleBadge className="ml-2" />}
                   </td>
-                  <td style={mark}>
-                    <div className="flex flex-wrap gap-1">
-                      <IconButton size="sm" variant="secondary" icon={ExternalLink} label={`Open ${name}`} tip="Open" onClick={() => onOpen(r.run_id)} />
+                  <td>
+                    <div className="flex flex-wrap gap-2">
+                      <IconButton size="sm" variant="ghost" icon={ExternalLink} label={`Open ${name}`} tip="Open" onClick={() => onOpen(r.run_id)} />
                       {isActive(r.status) && (
                         <IconButton
                           size="sm"

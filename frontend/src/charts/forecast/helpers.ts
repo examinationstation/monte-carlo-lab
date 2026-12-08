@@ -1,5 +1,6 @@
 import type { Forecast } from '../../api/client'
-import { MISSING, fmtDate, metricName, minus, modelName, plainWords } from '../../lib/words'
+import { MISSING, fmtDate, metricName, modelName, plainWords } from '../../lib/words'
+import { fmtNumber, fmtPct as fmtPercent } from '../../lib/format'
 import { rowsToCsv } from '../common'
 
 export type Score = Forecast['scores'][number]
@@ -131,7 +132,7 @@ export function analyseSignificance(scores: readonly Score[], baseline = BASELIN
   else if (!anySig) parts.push('No significant difference from random walk (Diebold Mariano p value at or above 0.05 for every model).')
   if (m > 1 && threshold != null) {
     parts.push(
-      `Bonferroni adjusted threshold for ${m} models: 0.05/${m} = ${threshold.toFixed(4)}. ` +
+      `Bonferroni adjusted threshold for ${m} models: 0.05/${m} = ${fmtNumber(threshold, { dp: 4 })}. ` +
         (survivors.length > 0 ? `Surviving: ${survivors.map(modelName).join(', ')}.` : 'No model survives the correction.'),
     )
   }
@@ -161,9 +162,9 @@ export function allWarnings(f: Forecast): string[] {
 }
 
 // ------------------------------------------------------------------ number formatting
-export const fmt = (v: number | null | undefined, d = 4): string => (finite(v) ? minus(v.toFixed(d)) : MISSING)
-export const fmtPct = (v: number | null | undefined, d = 1): string => (finite(v) ? minus(`${(v * 100).toFixed(d)}%`) : MISSING)
-export const fmtP = (v: number | null | undefined): string => (finite(v) ? (v < 0.0001 ? '<0.0001' : v.toFixed(4)) : MISSING)
+export const fmt = (v: number | null | undefined, d = 4): string => fmtNumber(v, { dp: d })
+export const fmtPct = (v: number | null | undefined, d = 1): string => fmtPercent(v, { dp: d })
+export const fmtP = (v: number | null | undefined): string => (finite(v) && v < 0.0001 ? '<0.0001' : fmtNumber(v, { dp: 4 }))
 
 /** Short full word description of a run for the gallery caption, for example "4 models, 5 day horizon". */
 export function forecastRunLabel(f: Pick<Forecast, 'scores' | 'request'>): string {

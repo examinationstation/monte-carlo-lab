@@ -27,13 +27,13 @@ export function ApiHealth({ pollMs = HEALTH_POLL_MS }: { pollMs?: number }) {
   }, [check, pollMs])
 
   const label = ok === null ? 'API ...' : ok ? 'API ok' : 'API offline'
-  const tone = ok === null ? 'text-muted border-line-strong' : ok ? 'text-up border-up/40 bg-up/10' : 'text-warn border-warn/50 bg-warn/10'
+  const tone = ok === null ? 'text-muted' : ok ? 'text-gain' : 'text-warning'
   return (
     <span
       role="status"
       data-testid="api-health"
       data-state={ok === null ? 'checking' : ok ? 'ok' : 'offline'}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold ${tone}`}
+      className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium ${tone}`}
       title={ok === false ? 'The backend is not reachable on port 8000. Start it with scripts\\dev.ps1.' : 'Backend health (checked every 10 s)'}
     >
       <Icon icon={ok === null ? CircleDot : ok ? Wifi : TriangleAlert} size={14} className={ok === null ? 'animate-pulse' : undefined} />

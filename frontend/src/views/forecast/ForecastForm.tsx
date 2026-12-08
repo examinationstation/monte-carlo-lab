@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { api, type EngineInfo, type Estimate, type ForecastRequest } from '../../api/client'
 import { Advanced, Badge, Button, CheckField, Chip, ControlCard, FormSection, Icon, InfoTip, Notice, NumberField, TextField } from '../../components'
 import { engineName, modelName, plainWords } from '../../lib/words'
+import { fmtNumber } from '../../lib/format'
 import { expectedOrigins, formWarnings, validateForm } from '../../charts/forecast/helpers'
 import { DEEP_HINT, groupModels, isDeepModel, modelBlurb, modelIcon } from '../../charts/forecast/models'
 
@@ -33,7 +34,7 @@ export interface ForecastFormProps {
   showWarnings?: boolean
 }
 
-/** One selectable glass card that is a real checkbox (accessible name = `name`, description via aria-describedby). */
+/** One selectable card that is a real checkbox (accessible name = `name`, description via aria-describedby). */
 function PickCard({
   name, ariaName, checked, disabled, onChange, icon, title, tags, note, tone, info,
 }: {
@@ -61,11 +62,11 @@ function PickCard({
           {...(ariaName ? { 'aria-label': ariaName } : { 'aria-labelledby': nameId })} aria-describedby={note ? noteId : undefined}
         />
         <span
-          className={`glass lift flex h-full min-w-0 items-center gap-2.5 py-2.5 pl-3 pr-14 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)] ${
-            checked ? 'bg-[color-mix(in_srgb,var(--accent-1)_16%,var(--glass))]' : ''
+          className={`flex h-full min-w-0 items-center gap-3 rounded-lg border py-3 pl-3 pr-14 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus-ring)] ${
+            checked ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'
           } ${tone === 'off' ? 'opacity-60' : ''}`}
         >
-          <span className="coin !size-8 shrink-0" style={checked ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
+          <span className={`grid size-8 shrink-0 place-items-center rounded-md ${checked ? 'bg-surface text-accent' : 'bg-surface-2 text-muted'}`} aria-hidden="true">
             <Icon icon={tone === 'locked' ? Lock : icon} size={15} />
           </span>
           <span className="min-w-0 flex-1">
@@ -77,7 +78,7 @@ function PickCard({
           </span>
           <span
             aria-hidden="true"
-            className={`absolute right-3 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-full border ${checked ? 'border-[var(--accent-1)] bg-[var(--accent-1)] text-[var(--on-btn)]' : 'border-line-strong text-transparent'}`}
+            className={`absolute right-3 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded-sm border ${checked ? 'border-accent bg-accent text-on-accent' : 'border-control text-transparent'}`}
           >
             <Icon icon={Check} size={12} />
           </span>
@@ -194,10 +195,10 @@ export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: F
             {est.kind === 'loading' && 'Estimating'}
             {est.kind === 'idle' && errors.length === 0 && 'Estimate pending'}
             {est.kind === 'idle' && errors.length > 0 && 'Fix the settings first'}
-            {est.kind === 'error' && <span role="alert" className="text-down">Estimate failed: {est.message}</span>}
+            {est.kind === 'error' && <span role="alert" className="text-loss">Estimate failed: {est.message}</span>}
             {est.kind === 'ok' && (
               <span data-testid="estimate-text" className="num">
-                {`Estimated ${est.est.est_seconds.toFixed(1)} seconds`}
+                {`Estimated ${fmtNumber(est.est.est_seconds, { dp: 1 })} seconds`}
                 {typeof est.est.origins === 'number' && ` · ${est.est.origins} origins per model`}
                 {typeof est.est.fits === 'number' && ` · ${est.est.fits} fits`}
                 {est.est.est_seconds > 20 && ' · runs in the background'}
@@ -216,7 +217,7 @@ export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: F
       </FormSection>
 
       <FormSection title="Models" icon={Layers} min={230} help="Same holdout for every model. Random Walk always runs: it is the yardstick, and most models do not beat it.">
-        {modelErr && <p role="alert" className="col-span-full text-sm text-down">Could not load models: {modelErr}</p>}
+        {modelErr && <p role="alert" className="col-span-full text-sm text-loss">Could not load models: {modelErr}</p>}
         {!modelList && !modelErr && <span className="col-span-full text-sm text-muted">Loading models...</span>}
         <div className="col-span-full grid min-w-0 gap-5">
           {groups.map((g) => (
@@ -240,15 +241,15 @@ export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: F
                       info={
                         <>
                           {modelBlurb(m.name, plainWords(m.description, false))}
-                          {deep && <span className="mt-1 block text-warn">{DEEP_HINT}</span>}
-                          {m.name === 'ensemble' && <span className="mt-1 block text-warn">slower: refits every member at each origin</span>}
+                          {deep && <span className="mt-1 block text-warning">{DEEP_HINT}</span>}
+                          {m.name === 'ensemble' && <span className="mt-1 block text-warning">slower: refits every member at each origin</span>}
                         </>
                       }
                       onChange={() => toggle(models, m.name, setModels)}
                       tags={
                         <>
-                          {base && <Badge tone="info" title="Always on: the yardstick every other model is judged against.">Baseline</Badge>}
-                          {(deep || m.name === 'ensemble') && m.available && <Badge tone="warn" icon={Hourglass} title={deep ? DEEP_HINT : 'slower: refits every member at each origin'}>slow</Badge>}
+                          {base && <Badge tone="accent" title="Always on: the yardstick every other model is judged against.">Baseline</Badge>}
+                          {(deep || m.name === 'ensemble') && m.available && <Badge tone="warning" icon={Hourglass} title={deep ? DEEP_HINT : 'slower: refits every member at each origin'}>slow</Badge>}
                         </>
                       }
                       note={!m.available ? <>unavailable: {plainWords(m.description, false) || 'not installed'}</> : undefined}
@@ -292,18 +293,18 @@ export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: F
       </Advanced>
 
       {errors.length > 0 && (
-        <ul role="alert" className="list-disc pl-5 text-sm text-down">
+        <ul role="alert" className="list-disc pl-5 text-sm text-loss">
           {errors.map((e) => <li key={e}>{e}</li>)}
         </ul>
       )}
       {deepPicked.length > 0 && (
         <Notice icon={Hourglass} testId="deep-note">
-          <span className="text-warn">{`${deepPicked.map(modelName).join(', ')}: ${DEEP_HINT}. Expect a long run; it goes to the background.`}</span>
+          <span className="text-warning">{`${deepPicked.map(modelName).join(', ')}: ${DEEP_HINT}. Expect a long run; it goes to the background.`}</span>
         </Notice>
       )}
       {showWarnings && warns.map((w) => (
         <Notice key={w} icon={AlertTriangle}>
-          <span className="text-warn">{w}</span>
+          <span className="text-warning">{w}</span>
         </Notice>
       ))}
     </ControlCard>

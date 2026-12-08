@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Download, ImageDown, type LucideIcon } from 'lucide-react'
 import { Button, TableCard, type GalleryOriginProps } from '../../components'
 import { downloadText, rowsToCsv } from '../common'
+import { readThemeTokens } from '../plotTheme'
 
 /** Draw a header + rows grid onto a canvas and download it as PNG. No-op when canvas is unavailable. */
 export function tableToPng(headers: readonly string[], rows: readonly (readonly string[])[], filename: string): boolean {
@@ -9,32 +10,33 @@ export function tableToPng(headers: readonly string[], rows: readonly (readonly 
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   if (!ctx) return false
+  const t = readThemeTokens()
   const pad = 8
   const rowH = 24
-  ctx.font = '13px system-ui, sans-serif'
+  ctx.font = `12px ${t.fontSans}`
   const widths = headers.map((h, c) => Math.max(ctx.measureText(h).width, ...rows.map((r) => ctx.measureText(r[c] ?? '').width)) + pad * 2)
   const W = Math.ceil(widths.reduce((a, b) => a + b, 0))
   const H = rowH * (rows.length + 1)
   canvas.width = W
   canvas.height = H
-  ctx.font = '13px system-ui, sans-serif'
-  ctx.fillStyle = '#ffffff'
+  ctx.font = `12px ${t.fontSans}`
+  ctx.fillStyle = t.surface
   ctx.fillRect(0, 0, W, H)
   ctx.textBaseline = 'middle'
   const draw = (cells: readonly string[], y: number, bold: boolean) => {
     let x = 0
-    ctx.font = `${bold ? '600 ' : ''}13px system-ui, sans-serif`
-    ctx.fillStyle = bold ? '#e8eef8' : '#111111'
+    ctx.font = `${bold ? '600 ' : ''}12px ${t.fontSans}`
+    ctx.fillStyle = t.text
     if (bold) {
-      ctx.fillStyle = '#1b2a44'
+      ctx.fillStyle = t.surface2
       ctx.fillRect(0, y, W, rowH)
-      ctx.fillStyle = '#ffffff'
+      ctx.fillStyle = t.text
     }
     cells.forEach((c, i) => {
       ctx.fillText(c ?? '', x + pad, y + rowH / 2)
       x += widths[i]
     })
-    ctx.strokeStyle = '#cccccc'
+    ctx.strokeStyle = t.border
     ctx.beginPath()
     ctx.moveTo(0, y + rowH)
     ctx.lineTo(W, y + rowH)

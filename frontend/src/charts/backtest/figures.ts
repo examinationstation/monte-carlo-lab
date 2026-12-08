@@ -1,7 +1,7 @@
 import type { BacktestResult } from '../../api/client'
-import { lerpColor, plotBaseLayout, readableOn, sequentialScale, surfaceLighting, withAlpha, type ThemeTokens } from '../plotTheme'
+import { crosshairX, lerpColor, plotBaseLayout, readableOn, withAlpha, type ThemeTokens } from '../plotTheme'
 import { bandTraces } from '../common'
-import { minus } from '../../lib/words'
+import { fmtNumber, fmtPct } from '../../lib/format'
 import type { PlotSpec } from '../usePlotly'
 
 type SharpeKind = BacktestResult['sharpe_distribution_kind']
@@ -53,7 +53,7 @@ export function headlineLabel(mode: string, nPaths?: number | null): string {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-export const signedPct = (v: number, digits = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(digits)}%`
+export const signedPct = (v: number, digits = 1) => fmtPct(v, { dp: digits, sign: 'always' })
 
 export function equityFigure(
   r: { equity: Series; drawdown: Series; benchmark_equity?: Series | null },
@@ -83,7 +83,7 @@ export function equityFigure(
       hovermode: 'x unified',
       title: { text: title, font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
       legend: { ...base.legend, orientation: 'h', y: 1.08 },
-      xaxis: { ...base.xaxis, type: 'date', anchor: 'y2', hoverformat: '%d %B %Y' },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', anchor: 'y2', hoverformat: '%d %B %Y' },
       yaxis: { ...base.yaxis, domain: [0.32, 1], title: { text: 'Equity (start = 1)', font: { color: t.textDim } } },
       yaxis2: { ...base.yaxis, domain: [0, 0.26], ticksuffix: '%', title: { text: 'Drawdown', font: { color: t.textDim } }, rangemode: 'tozero' },
       uirevision: 'bt-equity',
@@ -164,7 +164,7 @@ export function monthlyFigure(monthly: Record<string, Record<string, number>>, t
   const { neg, mid, pos } = divergingColors(t)
   const annotations = z.flatMap((row, i) =>
     row.flatMap((v, j) =>
-      v == null ? [] : [{ xref: 'x', yref: 'y', x: j, y: i, text: signedPct(v), showarrow: false, font: { color: readableOn(divergingFill(v, m, t), t), size: 11 } }],
+      v == null ? [] : [{ xref: 'x', yref: 'y', x: j, y: i, text: signedPct(v), showarrow: false, font: { color: readableOn(divergingFill(v, m, t), t), size: 12 } }],
     ),
   )
   return {
@@ -195,7 +195,7 @@ export function rollingSharpeFigure(s: Series, t: ThemeTokens, webgl = false): P
     layout: {
       ...base, autosize: true, showlegend: false,
       title: { text: 'Rolling Sharpe (annualised)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
-      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' }, yaxis: { ...base.yaxis, zeroline: true },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', hoverformat: '%d %B %Y' }, yaxis: { ...base.yaxis, zeroline: true },
       shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: 0, y1: 0, line: { color: withAlpha(t.text, 0.4), dash: 'dot', width: 1 } }],
       uirevision: 'bt-rolling',
     },
@@ -211,10 +211,10 @@ export function pboGaugeFigure(pbo: number, t: ThemeTokens): PlotSpec {
         axis: { range: [0, 1], tickvals: [0, 0.2, 0.5, 1], tickfont: { color: t.textDim } },
         bar: { color: t.text, thickness: 0.25 },
         steps: PBO_ZONES.map((z) => ({ range: [z.from, z.to], color: withAlpha(zc[z.key], 0.55) })),
-        bgcolor: 'rgba(0,0,0,0)',
+        bgcolor: plotBaseLayout(t).plot_bgcolor,
       },
     }],
-    layout: { paper_bgcolor: 'rgba(0,0,0,0)', font: { color: t.text }, margin: { l: 24, r: 24, t: 24, b: 8 }, autosize: true },
+    layout: { paper_bgcolor: plotBaseLayout(t).paper_bgcolor, font: { color: t.text }, margin: { l: 24, r: 24, t: 24, b: 8 }, autosize: true },
   }
 }
 
@@ -250,7 +250,7 @@ export function pboHistogramFigure(logits: number[], t: ThemeTokens): PlotSpec |
       xaxis: { ...base.xaxis, title: { text: 'Logit of the out of sample rank', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, title: { text: 'Splits', font: { color: t.textDim } } },
       shapes: [{ type: 'line', xref: 'x', x0: 0, x1: 0, yref: 'paper', y0: 0, y1: 1, line: { color: t.text, width: 1.5, dash: 'dash' } }],
-      annotations: [{ xref: 'x', yref: 'paper', x: 0, y: 1, text: '← overfit side | healthy side →', showarrow: false, font: { color: t.textDim, size: 11 }, yanchor: 'bottom' }],
+      annotations: [{ xref: 'x', yref: 'paper', x: 0, y: 1, text: '← overfit side | healthy side →', showarrow: false, font: { color: t.textDim, size: 12 }, yanchor: 'bottom' }],
       uirevision: 'bt-pbo',
     },
   }
@@ -262,12 +262,12 @@ export function sharpeDistributionFigure(
   if (values.length === 0) return null
   const base = plotBaseLayout(t)
   const isNull = kind === 'permutation_null'
-  const title = distributionTitle(kind) + (isNull && pValue != null && Number.isFinite(pValue) ? ` (p = ${pValue.toFixed(3)})` : '')
+  const title = distributionTitle(kind) + (isNull && pValue != null && Number.isFinite(pValue) ? ` (p = ${fmtNumber(pValue, { dp: 3 })})` : '')
   const shapes: unknown[] = []
   const annotations: unknown[] = []
   if (isNull && observed != null && Number.isFinite(observed)) {
     shapes.push({ type: 'line', xref: 'x', x0: observed, x1: observed, yref: 'paper', y0: 0, y1: 1, line: { color: t.c[0], width: 3 } })
-    annotations.push({ xref: 'x', yref: 'paper', x: observed, y: 1, text: `Observed ${minus(observed.toFixed(2))}`, showarrow: false, yanchor: 'bottom', font: { color: t.c[0], size: 12 } })
+    annotations.push({ xref: 'x', yref: 'paper', x: observed, y: 1, text: `Observed ${fmtNumber(observed, { dp: 2 })}`, showarrow: false, yanchor: 'bottom', font: { color: t.c[0], size: 12 } })
   }
   return {
     data: [
@@ -301,15 +301,15 @@ export function bandsFigure(bands: Record<string, number[]>, x: number[], t: The
     layout: {
       ...base, autosize: true, hovermode: 'x unified', showlegend: false,
       title: { text: 'Equity bands from the 5th to the 95th percentile (start = 1)', font: { color: t.textDim, size: 12 }, x: 0.02, xanchor: 'left' },
-      xaxis: { ...base.xaxis, type: 'linear', title: { text: 'bars from start', font: { color: t.textDim } } },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'linear', title: { text: 'bars from start', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, title: { text: 'Equity', font: { color: t.textDim } } },
       uirevision: 'bt-bands',
     },
   }
 }
 
-// ---------------------------------------------------------------- 3D equity-band terrain
-export interface BandsTerrain {
+// ---------------------------------------------------------------- equity bands as a grid (for the summary and the heatmap data)
+export interface BandsGrid {
   /** Bars from start (downsampled; first and last are always kept). */
   x: number[]
   /** Quantile levels in percent (5, 25, 50, ...), ascending. */
@@ -330,11 +330,11 @@ export function sampleColumns(n: number, max: number): number[] {
 }
 
 /**
- * Reshapes the API's equity quantile bands into a (quantile level x bar) grid for a 3D surface.
+ * Reshapes the API's equity quantile bands into a (quantile level x bar) grid for the 2D equity fan summary.
  * Pure reshaping: every z comes from `bands`; nothing is interpolated or invented.
  * Returns null with fewer than two quantiles or two bars.
  */
-export function bandsTerrain(bands: Record<string, number[]>, x: number[], maxCols = 120): BandsTerrain | null {
+export function bandsGrid(bands: Record<string, number[]>, x: number[], maxCols = 120): BandsGrid | null {
   const entries = Object.keys(bands)
     .map((k) => ({ k, level: parseFloat(k.slice(1)) }))
     .filter((e) => Number.isFinite(e.level) && Array.isArray(bands[e.k]) && bands[e.k].length === x.length)
@@ -350,62 +350,18 @@ export function bandsTerrain(bands: Record<string, number[]>, x: number[], maxCo
   }
 }
 
-/** Sr-only numbers for the terrain: final-bar equity at the lowest, median-ish and highest quantile. */
-export function bandsTerrainSummary(b: BandsTerrain): string {
+/** Screen reader numbers for the equity fan: final-bar equity at the lowest, median-ish and highest quantile. */
+export function bandsSummary(b: BandsGrid): string {
   const last = b.x.length - 1
   const at = (i: number) => {
     const v = b.z[i][last]
-    return v == null ? 'undefined' : v.toFixed(2)
+    return v == null ? 'undefined' : fmtNumber(v, { dp: 2 })
   }
   const mid = b.levels.indexOf(50)
   const nth = (k: string) => `the ${Number(k.slice(1))}th percentile`
   return (
-    `Equity band terrain over ${b.x[last]} bars. At the last bar, equity at ${nth(b.keys[0])} is ${at(0)}` +
+    `Equity fan over ${b.x[last]} bars. At the last bar, equity at ${nth(b.keys[0])} is ${at(0)}` +
     (mid >= 0 ? `, at ${nth(b.keys[mid])} ${at(mid)}` : '') +
     ` and at ${nth(b.keys[b.keys.length - 1])} ${at(b.keys.length - 1)}.`
   )
-}
-
-/** 3D surface of equity over bars x quantile level, with the median ridge. Real API quantiles only. */
-export function bandsTerrainFigure(b: BandsTerrain, t: ThemeTokens): PlotSpec {
-  const base = plotBaseLayout(t)
-  const scene = base.scene
-  const mid = b.levels.indexOf(50)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const data: any[] = [
-    {
-      type: 'surface', name: 'equity', x: b.x, y: b.levels, z: b.z,
-      colorscale: sequentialScale(t),
-      showscale: true,
-      colorbar: { thickness: 10, len: 0.55, tickfont: { color: t.textDim, size: 10 }, title: { text: 'equity', font: { color: t.textDim, size: 11 } } },
-      ...surfaceLighting(t),
-      contours: { z: { show: true, usecolormap: true, project: { z: true }, width: 1 } },
-      hovertemplate: 'bar %{x}<br>percentile %{y:.0f}<br>equity %{z:.3f}<extra></extra>',
-    },
-  ]
-  if (mid >= 0) {
-    data.push({
-      type: 'scatter3d', mode: 'lines', name: 'median', x: b.x, y: b.x.map(() => 50), z: b.z[mid],
-      line: { color: t.text, width: 5 },
-      hovertemplate: 'median<br>bar %{x}<br>equity %{z:.3f}<extra></extra>',
-    })
-  }
-  return {
-    data,
-    layout: {
-      ...base,
-      autosize: true,
-      margin: { l: 0, r: 0, t: 0, b: 0 },
-      showlegend: false,
-      scene: {
-        ...scene,
-        aspectmode: 'manual',
-        aspectratio: { x: 1.5, y: 1, z: 0.85 },
-        xaxis: { ...scene.xaxis, title: { ...scene.xaxis.title, text: 'Bars from start' } },
-        yaxis: { ...scene.yaxis, title: { ...scene.yaxis.title, text: 'Percentile' } },
-        zaxis: { ...scene.zaxis, title: { ...scene.zaxis.title, text: 'Equity (start = 1)' } },
-      },
-      uirevision: 'bt-bands3d',
-    },
-  }
 }

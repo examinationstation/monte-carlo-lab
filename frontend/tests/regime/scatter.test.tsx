@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ vi.mock('plotly.js-dist-min', () => {
 import type { SimResult } from '../../src/api/client'
 import { useResultStore } from '../../src/state/resultStore'
 import RegimeView from '../../src/views/regime'
-import { expectedDuration, logReturns, regimeCloud, regimeCloudFigure, rollingStd } from '../../src/charts/regime/cloud'
+import { cloudSummary, expectedDuration, logReturns, regimeCloud, regimeScatterFigure, rollingStd } from '../../src/charts/regime/cloud'
 
 describe('regime cloud maths', () => {
   it('logReturns: null first, ln(c1/c0) after, null around a non-positive price', () => {
@@ -63,25 +63,31 @@ describe('regime cloud maths', () => {
     expect(expectedDuration([[1, 0], [0, 1]], 0)).toBeNull()
     expect(expectedDuration(m, 5)).toBeNull()
   })
-  it('figure: a scatter3d per used state coloured differently, a time path line, 2D fallback without WebGL', () => {
+  it('figure: a 2D scatter per used state with its own colour and marker shape, date on x and return on y, no 3D trace', () => {
     const pts = [
       { date: '2025-01-01', retPct: 1, volPct: 10, state: 0 },
       { date: '2025-01-02', retPct: -2, volPct: 30, state: 1 },
       { date: '2025-01-03', retPct: 0.5, volPct: 12, state: 0 },
     ]
-    const f = regimeCloudFigure(pts, ['calm bull', 'crisis', 'unused'], { webgl: true })!
-    expect(f.data[0].mode).toBe('lines')
-    const states = f.data.slice(1)
-    expect(states.map((d) => d.name)).toEqual(['calm bull', 'crisis']) // 'unused' has no bars
-    expect(states[0].x).toEqual(['2025-01-01', '2025-01-03'])
-    expect(states[0].y).toEqual([1, 0.5])
-    expect(states[0].z).toEqual([10, 12])
-    expect(states[0].marker.color).not.toBe(states[1].marker.color)
-    expect(f.layout.scene.zaxis.title.text).toMatch(/volatility/)
-    const f2 = regimeCloudFigure(pts, ['calm bull', 'crisis', 'unused'], { webgl: false })!
-    expect(f2.data.every((d) => d.type === 'scatter')).toBe(true)
-    expect(f2.data[0].x).toEqual([10, 12]) // volatility on x in 2D
-    expect(regimeCloudFigure([], ['a'], { webgl: true })).toBeNull()
+    const f = regimeScatterFigure(pts, ['calm bull', 'crisis', 'unused'])!
+    expect(f.data.map((d) => d.name)).toEqual(['calm bull', 'crisis']) // 'unused' has no bars
+    expect(f.data.every((d) => d.type === 'scatter' && d.mode === 'markers')).toBe(true)
+    expect(f.data[0].x).toEqual(['2025-01-01', '2025-01-03'])
+    expect(f.data[0].y).toEqual([1, 0.5])
+    expect(f.data[0].customdata.map((c: unknown[]) => c[1])).toEqual([10, 12]) // volatility rides along for the hover
+    expect(f.data[0].marker.color).not.toBe(f.data[1].marker.color)
+    expect(f.data[0].marker.symbol).not.toBe(f.data[1].marker.symbol)
+    expect(f.layout.xaxis.type).toBe('date')
+    expect(f.layout.yaxis.title.text).toMatch(/Return/)
+    expect(regimeScatterFigure([], ['a'])).toBeNull()
+  })
+  it('summary counts the bars per state from the points', () => {
+    const pts = [
+      { date: '2025-01-01', retPct: 1, volPct: 10, state: 0 },
+      { date: '2025-01-02', retPct: -2, volPct: 30, state: 1 },
+    ]
+    expect(cloudSummary(pts, ['calm bull', 'crisis'])).toMatch(/Bars per state: calm bull 1, crisis 1/i)
+    expect(cloudSummary([], ['a'])).toMatch(/No bars/)
   })
 })
 
@@ -109,7 +115,7 @@ function sim(): SimResult {
   } as unknown as SimResult
 }
 
-describe('RegimeView 3D scatter', () => {
+describe('RegimeView', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((m) => m.mockClear())
     useResultStore.setState({ lastSim: sim() })
@@ -127,23 +133,22 @@ describe('RegimeView 3D scatter', () => {
     expect(tiles.some((t) => t.includes('Chance it stays') && t.includes('50.0%'))).toBe(true)
     expect(tiles.some((t) => t.includes('Typical stay') && t.includes('2.0 bars'))).toBe(true)
     expect(screen.getAllByText('SAMPLE').length).toBeGreaterThan(0)
-    expect(screen.getByRole('radio', { name: 'Return × volatility' })).toBeDisabled() // no WebGL in this test
   })
 
-  it('toggles to the 3D return x volatility x time scatter with a camera reset', async () => {
+  it('has no 3D toggle or camera; the returns scatter is a 2D chart in its own card and the price chart stays', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ({})) as unknown as HTMLCanvasElement['getContext'])
     render(<RegimeView />)
     expect(screen.getByTestId('regime-price-chart')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('radio', { name: 'Return × volatility' }))
-    await screen.findByTestId('regime-cloud')
+    expect(screen.getByTestId('returns-card')).toBeInTheDocument()
+    await screen.findByTestId('regime-scatter')
+    expect(screen.queryByTestId('regime-cloud')).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Return × volatility' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset camera' })).toBeNull()
     await waitFor(() => {
-      const c = mocks.react.mock.calls as unknown as unknown[][]
-      const types = ((c[c.length - 1]?.[1] ?? []) as { type: string }[]).map((d) => d.type)
-      expect(types).toContain('scatter3d')
+      const types = (mocks.react.mock.calls as unknown as unknown[][]).flatMap((c) => ((c[1] ?? []) as { type: string }[]).map((d) => d.type))
+      expect(types).toContain('scatter')
+      expect(types.some((t) => /3d/.test(t))).toBe(false)
     })
-    expect(screen.getByRole('button', { name: 'Reset camera' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /3D scatter of return, rolling volatility and time/ })).toHaveAccessibleName(/bars per state: calm bull \d+, crisis \d+/i)
-    fireEvent.click(screen.getByRole('radio', { name: 'Price by state' }))
-    expect(await screen.findByTestId('regime-price-chart')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Scatter of return per bar over time/ })).toHaveAccessibleName(/bars per state: calm bull \d+, crisis \d+/i)
   })
 })

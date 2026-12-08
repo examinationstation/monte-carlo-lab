@@ -1,5 +1,4 @@
+// Inert shims since Wave 13; 13c deletes this folder.
 export { Backdrop } from './Backdrop'
-export { HeroArt, heroArtSpec, type HeroArtSpec } from './HeroArt'
-export { BackdropEngine, MAX_FPS, MAX_DPR } from './engine'
-export { GROUP_PALETTE, paletteForGroup, lerpPalette, paletteDistance, type Palette, type RGB } from './hues'
-export { hashString, mulberry32, valueNoise, fbm } from './noise'
+export { HeroArt } from './HeroArt'
+export { GROUP_PALETTE, paletteForGroup, type Palette, type RGB } from './hues'

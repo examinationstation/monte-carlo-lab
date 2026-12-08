@@ -4,17 +4,17 @@ import {
 } from 'lucide-react'
 import {
   Advanced, Button, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, Icon, InfoTip, JobProgress, NumberField, Notice, PageHeader, SampleBadge, Section,
-  Skeleton, StatGrid, StatTile, TableCard, TextField, WarningList, CheckField, type ChartMode,
+  Skeleton, StatCard, StatGrid, TableCard, TextField, WarningList, CheckField,
 } from '../../components'
 import { ApiError, api, isRunStatusBody, type EngineInfo, type Forecast, type ForecastRequest, type SimRequest, type SimResult } from '../../api/client'
 import { useJob } from '../../api/useJob'
 import { FanOverlay, engineColor } from '../../charts/compare/FanOverlay'
 import { VERDICT_TEXT, coverageSE, dmVerdict, engineMetrics } from '../../charts/compare/metrics'
 import { CalibrationMap } from '../../charts/compare/CalibrationMap'
-import { calibrationPoints, calibrationSummary, familyColor, has3d, modelFamily } from '../../charts/compare/calibrationPoints'
-import { detectWebGL } from '../../charts/usePlotly'
+import { calibrationPoints, calibrationSummary, familyColor, modelFamily } from '../../charts/compare/calibrationPoints'
 import { useThemeTokens, type ThemeTokens } from '../../charts/plotTheme'
-import { MISSING, engineName, fmtDate, minus, modelName, plainWords } from '../../lib/words'
+import { fmtInt, fmtNumber, fmtPct, fmtPrice } from '../../lib/format'
+import { MISSING, engineName, fmtDate, modelName, plainWords } from '../../lib/words'
 import { friendlyError } from '../simulate/friendlyError'
 import { estimateSimulate, SYNC_MAX_SECONDS } from '../useSimulate'
 
@@ -24,8 +24,8 @@ const DISPLAY_PATHS = 200
 
 type RunState = 'pending' | 'running' | 'done' | 'error' | 'cancelled'
 
-const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? MISSING : minus(`${(v * 100).toFixed(d)}%`))
-const px = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? MISSING : minus(v.toLocaleString('en-US', { maximumFractionDigits: 2 })))
+const pct = (v: number | null | undefined) => fmtPct(v)
+const px = (v: number | null | undefined) => fmtPrice(v)
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 const wantsBackground = (e: unknown) => e instanceof ApiError && e.status === 422 && /background/i.test(e.message)
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -57,7 +57,7 @@ export function runOriginOf(results: SimResult[], form: { symbol: string; nPaths
   const first = results[0]
   return {
     symbol: first?.data.symbol ?? form.symbol,
-    runLabel: `${results.map((r) => engineName(r.engine)).join(', ')}, ${(first?.n_paths ?? form.nPaths).toLocaleString('en-US')} paths, ${first?.horizon_days ?? form.horizon} days`,
+    runLabel: `${results.map((r) => engineName(r.engine)).join(', ')}, ${fmtInt(first?.n_paths ?? form.nPaths)} paths, ${first?.horizon_days ?? form.horizon} days`,
   }
 }
 
@@ -112,7 +112,7 @@ function PitBars({ hist }: { hist: number[] }) {
   return (
     <div role="img" aria-label={`Probability Integral Transform histogram, ${hist.length} bins: ${hist.join(', ')}`} className="flex items-end gap-px" style={{ height: 28, width: 70 }}>
       {hist.map((c, i) => (
-        <div key={i} style={{ flex: 1, height: `${Math.max(4, (c / max) * 100)}%`, background: 'var(--grad)', borderRadius: 2, opacity: 0.9 }} />
+        <div key={i} className="bg-accent" style={{ flex: 1, height: `${Math.max(4, (c / max) * 100)}%`, borderRadius: 2 }} />
       ))}
     </div>
   )
@@ -125,7 +125,7 @@ function bestByCrps(fc: Forecast) {
 
 const coverageText = (s: Forecast['scores'][number]) => {
   const se = coverageSE(s.coverage90, s.n_origins)
-  return s.coverage90 == null ? MISSING : `${(s.coverage90 * 100).toFixed(0)}%${se != null ? ` ± ${(se * 100).toFixed(0)}%` : ''}`
+  return s.coverage90 == null ? MISSING : `${fmtPct(s.coverage90, { dp: 0 })}${se != null ? ` ± ${fmtPct(se, { dp: 0 })}` : ''}`
 }
 
 function Leaderboard({ fc, tokens, origin }: { fc: Forecast; tokens: ThemeTokens; origin: { symbol?: string; runLabel?: string } }) {
@@ -140,10 +140,10 @@ function Leaderboard({ fc, tokens, origin }: { fc: Forecast; tokens: ThemeTokens
   ]
   const ledger = rows.map((s) => ({
     model: modelName(s.model),
-    crps: s.crps == null ? MISSING : s.crps.toFixed(4),
+    crps: fmtNumber(s.crps, { dp: 4 }),
     coverage: `${coverageText(s)} (${s.n_origins} forecast origins)`,
     pit: s.pit_hist.length > 0 ? s.pit_hist.join(', ') : MISSING,
-    dm: s.dm_pvalue == null ? MISSING : s.dm_pvalue.toFixed(3),
+    dm: fmtNumber(s.dm_pvalue, { dp: 3 }),
     verdict: VERDICT_TEXT[dmVerdict(s)],
   }))
   return (
@@ -175,22 +175,22 @@ function Leaderboard({ fc, tokens, origin }: { fc: Forecast; tokens: ThemeTokens
               {rows.map((s) => {
                 const v = dmVerdict(s)
                 return (
-                  <tr key={s.model} data-testid="lb-row" data-verdict={v} style={{ background: v === 'better' ? 'color-mix(in srgb, var(--up) 12%, transparent)' : undefined }}>
+                  <tr key={s.model} data-testid="lb-row" data-verdict={v} className={v === 'better' ? 'bg-gain-soft' : undefined}>
                     <th scope="row" className="text-left font-semibold">
                       <span className="inline-flex items-center gap-2">
                         <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: familyColor(modelFamily(s.model), tokens) }} />
                         {modelName(s.model)}
                       </span>
                     </th>
-                    <td className="num-cell">{s.crps == null ? MISSING : s.crps.toFixed(4)}</td>
+                    <td className="num-cell">{fmtNumber(s.crps, { dp: 4 })}</td>
                     <td className="num-cell">
                       {coverageText(s)} <span className="text-xs text-muted">({s.n_origins} forecast origins)</span>
                     </td>
                     <td>{s.pit_hist.length > 0 ? <PitBars hist={s.pit_hist} /> : MISSING}</td>
-                    <td className="num-cell">{s.dm_pvalue == null ? MISSING : s.dm_pvalue.toFixed(3)}</td>
+                    <td className="num-cell">{fmtNumber(s.dm_pvalue, { dp: 3 })}</td>
                     <td>
                       {v === 'better' ? (
-                        <strong className="inline-flex items-center gap-1 text-up">
+                        <strong className="inline-flex items-center gap-1 text-gain">
                           <Icon icon={BadgeCheck} size={14} />
                           {VERDICT_TEXT[v]}
                         </strong>
@@ -230,12 +230,9 @@ export default function CompareView() {
   const [results, setResults] = useState<SimResult[]>([])
   const [running, setRunning] = useState(false)
   const [visible, setVisible] = useState<Record<string, boolean>>({})
-  const [calMode, setCalMode] = useState<ChartMode>('2d')
   const ctl = useRef<AbortController | null>(null)
   const cancelled = useRef(false)
-  const calCamera = useRef<HTMLDivElement | null>(null)
   const tokens = useThemeTokens()
-  const webgl = useMemo(() => detectWebGL(), [])
 
   useEffect(() => {
     let live = true
@@ -336,7 +333,6 @@ export default function CompareView() {
 
   const fc = job.status === 'done' ? job.result : undefined
   const calPoints = useMemo(() => (fc ? calibrationPoints(fc) : []), [fc])
-  const disable3d = !webgl ? 'Needs WebGL' : !has3d(calPoints) ? 'Needs the band series from the API' : false
   const calOrigin = calOriginOf(fc, { symbol: sym, engines: selected })
 
   const tailColumns = [
@@ -354,7 +350,7 @@ export default function CompareView() {
   }))
 
   return (
-    <section aria-label="Engine compare" className="stagger grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <section aria-label="Engine compare" className="grid min-w-0 max-w-full gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader view="compare" chips={sampleData ? <SampleBadge /> : undefined} />
 
       <Section id="compare-setup" title="Setup" icon={SlidersHorizontal} reveal={false} className="grid min-w-0 gap-5">
@@ -388,7 +384,7 @@ export default function CompareView() {
             engines.map((e) => {
               const on = selected.includes(e.name)
               return (
-                <div key={e.name} className="glass lift flex min-w-0 items-center gap-2 overflow-hidden px-2.5 py-2 [&>div:last-child]:min-w-0 [&_label]:truncate" style={{ background: on ? 'var(--hover)' : undefined }}>
+                <div key={e.name} className={`flex min-w-0 items-center gap-2 overflow-hidden rounded-md border px-3 py-2 [&>div:last-child]:min-w-0 [&_label]:truncate ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface-2'}`}>
                   <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: familyColor(modelFamily(e.name), tokens) }} />
                   <CheckField label={engineName(e.name)} checked={on} disabled={!on && selected.length >= MAX_ENGINES} onChange={() => toggle(e.name)} title={e.description ? plainWords(e.description) : undefined} />
                 </div>
@@ -396,7 +392,7 @@ export default function CompareView() {
             })
           )}
           {!countOk && engines != null && engines.length > 0 && (
-            <span role="alert" className="text-xs text-down">Select between {MIN_ENGINES} and {MAX_ENGINES} engines.</span>
+            <span role="alert" className="text-xs text-loss">Select between {MIN_ENGINES} and {MAX_ENGINES} engines.</span>
           )}
         </FormSection>
         <Advanced persistKey="compare-form">
@@ -416,8 +412,8 @@ export default function CompareView() {
       {total > 0 && (
         <ul className="flex flex-wrap gap-2 text-sm" data-testid="engine-status" aria-label="Progress for each engine">
           {Object.entries(states).map(([e, s]) => (
-            <li key={e} className="glass lozenge inline-flex items-center gap-2 px-3 py-1.5" data-state={s}>
-              <Icon icon={STATE_ICON[s]} size={14} className={s === 'running' ? 'animate-spin text-accent' : s === 'done' ? 'text-up' : s === 'error' ? 'text-down' : 'text-muted'} />
+            <li key={e} className="inline-flex items-center gap-2 rounded-md border border-line bg-surface-2 px-3 py-2" data-state={s}>
+              <Icon icon={STATE_ICON[s]} size={14} className={s === 'running' ? 'animate-spin text-accent' : s === 'done' ? 'text-gain' : s === 'error' ? 'text-loss' : 'text-muted'} />
               {engineName(e)}: {STATE_TEXT[s]}
             </li>
           ))}
@@ -437,20 +433,20 @@ export default function CompareView() {
       {results.length > 0 && (
         <>
           <StatGrid>
-            <StatTile label="Engines compared" value={results.length} icon={GitCompare} tone="accent" help="How many engines finished a simulation on the same data and seed." />
-            <StatTile
+            <StatCard label="Engines compared" value={results.length} icon={GitCompare} tone="accent" help="How many engines finished a simulation on the same data and seed." />
+            <StatCard
               label="Risk range"
               value={varMin == null || varMax == null ? null : `${pct(varMin)} to ${pct(varMax)}`}
               icon={Gauge}
-              tone="warn"
+              tone="warning"
               help={HELP.var95}
             />
-            <StatTile
+            <StatCard
               label="Disagreement"
               value={varMin == null || varMax == null ? null : (varMax - varMin) * 100}
-              format={(n) => `${n.toFixed(1)} points`}
+              format={(n) => `${fmtNumber(n, { dp: 1 })} points`}
               icon={Scale}
-              tone={varMin != null && varMax != null && varMax - varMin > 0.05 ? 'down' : 'up'}
+              tone={varMin != null && varMax != null && varMax - varMin > 0.05 ? 'loss' : 'gain'}
               help="The gap between the most and least pessimistic engine, in percentage points of the starting price. A small gap means the models agree about the tail risk."
             />
           </StatGrid>
@@ -558,28 +554,22 @@ export default function CompareView() {
       {fc && (
         <>
           <StatGrid>
-            <StatTile label="Origins" value={bestByCrps(fc)?.n_origins} icon={History} tone="accent" countUp help="How many rolling forecast start dates were scored for the best model. More origins make every score steadier." />
-            <StatTile label="Holdout start" value={fmtDate(fc.holdout_start)} icon={Target} help="The first date the models were tested on. Everything they predict after this date was hidden from them when they were fitted." />
-            <StatTile label="Best model" value={bestByCrps(fc) ? modelName(bestByCrps(fc)!.model) : null} icon={BadgeCheck} tone="up" help={HELP.crps} />
-            <StatTile label="Models scored" value={fc.scores.length} icon={Scale} countUp help="Models scored on the same holdout, including the random walk baseline." />
+            <StatCard label="Origins" value={bestByCrps(fc)?.n_origins} icon={History} tone="accent" countUp help="How many rolling forecast start dates were scored for the best model. More origins make every score steadier." />
+            <StatCard label="Holdout start" value={fmtDate(fc.holdout_start)} icon={Target} help="The first date the models were tested on. Everything they predict after this date was hidden from them when they were fitted." />
+            <StatCard label="Best model" value={bestByCrps(fc) ? modelName(bestByCrps(fc)!.model) : null} icon={BadgeCheck} tone="gain" help={HELP.crps} />
+            <StatCard label="Models scored" value={fc.scores.length} icon={Scale} countUp help="Models scored on the same holdout, including the random walk baseline." />
           </StatGrid>
 
           <ChartCard
             title="Calibration map"
-            info="One point per model; nearer the origin is better. Left is a sharper forecast (lower score). Down is better calibration (the 90% range really holds about 90% of outcomes). In 3D the height is how wide the model's 90% band is, as a share of its forecast. Colour is the engine family."
+            info="One point per model; nearer the origin is better. Left is a sharper forecast (lower score). Down is better calibration (the 90% range really holds about 90% of outcomes). Bigger dots mean a wider 90% band, as a share of the forecast. Colour is the engine family."
             icon={Scale}
-            mode={calMode}
-            onModeChange={setCalMode}
-            modeLabels={{ '2d': '2D map', '3d': '3D scatter' }}
-            disable3d={disable3d}
-            cameraRef={calCamera}
-            cameraPresets
             isSample={fc.data.is_sample}
             galleryOrigin={calOrigin}
             summary={calibrationSummary(calPoints)}
             testId="calibration-card"
           >
-            {({ height }) => <CalibrationMap key={calMode} points={calPoints} mode={calMode} height={height} cameraRef={calCamera} />}
+            {({ height }) => <CalibrationMap points={calPoints} height={height} />}
           </ChartCard>
 
           <Leaderboard fc={fc} tokens={tokens} origin={calOrigin} />

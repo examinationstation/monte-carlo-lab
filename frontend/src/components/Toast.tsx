@@ -1,7 +1,7 @@
 import { CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import type { Tone } from './Badge'
+import { TONE_TEXT, canonTone, type Tone } from './Badge'
 import { exitDurationMs } from './hooks'
 import { Icon } from './icons'
 
@@ -29,7 +29,7 @@ const snapshot = () => items
 export const TOAST_MS = 3200
 
 /** Show a small confirmation. Safe to call from anywhere (a store, an effect, a click handler). */
-export function toast(message: string, tone: Tone = 'up'): number {
+export function toast(message: string, tone: Tone = 'gain'): number {
   const id = nextId++
   items = [...items, { id, message, tone }].slice(-3)
   emit()
@@ -61,8 +61,7 @@ export function clearToasts() {
   emit()
 }
 
-const ICON = { up: CircleCheck, down: TriangleAlert, warn: TriangleAlert, info: Info, accent: Info, neutral: Info } as const
-const TONE_TEXT_VAR: Record<Tone, string> = { up: 'var(--up)', down: 'var(--down)', warn: 'var(--warn)', info: 'var(--info)', accent: 'var(--accent)', neutral: 'var(--accent)' }
+const ICON = { gain: CircleCheck, loss: TriangleAlert, warning: TriangleAlert, accent: Info, neutral: Info } as const
 
 /** Mount once (App does). Toasts appear bottom centre, in a live region, through a portal. */
 export function ToastHost() {
@@ -70,15 +69,15 @@ export function ToastHost() {
   useEffect(() => () => clearToasts(), [])
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div aria-live="polite" role="status" data-testid="toast-host" className="pointer-events-none fixed inset-x-0 bottom-5 z-[95] flex flex-col items-center gap-2 px-4">
+    <div aria-live="polite" role="status" data-testid="toast-host" className="pointer-events-none fixed bottom-4 right-4 z-[95] flex flex-col items-end gap-2">
       {list.map((t) => (
         <div
           key={t.id}
           data-testid="toast"
           data-state={t.closing ? 'closing' : 'open'}
-          className="toast glass pointer-events-auto flex max-w-md items-center gap-2.5 px-4 py-2.5 text-sm font-medium"
+          className="toast pointer-events-auto flex max-w-md items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm text-ink shadow-(--shadow-pop)"
         >
-          <Icon icon={ICON[t.tone]} size={17} style={{ color: TONE_TEXT_VAR[t.tone] }} />
+          <Icon icon={ICON[canonTone(t.tone)]} size={16} className={TONE_TEXT[t.tone]} />
           <span>{t.message}</span>
         </div>
       ))}

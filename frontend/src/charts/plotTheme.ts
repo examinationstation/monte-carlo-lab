@@ -2,24 +2,48 @@
 
 export interface ThemeTokens {
   bg: string
+  /** legacy alias of surface (removed in 13c) */
   panel: string
+  /** text-1: primary text */
   text: string
+  /** text-2 (legacy name textDim, removed in 13c) */
   textDim: string
-  /** text-safe accent (indigo) */
+  /** accent: slate blue */
   accent: string
-  /** c1..c8 categorical palette: indigo (the accent), violet, mint, amber, sky, rose, pink, slate. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
+  /** c1..c8 categorical palette: slate blue (the accent), teal, green, amber, grey blue, red, sand, slate grey. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
   c: string[]
+  /** horizontal gridlines (= border) */
   grid: string
   // Optional extras (readThemeTokens always fills them; hand-built tokens may omit them).
   /** 'dark' | 'light' from the data-theme attribute */
   mode?: 'dark' | 'light'
   surface?: string
+  surface2?: string
+  border?: string
+  borderStrong?: string
+  /** text-3: muted (ticks, captions) */
+  text3?: string
+  gain?: string
+  loss?: string
+  warning?: string
+  accentSoft?: string
+  /** Opacity of the percentile fan regions (--band-*-alpha). */
+  bandAlpha?: { tail: number; outer: number; inner: number }
+  /** Opacity of individual paths (--path-alpha). */
+  pathAlpha?: number
+  /** Opacity of histogram bars (--hist-*-alpha). */
+  histAlpha?: { bar: number; below: number; above: number }
+  /** @deprecated legacy alias of surface (removed in 13c) */
   elevated?: string
-  /** violet end of the accent gradient */
+  /** @deprecated alias of c[1] (removed in 13c) */
   accent2?: string
+  /** @deprecated alias of gain */
   up?: string
+  /** @deprecated alias of loss */
   down?: string
+  /** @deprecated alias of warning */
   warn?: string
+  /** @deprecated alias of accent */
   info?: string
   fontSans?: string
   fontMono?: string
@@ -28,28 +52,39 @@ export interface ThemeTokens {
 /** ThemeTokens with every optional field present. */
 export type FullTokens = Required<ThemeTokens>
 
-// Fallbacks only used when a CSS variable is missing (e.g. tests / SSR).
-const FALLBACK: Omit<FullTokens, "mode" | "grid"> = {
-  bg: '#0a0c12',
-  panel: '#141824',
-  surface: '#11141f',
-  elevated: '#181c2a',
-  text: '#eef1f7',
-  textDim: '#a3acbf',
-  accent: '#8b8cff',
-  accent2: '#b49cff',
-  up: '#34d399',
-  down: '#fb7185',
-  warn: '#fbbf24',
-  info: '#7dd3fc',
-  c: ['#8b8cff', '#b49cff', '#34d399', '#fbbf24', '#7dd3fc', '#fb7185', '#f0abfc', '#a3acbf'],
-  fontSans: '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-  fontMono: '"JetBrains Mono Variable", ui-monospace, Consolas, monospace',
+// Fallbacks only used when a CSS variable is missing (e.g. tests / SSR). They mirror the dark tokens of docs/design-system.md.
+const FALLBACK: Omit<FullTokens, 'mode' | 'grid'> = {
+  bg: '#0e0f11',
+  panel: '#16181b',
+  surface: '#16181b',
+  surface2: '#1d2024',
+  elevated: '#16181b',
+  border: '#2a2e33',
+  borderStrong: '#3a3f46',
+  text: '#ecedef',
+  textDim: '#bac0c8',
+  text3: '#969ca6',
+  accent: '#7aa7cf',
+  accentSoft: '#1b2733',
+  accent2: '#5fb3c6',
+  gain: '#4cb386',
+  loss: '#e07a72',
+  warning: '#e3a24a',
+  up: '#4cb386',
+  down: '#e07a72',
+  warn: '#e3a24a',
+  info: '#7aa7cf',
+  c: ['#7aa7cf', '#5fb3c6', '#4cb386', '#e3a24a', '#9db4cc', '#e07a72', '#bfa987', '#969ca6'],
+  bandAlpha: { tail: 0.08, outer: 0.16, inner: 0.41 },
+  pathAlpha: 0.18,
+  histAlpha: { bar: 0.75, below: 0.75, above: 0.8 },
+  fontSans: '"IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif',
+  fontMono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
 }
 
 /** Fill any missing optional token from the defaults (dark theme). */
 export function fullTokens(t: ThemeTokens): FullTokens {
-  const base: FullTokens = { ...FALLBACK, mode: 'dark', grid: t.grid }
+  const base: FullTokens = { ...FALLBACK, mode: 'dark', grid: t.grid ?? FALLBACK.border }
   const out = { ...base } as Record<string, unknown>
   for (const [k, v] of Object.entries(t)) if (v !== undefined) out[k] = v
   return out as unknown as FullTokens
@@ -100,32 +135,65 @@ export function lerpColor(a: string, b: string, f: number): string {
   return `rgb(${m(0)},${m(1)},${m(2)})`
 }
 
+function cssNum(name: string, fallback: number): number {
+  const v = parseFloat(cssVar(name, ''))
+  return Number.isFinite(v) ? v : fallback
+}
+
 /** Resolve theme tokens from the live CSS custom properties. */
 export function readThemeTokens(): FullTokens {
-  const text = cssVar('--text', FALLBACK.text)
   const mode = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'
+  const F = FALLBACK
+  const surface = cssVar('--surface', F.surface)
+  const border = cssVar('--border', F.border)
+  const text = cssVar('--text-1', F.text)
+  const accent = cssVar('--accent', F.accent)
+  const gain = cssVar('--gain', F.gain)
+  const loss = cssVar('--loss', F.loss)
+  const warning = cssVar('--warning', F.warning)
+  const c = F.c.map((f, i) => cssVar(`--c${i + 1}`, f))
   return {
     mode,
-    bg: cssVar('--bg', FALLBACK.bg),
-    panel: cssVar('--panel', FALLBACK.panel),
-    surface: cssVar('--surface', FALLBACK.surface),
-    elevated: cssVar('--elevated', FALLBACK.elevated),
+    bg: cssVar('--bg', F.bg),
+    panel: surface,
+    surface,
+    surface2: cssVar('--surface-2', F.surface2),
+    elevated: surface,
+    border,
+    borderStrong: cssVar('--border-strong', F.borderStrong),
     text,
-    textDim: cssVar('--text-dim', FALLBACK.textDim),
-    accent: cssVar('--accent', FALLBACK.accent),
-    accent2: cssVar('--accent-2', FALLBACK.accent2),
-    up: cssVar('--up', FALLBACK.up),
-    down: cssVar('--down', FALLBACK.down),
-    warn: cssVar('--warn', FALLBACK.warn),
-    info: cssVar('--info', FALLBACK.info),
-    c: FALLBACK.c.map((f, i) => cssVar(`--c${i + 1}`, f)),
-    grid: withAlpha(text, 0.1),
-    fontSans: cssVar('--font-sans', FALLBACK.fontSans),
-    fontMono: cssVar('--font-mono', FALLBACK.fontMono),
+    textDim: cssVar('--text-2', F.textDim),
+    text3: cssVar('--text-3', F.text3),
+    accent,
+    accentSoft: cssVar('--accent-soft', F.accentSoft),
+    accent2: c[1],
+    gain,
+    loss,
+    warning,
+    up: gain,
+    down: loss,
+    warn: warning,
+    info: accent,
+    c,
+    grid: border,
+    bandAlpha: {
+      tail: cssNum('--band-tail-alpha', F.bandAlpha.tail),
+      outer: cssNum('--band-outer-alpha', F.bandAlpha.outer),
+      inner: cssNum('--band-inner-alpha', F.bandAlpha.inner),
+    },
+    pathAlpha: cssNum('--path-alpha', F.pathAlpha),
+    histAlpha: {
+      bar: cssNum('--hist-bar-alpha', F.histAlpha.bar),
+      below: cssNum('--hist-below-alpha', F.histAlpha.below),
+      above: cssNum('--hist-above-alpha', F.histAlpha.above),
+    },
+    fontSans: cssVar('--font-sans', F.fontSans),
+    fontMono: cssVar('--font-mono', F.fontMono),
   }
 }
 
 /**
+ * @deprecated 3D only (13c deletes this).
  * Realistic lighting for any 3D surface / mesh trace: spread the result into the trace
  * (`{ type: 'surface', ...surfaceLighting(t), ... }`). Values follow the Wave 9 brief: ambient 0.55, diffuse 0.7,
  * specular 0.35, roughness 0.5, fresnel 0.2, lit from the upper left so ridges cast a readable gradient.
@@ -138,7 +206,7 @@ export function surfaceLighting(_t?: ThemeTokens) {
   }
 }
 
-/** Named camera positions for gl3d scenes (Plotly `scene.camera`). */
+/** @deprecated Named camera positions for gl3d scenes (Plotly `scene.camera`); 13c deletes this. */
 export const CAMERA_PRESETS = {
   iso: { eye: { x: 1.35, y: 1.35, z: 0.85 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.1 } },
   top: { eye: { x: 0.001, y: 0.001, z: 2.6 }, up: { x: 0, y: 1, z: 0 }, center: { x: 0, y: 0, z: 0 } },
@@ -146,7 +214,7 @@ export const CAMERA_PRESETS = {
 } as const
 export type CameraPreset = keyof typeof CAMERA_PRESETS
 
-/** Themed gl3d scene: transparent background, hairline grids, muted ticks. Merge your axis titles/ranges over it. */
+/** @deprecated gl3d is removed in Wave 13 (13c deletes this). Themed gl3d scene: transparent background, hairline grids, muted ticks. Merge your axis titles/ranges over it. */
 export function sceneLayout(tokens: ThemeTokens = readThemeTokens()) {
   const t = fullTokens(tokens)
   const axis = {
@@ -168,54 +236,111 @@ export function sceneLayout(tokens: ThemeTokens = readThemeTokens()) {
   }
 }
 
-/** Sequential scale for densities and surfaces: ground -> violet -> indigo -> pale (dark) or pale -> indigo -> violet (light). */
+/** Sequential scale for heatmaps (density, time by price): surface-2 to the accent. One hue. */
 export function sequentialScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
   const t = fullTokens(tokens)
-  if (t.mode === 'light') {
-    return [[0, lerpColor('#ffffff', t.accent, 0.3)], [0.5, t.accent], [1, t.accent2]]
-  }
-  return [
-    [0, lerpColor(t.bg, t.accent2, 0.18)],
-    [0.4, lerpColor(t.bg, t.accent2, 0.85)],
-    [0.75, t.accent],
-    [1, lerpColor(t.accent, '#ffffff', 0.6)],
-  ]
+  return [[0, t.surface2], [0.5, lerpColor(t.surface2, t.accent, 0.5)], [1, t.accent]]
 }
 
-/** Diverging scale through a neutral: low -> rose, high -> sky (dark) or indigo (light). */
+/** Diverging scale through a neutral: low is loss red, the middle surface-2, high the accent blue (readable for red green colour blindness). */
 export function divergingScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
   const t = fullTokens(tokens)
-  const neutral = t.mode === 'light' ? '#f1f3f9' : lerpColor(t.surface, t.text, 0.18)
-  return [[0, t.c[5]], [0.5, neutral], [1, t.mode === 'light' ? t.c[0] : t.c[4]]]
+  return [[0, t.loss], [0.5, t.surface2], [1, t.accent]]
 }
 
-/** Plotly layout base: transparent backgrounds, themed fonts, gridlines, hover labels and a gl3d scene. */
+/** Series colour i of the categorical palette (wraps after eight). */
+export function categorical(tokens: ThemeTokens, i: number): string {
+  const t = fullTokens(tokens)
+  return t.c[((i % 8) + 8) % 8]
+}
+
+const DASHES = ['solid', 'dot', 'dash', 'longdash'] as const
+/** Line dash for series i, so lines differ without colour when there are more than four series. */
+export function dashFor(i: number): (typeof DASHES)[number] {
+  return DASHES[((i % 4) + 4) % 4]
+}
+
+/** X axis settings for a vertical crosshair (merge into `xaxis`; pair with `hovermode: 'x'`). No horizontal spike. */
+export function crosshairX(tokens: ThemeTokens = readThemeTokens()) {
+  const t = fullTokens(tokens)
+  return {
+    showspikes: true,
+    spikemode: 'across' as const,
+    spikesnap: 'cursor' as const,
+    spikethickness: 1,
+    spikedash: 'dot',
+    spikecolor: t.borderStrong,
+  }
+}
+
+/** The themed Plotly hover label for charts that keep it. */
+export function hoverLabel(tokens: ThemeTokens = readThemeTokens()) {
+  const t = fullTokens(tokens)
+  return {
+    bgcolor: t.surface,
+    bordercolor: t.borderStrong,
+    font: { color: t.text, size: 12, family: t.fontSans },
+  }
+}
+
+/** Colours of the percentile fan (design-system 5.3), as rgba strings. Bands share the accent hue at stepped opacity. */
+export function fanColors(tokens: ThemeTokens = readThemeTokens()) {
+  const t = fullTokens(tokens)
+  return {
+    tail: withAlpha(t.accent, t.bandAlpha.tail),
+    outer: withAlpha(t.accent, t.bandAlpha.outer),
+    inner: withAlpha(t.accent, t.bandAlpha.inner),
+    median: withAlpha(t.accent, 1),
+    mean: withAlpha(t.text3, 1),
+    start: withAlpha(t.borderStrong, 1),
+    target: withAlpha(t.gain, 1),
+    stop: withAlpha(t.warning, 1),
+    path: withAlpha(t.textDim, t.pathAlpha),
+    pathHover: withAlpha(t.accent, 1),
+    history: withAlpha(t.textDim, 1),
+  }
+}
+
+/** Colours of the outcome histogram (design-system 5.4): bars grey, at or below start loss, at or above target gain. */
+export function histColors(tokens: ThemeTokens = readThemeTokens()) {
+  const t = fullTokens(tokens)
+  return {
+    bar: withAlpha(t.text3, t.histAlpha.bar),
+    below: withAlpha(t.loss, t.histAlpha.below),
+    above: withAlpha(t.gain, t.histAlpha.above),
+    percentile: withAlpha(t.accent, 1),
+    start: withAlpha(t.borderStrong, 1),
+    target: withAlpha(t.gain, 1),
+  }
+}
+
+/** Plotly layout base (design-system 5.1): transparent backgrounds, 12 px fonts, y gridlines only, no axis lines, legend and titles off. */
 export function plotBaseLayout(tokens: ThemeTokens = readThemeTokens()) {
   const t = fullTokens(tokens)
   const axis = {
-    gridcolor: t.grid,
-    zerolinecolor: withAlpha(t.text, 0.2),
-    linecolor: withAlpha(t.text, 0.25),
-    tickfont: { color: t.textDim },
-    title: { font: { color: t.textDim } },
+    showgrid: false,
+    zeroline: false,
+    showline: false,
+    ticks: '',
+    nticks: 6,
+    tickfont: { color: t.text3, size: 12, family: t.fontSans },
+    title: { font: { color: t.textDim, size: 12, family: t.fontSans } },
     automargin: true,
   }
   return {
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { color: t.text, family: t.fontSans, size: 12 },
+    font: { color: t.textDim, family: t.fontSans, size: 12 },
     colorway: t.c,
     xaxis: { ...axis },
-    yaxis: { ...axis },
+    yaxis: { ...axis, showgrid: true, gridcolor: t.grid, gridwidth: 1, zerolinecolor: t.borderStrong, zerolinewidth: 1 },
+    /** @deprecated gl3d scene, kept until the last 3D chart is gone (13c). */
     scene: sceneLayout(t),
-    hoverlabel: {
-      bgcolor: t.elevated,
-      bordercolor: t.accent,
-      font: { color: t.text, size: 12, family: t.fontSans },
-    },
-    legend: { font: { color: t.textDim }, bgcolor: 'rgba(0,0,0,0)' },
-    modebar: { bgcolor: 'rgba(0,0,0,0)', color: t.textDim, activecolor: t.accent },
-    margin: { l: 56, r: 24, t: 40, b: 40 },
+    hoverlabel: hoverLabel(t),
+    showlegend: false,
+    legend: { orientation: 'h' as const, x: 0, y: 1, xanchor: 'left' as const, yanchor: 'bottom' as const, font: { color: t.textDim, size: 12, family: t.fontSans }, bgcolor: 'rgba(0,0,0,0)', borderwidth: 0 },
+    modebar: { bgcolor: 'rgba(0,0,0,0)', color: t.text3, activecolor: t.accent },
+    margin: { l: 56, r: 16, t: 16, b: 40 },
   }
 }
 

@@ -33,7 +33,7 @@ function MiniLedger({ item }: { item: GalleryItem & { kind: 'table' } }) {
 export const Tile = memo(function Tile({ item, onOpen, onTogglePin }: { item: GalleryItem; onOpen: (id: string) => void; onTogglePin: (item: GalleryItem) => void }) {
   const title = tidy(item.title)
   return (
-    <div className="gx-print" data-testid="gallery-tile" data-kind={item.kind} data-pinned={item.pinned ? 'true' : 'false'}>
+    <div className="card card-interactive gx-print" data-testid="gallery-tile" data-kind={item.kind} data-pinned={item.pinned ? 'true' : 'false'}>
       <button type="button" className="gx-open" aria-label={`Open ${title}`} onClick={() => onOpen(item.id)}>
         {item.kind === 'table' ? (
           <MiniLedger item={item} />

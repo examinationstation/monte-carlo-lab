@@ -1,8 +1,7 @@
-import { useEffect, type MutableRefObject } from 'react'
 import { usePlotly } from '../usePlotly'
 import { useThemeVersion } from '../plotTheme'
 import { PlotFrame } from '../common'
-import { cloudCsv, cloudSummary, regimeCloudFigure, type CloudPoint } from './cloud'
+import { cloudCsv, cloudSummary, regimeScatterFigure, type CloudPoint } from './cloud'
 import { regimePriceCsv, regimePriceFigure, transitionCsv, transitionFigure, type AlignedHistory } from './figures'
 
 export function RegimePriceChart({ history, labels, height = 360, isSample }: { history: AlignedHistory; labels: string[]; height?: number; isSample?: boolean }) {
@@ -33,24 +32,21 @@ export function TransitionChart({ matrix, labels, height = 340 }: { matrix: numb
   )
 }
 
-/** Return x rolling volatility x time scatter coloured by the regime the API returned (a 2D scatter without WebGL). */
-export function RegimeCloudChart({ points, labels, height = 420, isSample, cameraRef }: {
+/** Return per bar over time, coloured and shaped by the regime the API returned. */
+export function RegimeScatterChart({ points, labels, height = 360, isSample }: {
   points: CloudPoint[]
   labels: string[]
   height?: number
   isSample?: boolean
-  cameraRef?: MutableRefObject<HTMLDivElement | null>
 }) {
   const themeVersion = useThemeVersion()
-  const { ref, webgl } = usePlotly((gl) => regimeCloudFigure(points, labels, { webgl: gl }), [points, labels, themeVersion])
-  useEffect(() => {
-    if (cameraRef) cameraRef.current = ref.current
-  })
+  const fig = regimeScatterFigure(points, labels)
+  const { ref } = usePlotly(() => regimeScatterFigure(points, labels), [points, labels, themeVersion])
   return (
-    <div role="img" aria-label={`${webgl ? '3D' : '2D'} scatter of return, rolling volatility and time, coloured by regime. ${cloudSummary(points, labels)}`} data-mode={webgl ? '3d' : '2d-fallback'}>
+    <div role="img" aria-label={`Scatter of return per bar over time, coloured and shaped by regime. ${cloudSummary(points, labels)}`}>
       <PlotFrame
-        plotRef={ref} height={height} hasData={points.length > 0} emptyText="Not enough history for a rolling volatility" testId="regime-cloud"
-        pngName="regime-cloud" csv={() => cloudCsv(points, labels)} csvName="regime-cloud.csv" isSample={isSample}
+        plotRef={ref} height={height} hasData={fig !== null} emptyText="Not enough history for a rolling volatility" testId="regime-scatter"
+        pngName="regime-returns" csv={() => cloudCsv(points, labels)} csvName="regime-returns.csv" isSample={isSample}
       />
     </div>
   )

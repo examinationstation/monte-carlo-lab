@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { ChevronDown, CircleHelp, LoaderCircle, Menu, Search, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -6,12 +5,10 @@ import { GROUP_INFO, VIEWS, VIEW_BY_ID, viewShortcut, type ViewGroup, type ViewI
 import { prefetchView } from '../views/registry'
 import { ApiHealth } from './ApiHealth'
 import { Brand } from './Brand'
-import { IconButton } from './Button'
-import { GroupArt } from './GroupArt'
-import { useIsCompactNav, useReducedMotion } from './hooks'
+import { Button, IconButton, ButtonLink } from './Button'
+import { useIsCompactNav } from './hooks'
 import { Icon } from './icons'
-import { ScrollProgress } from './motion/ScrollProgress'
-import { useScrolled } from './motion/scroll'
+import { FOCUS, KBD, MOTION, POPOVER } from './styles'
 import { Tooltip } from './Tooltip'
 import { SymbolPicker } from './SymbolPicker'
 import { ThemeToggle } from './ThemeToggle'
@@ -45,25 +42,14 @@ export interface TopBarProps {
   runHint?: boolean
 }
 
-/** The sliding indicator (shared layoutId) drawn behind the active top level item. */
+/** The accent soft pill drawn behind the active top level item (no sliding, no spring). */
 function ActivePill() {
-  const reduced = useReducedMotion()
-  return (
-    <motion.span
-      layoutId="nav-active-pill"
-      aria-hidden="true"
-      data-testid="nav-pill"
-      className="absolute inset-0 -z-10 rounded-full"
-      style={{
-        background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent-1) 24%, transparent), color-mix(in srgb, var(--accent-2) 16%, transparent))',
-        boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--accent-1) 40%, transparent)',
-      }}
-      transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
-    />
-  )
+  return <span aria-hidden="true" data-testid="nav-pill" className="absolute inset-0 -z-10 rounded-md bg-accent-soft" />
 }
 
-/** One card of a mega menu (and of the mobile sheet): icon coin, full name, one line question, shortcut. */
+const NAV_ITEM = `relative isolate inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border-0 bg-transparent px-3 text-sm font-medium text-ink-2 no-underline ${MOTION} hover:text-ink data-[active=true]:text-accent ${FOCUS}`
+
+/** One card of a mega menu (and of the mobile sheet): icon, full name, one line question, shortcut. */
 function ViewCard({ id, current, onGo, compact = false }: { id: ViewId; current: ViewId; onGo: () => void; compact?: boolean }) {
   const v = VIEW_BY_ID[id]
   const key = viewShortcut(id)
@@ -76,19 +62,15 @@ function ViewCard({ id, current, onGo, compact = false }: { id: ViewId; current:
       onClick={onGo}
       onPointerEnter={() => prefetchView(id)}
       onFocus={() => prefetchView(id)}
-      className={`group flex items-start gap-3 rounded-xl border p-3 text-ink no-underline transition-colors ${
-        on ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:border-line-strong hover:bg-hover focus-visible:border-line-strong focus-visible:bg-hover'
-      }`}
+      className={`flex items-start gap-3 rounded-md p-3 text-ink no-underline ${MOTION} ${FOCUS} ${on ? 'bg-accent-soft' : 'hover:bg-surface-2 focus-visible:bg-surface-2'}`}
     >
-      <span className="coin !size-9" aria-hidden="true">
-        <Icon icon={v.icon} size={17} />
-      </span>
+      <Icon icon={v.icon} size={16} className={`mt-0.5 shrink-0 ${on ? 'text-accent' : 'text-muted'}`} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-sm font-medium">
           {v.label}
-          {key && !compact && <span className="kbd ml-auto hidden text-[11px] sm:inline-block">Alt {key}</span>}
+          {key && !compact && <span className={`${KBD} ml-auto hidden sm:inline-flex`}>Alt {key}</span>}
         </span>
-        <span className="mt-0.5 block text-xs leading-snug text-muted">{v.question}</span>
+        <span className="mt-0.5 block text-xs text-muted">{v.question}</span>
       </span>
     </a>
   )
@@ -107,11 +89,11 @@ function MegaPanel({
   onLeave: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [top, setTop] = useState(72)
+  const [top, setTop] = useState(56)
   useLayoutEffect(() => {
     const place = () => {
       const r = anchor?.getBoundingClientRect()
-      if (r) setTop(Math.round(r.bottom + 8))
+      if (r) setTop(Math.round(r.bottom + 4))
     }
     place()
     window.addEventListener('resize', place)
@@ -142,28 +124,21 @@ function MegaPanel({
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
       onKeyDown={onKey}
-      className={`panel mega fixed left-1/2 z-[60] ${items.length > 1 ? 'w-[min(960px,calc(100vw-1.5rem))]' : 'w-[min(640px,calc(100vw-1.5rem))]'} -translate-x-1/2 overflow-hidden`}
-      style={{ top, animation: 'omega-pop 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards' }}
+      className={`${POPOVER} view-enter fixed left-1/2 z-[60] ${items.length > 1 ? 'w-[min(640px,calc(100vw-1.5rem))]' : 'w-[min(360px,calc(100vw-1.5rem))]'} -translate-x-1/2 overflow-hidden p-2`}
+      style={{ top }}
     >
-      <div className="grid md:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="relative isolate flex min-h-36 flex-col overflow-hidden p-5 max-md:hidden">
-          <GroupArt group={group} testId="mega-art" className="pointer-events-none absolute inset-0 -z-10" />
-          <p className="m-0 text-xs font-medium text-accent">{info.label}</p>
-          <p className="mt-1.5 text-sm leading-snug text-ink">{info.blurb}</p>
-        </div>
-        <div className={`grid content-center gap-1.5 p-3 ${items.length > 1 ? 'sm:grid-cols-2' : ''}`}>
-          <p className="m-0 px-2 pt-1 text-sm text-muted sm:col-span-2 md:hidden">{info.blurb}</p>
-          {items.map((v) => (
-            <ViewCard key={v.id} id={v.id} current={current} onGo={onClose} />
-          ))}
-        </div>
+      <p className="m-0 px-3 pb-1 pt-2 text-xs text-muted">{info.blurb}</p>
+      <div className={`grid gap-1 ${items.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+        {items.map((v) => (
+          <ViewCard key={v.id} id={v.id} current={current} onGo={onClose} />
+        ))}
       </div>
     </div>,
     document.body,
   )
 }
 
-/** The full screen glass sheet that slides down from the top below 900 px. Groups are accordion sections. */
+/** The full screen sheet that opens below 900 px. Groups are accordion sections. */
 function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId; onClose: () => void; onPalette: () => void; onHelp: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const [acc, setAcc] = useState<ViewGroup | null>(() => {
@@ -215,11 +190,9 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
         onPointerEnter={() => prefetchView(id)}
         onFocus={() => prefetchView(id)}
         aria-current={on ? 'page' : undefined}
-        className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 text-base font-medium text-ink no-underline ${on ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:bg-hover'}`}
+        className={`flex min-h-12 items-center gap-3 rounded-md px-3 text-base font-medium text-ink no-underline ${FOCUS} ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
       >
-        <span className="coin !size-9" aria-hidden="true">
-          <Icon icon={v.icon} size={17} />
-        </span>
+        <Icon icon={v.icon} size={18} className={on ? 'text-accent' : 'text-muted'} />
         {v.label}
       </a>
     )
@@ -233,21 +206,13 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
       aria-label="Navigation menu"
       data-testid="mobile-sheet"
       onKeyDown={trap}
-      className="fixed inset-0 z-[65] flex flex-col overflow-y-auto"
-      style={{
-        background: 'color-mix(in srgb, var(--bg) 95%, transparent)',
-        backdropFilter: 'blur(32px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(32px) saturate(180%)',
-        animation: 'omega-sheet 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards',
-      }}
+      className="view-enter fixed inset-0 z-[65] flex flex-col overflow-y-auto bg-bg"
     >
-      <div className="flex items-center justify-between gap-3 px-4 pt-4">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-0 border-b border-solid border-line px-4">
         <a href="#/home" onClick={onClose} aria-label="Omega Monte Carlo Lab, home" className="no-underline">
           <Brand />
         </a>
-        <button ref={closeBtn} type="button" className="btn btn-icon" aria-label="Close menu" onClick={onClose}>
-          <Icon icon={X} size={20} />
-        </button>
+        <IconButton ref={closeBtn} icon={X} label="Close menu" tooltip={false} onClick={onClose} />
       </div>
       <nav aria-label="Views" className="grid gap-2 p-4">
         {direct('home')}
@@ -258,30 +223,28 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
           onPointerEnter={() => prefetchView('intro')}
           onFocus={() => prefetchView('intro')}
           aria-current={(current as string) === 'intro' ? 'page' : undefined}
-          className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 text-base font-medium text-ink no-underline ${(current as string) === 'intro' ? 'border-cyan/50 bg-cyan/10' : 'border-transparent hover:bg-hover'}`}
+          className={`flex min-h-12 items-center gap-3 rounded-md px-3 text-base font-medium text-ink no-underline ${FOCUS} ${(current as string) === 'intro' ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
         >
-          <span className="coin !size-9" aria-hidden="true">
-            <Icon icon={Sparkles} size={17} />
-          </span>
+          <Icon icon={Sparkles} size={18} className={(current as string) === 'intro' ? 'text-accent' : 'text-muted'} />
           Welcome
         </a>
         {MENU_GROUPS.map((g) => {
           const open = acc === g
           const panel = `sheet-${g}`
           return (
-            <div key={g} className="rounded-2xl border border-line bg-hover/40">
+            <div key={g} className="rounded-lg border border-line">
               <button
                 type="button"
                 aria-expanded={open}
                 aria-controls={panel}
                 onClick={() => setAcc(open ? null : g)}
-                className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-[inherit] border-0 bg-transparent px-4 text-left text-base font-medium text-ink"
+                className={`flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border-0 bg-transparent px-4 text-left text-base font-medium text-ink ${FOCUS}`}
               >
                 <span>
                   {GROUP_INFO[g].label}
                   <span className="block text-xs font-normal text-muted">{GROUP_INFO[g].blurb}</span>
                 </span>
-                <Icon icon={ChevronDown} size={18} className={`shrink-0 text-accent transition-transform ${open ? 'rotate-180' : ''}`} />
+                <Icon icon={ChevronDown} size={18} className={`shrink-0 text-muted ${open ? 'rotate-180' : ''}`} />
               </button>
               <div id={panel} hidden={!open} className="grid gap-1 p-2 pt-0">
                 {VIEWS.filter((v) => v.group === g).map((v) => (
@@ -293,28 +256,24 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
         })}
         {direct('gallery')}
         <div className="mt-2 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn"
+          <Button
+            icon={Search}
             onClick={() => {
               onClose()
               setTimeout(onPalette, 0)
             }}
           >
-            <Icon icon={Search} size={16} />
             Search
-          </button>
-          <button
-            type="button"
-            className="btn"
+          </Button>
+          <Button
+            icon={CircleHelp}
             onClick={() => {
               onClose()
               setTimeout(onHelp, 0)
             }}
           >
-            <Icon icon={CircleHelp} size={16} />
             Shortcuts
-          </button>
+          </Button>
         </div>
       </nav>
     </div>,
@@ -323,14 +282,12 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
 }
 
 /**
- * The floating glass top navigation: brand, Home, four mega menu dropdowns (Simulate, Predict, Strategy, Workspace),
+ * The top navigation (56 px, flat, hairline bottom border): wordmark, Home, four mega menu dropdowns (Simulate, Predict, Strategy, Workspace),
  * Gallery, and on the right the ticker picker, job pill, command palette, API health, theme switch and help.
  * Menus open on hover (after a delay) and on click, close on Esc and outside click, and are keyboard operable.
- * Below 900 px a menu button opens a full screen sheet that slides down from the top. The scroll progress line is the
- * bar's bottom edge. There is no sidebar anywhere in the app.
+ * Below 900 px a menu button opens a full screen sheet. There is no sidebar anywhere in the app.
  */
 export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator, runHint }: TopBarProps) {
-  const compact = useScrolled(24)
   const narrow = useIsCompactNav()
   const [open, setOpen] = useState<ViewGroup | null>(null)
   const [sheet, setSheet] = useState(false)
@@ -463,27 +420,21 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
         clear()
         if (open) timer.current = window.setTimeout(() => setOpen(null), 120)
       }}
-      className="nav-item px-2.5 min-[1100px]:px-3.5"
+      className={`${NAV_ITEM} px-2 min-[1100px]:px-3`}
     >
       {active === id && <ActivePill />}
-      <Icon icon={VIEW_BY_ID[id].icon} size={16} className="max-[1399px]:hidden" />
       {label}
     </a>
   )
 
   return (
-    <div className="sticky top-0 z-40 px-2 pt-3 sm:px-4">
-      <header
-        ref={headerRef}
-        data-testid="top-bar"
-        data-compact={compact}
-        className={`nav-shell mx-auto flex max-w-[1480px] items-center gap-1.5 pl-3 pr-2 sm:pl-4 sm:pr-3 ${compact ? 'h-14' : 'h-16'} transition-[height] duration-200`}
-      >
-        <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className="mr-1 shrink-0 rounded-full no-underline">
-          <span className="hidden min-[1680px]:inline">
+    <div className="sticky top-0 z-40 border-0 border-b border-solid border-line bg-bg">
+      <header ref={headerRef} data-testid="top-bar" className="mx-auto flex h-14 max-w-[1440px] items-center gap-2 px-3 sm:px-4">
+        <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className={`mr-2 shrink-0 rounded-sm no-underline ${FOCUS}`}>
+          <span className="hidden min-[640px]:inline">
             <Brand />
           </span>
-          <span className="min-[1680px]:hidden">
+          <span className="min-[640px]:hidden">
             <Brand compact />
           </span>
         </a>
@@ -508,11 +459,11 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
                   onKeyDown={(e) => onTriggerKey(g, e)}
                   onPointerEnter={hoverOpen(g)}
                   onPointerLeave={hoverLeave}
-                  className="nav-item px-2.5 min-[1100px]:px-3.5"
+                  className={`${NAV_ITEM} px-2 min-[1100px]:px-3`}
                 >
                   {active === g && <ActivePill />}
                   {GROUP_INFO[g].label}
-                  <Icon icon={ChevronDown} size={14} className={`transition-transform ${on ? 'rotate-180' : ''}`} />
+                  <Icon icon={ChevronDown} size={14} className={on ? 'rotate-180' : ''} />
                 </button>
               )
             })}
@@ -525,7 +476,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             <span
               role="status"
               data-testid="job-indicator"
-              className="hidden h-8 items-center gap-1.5 rounded-full border border-cyan/40 bg-cyan/10 px-3 text-xs font-medium text-accent min-[1100px]:inline-flex"
+              className="hidden h-8 items-center gap-1 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent min-[1100px]:inline-flex"
             >
               <Icon icon={LoaderCircle} size={14} className="animate-spin" />
               {indicator.label}
@@ -533,33 +484,29 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             </span>
           )}
           {runHint && <span className="hidden text-xs text-muted min-[1400px]:inline">Ctrl+Enter to run</span>}
-          <button
-            type="button"
-            onClick={onPalette}
-            aria-label="Open command palette"
-            className="btn btn-sm gap-2 text-muted max-[1679px]:size-9 max-[1679px]:min-h-9 max-[1679px]:px-0"
-          >
-            <Icon icon={Search} size={15} />
-            <span className="hidden min-[1680px]:inline">Search</span>
-            <span className="kbd hidden min-[1680px]:inline">Ctrl K</span>
-          </button>
+          <Button variant="secondary" size="md" onClick={onPalette} aria-label="Open command palette" className="gap-2 text-ink-2 max-[1279px]:w-9 max-[1279px]:px-0">
+            <Icon icon={Search} size={16} />
+            <span className="hidden min-[1280px]:inline">Search</span>
+            <span className={`${KBD} hidden min-[1280px]:inline-flex`}>Ctrl K</span>
+          </Button>
           <span className="hidden min-[1100px]:inline-flex">
             <ApiHealth />
           </span>
           <ThemeToggle />
           <span className="hidden min-[1280px]:inline-flex">
             <Tooltip content="Welcome">
-              <a
+              <ButtonLink
                 href="#/intro"
                 data-testid="welcome-link"
                 aria-label="Welcome"
+                variant="ghost"
                 onPointerEnter={() => prefetchView('intro')}
                 onFocus={() => prefetchView('intro')}
                 aria-current={current === ('intro' as ViewId) ? 'page' : undefined}
-                className={`btn press btn-icon btn-ghost no-underline ${active === 'intro' ? 'text-accent' : ''}`}
+                className={`size-9 p-0 ${active === 'intro' ? 'text-accent' : ''}`}
               >
                 <Icon icon={Sparkles} size={18} />
-              </a>
+              </ButtonLink>
             </Tooltip>
           </span>
           <span className="hidden min-[1100px]:inline-flex">
@@ -569,7 +516,6 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             <IconButton icon={Menu} label="Open menu" aria-expanded={sheet} aria-controls={sheet ? 'mobile-sheet' : undefined} aria-haspopup="dialog" onClick={() => setSheet(true)} />
           )}
         </div>
-        <ScrollProgress edge />
       </header>
       {!narrow && open && (
         <MegaPanel

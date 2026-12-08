@@ -9,6 +9,7 @@
  *
  * Nothing here is invented: every number comes from the paths that were passed in.
  */
+import { fmtInt, fmtPct } from '../../lib/format'
 import { quantileSorted, sampleSteps, silvermanBandwidth } from '../terrain/terrain'
 
 export const DENSITY_SURFACE_DEFAULTS = {
@@ -176,7 +177,7 @@ export function peakReturnBin(s: DensitySurface, row: number): number {
   return best
 }
 
-const pct = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`
+const pct = (v: number) => fmtPct(v / 100, { dp: 1, sign: 'always' })
 
 /** Plain-language summary for aria-labels and captions. Numbers come from the surface only. */
 export function densitySurfaceSummary(s: DensitySurface): string {
@@ -184,9 +185,9 @@ export function densitySurfaceSummary(s: DensitySurface): string {
   if (last < 0) return 'Return density by horizon: no data.'
   const h = s.horizons[last]
   return (
-    `Return density by horizon: ${s.nPaths.toLocaleString('en-US')} simulated paths, ${s.horizons.length} horizons up to ${h} trading days. ` +
+    `Return density by horizon: ${fmtInt(s.nPaths)} simulated paths, ${s.horizons.length} horizons up to ${h} trading days. ` +
     `At day ${h} the median return is ${pct(s.p50[last])} and 90% of paths end between ${pct(s.p05[last])} and ${pct(s.p95[last])}; ` +
-    `${(s.pUp[last] * 100).toFixed(0)}% finish above the starting price.`
+    `${fmtPct(s.pUp[last], { dp: 0 })} finish above the starting price.`
   )
 }
 

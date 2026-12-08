@@ -1,0 +1,6 @@
+export { SimChart, setDrawInInTest, type SimChartProps } from './SimChart'
+export { OutcomeHistogram, type OutcomeHistogramProps } from './OutcomeHistogram'
+export { buildFanFigure, fanGeometry, datesToMs, nearestStep, pathsXY, FAN_MARGIN, PATHS_BAND_SCALE, GL_PATH_THRESHOLD, type FanFigure, type FanInput, type FanMode } from './fanFigure'
+export { buildHistFigure, binAt, type HistFigure } from './histFigure'
+export { asHist, percentilePrice, probAtOrBelowStart, probBelow, PERCENTILE_CHOICES } from './outcome'
+export { stepRows, stepHeader, readoutText } from './readout'

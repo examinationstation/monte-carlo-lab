@@ -2,14 +2,14 @@ import { motion, type Variants } from 'framer-motion'
 import { Children, createContext, isValidElement, useContext, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useRevealEnabled } from './useMotionEnabled'
 
-const EASE = [0.22, 1, 0.36, 1] as const
-// Wave 11: calmer. A 300 ms fade with an 8 px rise, no blur.
-const HIDDEN = { opacity: 0, y: 8 }
-const SHOWN = { opacity: 1, y: 0 }
+// Wave 13: a 200 ms opacity fade (--dur-base, --ease-out). No rise, no blur.
+const EASE = [0.2, 0, 0, 1] as const
+const HIDDEN = { opacity: 0 }
+const SHOWN = { opacity: 1 }
 
 const ITEM: Variants = {
   hidden: HIDDEN,
-  show: { ...SHOWN, transition: { duration: 0.3, ease: EASE } },
+  show: { ...SHOWN, transition: { duration: 0.2, ease: EASE } },
 }
 
 /** True inside a RevealGroup: a Reveal there is driven by the group's stagger instead of its own viewport check. */
@@ -21,7 +21,7 @@ export interface RevealProps {
   style?: CSSProperties
   /** Seconds to wait before the animation (default 0). */
   delay?: number
-  /** Rise distance in px (default 8). */
+  /** Ignored since Wave 13 (the reveal is a plain fade). */
   y?: number
   id?: string
   role?: string
@@ -29,10 +29,10 @@ export interface RevealProps {
 }
 
 /**
- * Fades, rises and un-blurs its children the first time they scroll into view (once, 300 ms).
+ * Fades its children in the first time they scroll into view (once, 200 ms).
  * Renders plain children at once when IntersectionObserver is missing (jsdom) or reduced motion is on.
  */
-export function Reveal({ children, className, style, delay = 0, y = 8, id, role, 'data-testid': testId }: RevealProps) {
+export function Reveal({ children, className, style, delay = 0, id, role, 'data-testid': testId }: RevealProps) {
   const on = useRevealEnabled()
   const inGroup = useContext(GroupCtx)
   const ref = useRef<HTMLDivElement>(null)
@@ -40,7 +40,7 @@ export function Reveal({ children, className, style, delay = 0, y = 8, id, role,
   const settle = () => {
     if (ref.current) {
       ref.current.style.filter = 'none'
-      ref.current.style.transform = 'none'
+      ref.current.style.transform = 'none' // a leftover transform would trap position: fixed children
     }
   }
   if (!on) {
@@ -66,10 +66,10 @@ export function Reveal({ children, className, style, delay = 0, y = 8, id, role,
       style={style}
       data-testid={testId}
       onAnimationComplete={settle}
-      initial={{ ...HIDDEN, y }}
+      initial={HIDDEN}
       whileInView={SHOWN}
       viewport={{ once: true, amount: 0.12, margin: '0px 0px -6% 0px' }}
-      transition={{ duration: 0.3, ease: EASE, delay }}
+      transition={{ duration: 0.2, ease: EASE, delay }}
     >
       {children}
     </motion.div>

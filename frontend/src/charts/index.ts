@@ -1,5 +1,6 @@
-﻿export { PathFan, quantilesToCsv, pathCloudXY, buildFanFigure, FAN_GROUPS } from './PathFan'
+export { PathFan, quantilesToCsv, pathCloudXY, buildFanFigure, FAN_GROUPS } from './PathFan'
 export type { PathFanProps } from './PathFan'
+export { SimChart, OutcomeHistogram } from './sim'
 export { makeSampleFan } from './fixtures'
 export type { FanProps } from './fixtures'
 export { usePlotly, detectWebGL, plotConfig, PLOT_CONFIG, setSceneCamera, loadPlotly } from './usePlotly'

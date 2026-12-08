@@ -8,7 +8,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  * and focus returns to the element that opened it. Mount it only while open.
  */
 export function Dialog({
-  onClose, label, labelledBy, children, align = 'center', width = 'max-w-lg', initialFocus, closeRef,
+  onClose, label, labelledBy, children, align = 'center', width = 'max-w-[560px]', initialFocus, closeRef,
 }: {
   onClose: () => void
   /** aria-label (or use labelledBy with the id of a heading). */
@@ -58,7 +58,7 @@ export function Dialog({
     <div
       data-state={closing ? 'closing' : 'open'}
       className={`dialog-scrim fixed inset-0 z-[70] flex justify-center p-4 ${align === 'top' ? 'items-start pt-[12vh]' : 'items-center'}`}
-      style={{ background: 'rgb(5 7 14 / 0.6)', backdropFilter: 'blur(4px)' }}
+      style={{ background: 'var(--scrim)' }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) requestClose()
       }}
@@ -70,8 +70,7 @@ export function Dialog({
         aria-label={label}
         aria-labelledby={labelledBy}
         onKeyDown={onKeyDown}
-        className={`dialog-panel panel max-h-full w-full overflow-auto ${width}`}
-        style={{ boxShadow: 'var(--shadow-2)' }}
+        className={`dialog-panel max-h-full w-full overflow-auto rounded-lg border border-line bg-surface shadow-(--shadow-pop) ${width}`}
       >
         {children}
       </div>

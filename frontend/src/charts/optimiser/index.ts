@@ -1,2 +1,2 @@
 export * from './figures'
-export { SurfaceChart, LogitHistogram, PboGauge, type SurfaceMode } from './SurfaceChart'
+export { SurfaceChart, LogitHistogram, PboGauge } from './SurfaceChart'

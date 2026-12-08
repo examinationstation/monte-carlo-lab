@@ -2,9 +2,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { checkSpace, parseStrategies, rowsFromStrategy } from '../../src/views/optimiser/space'
 import { fetchTrialMatrixCsv, normaliseTrials } from '../../src/views/optimiser/trials'
 import { ApiError, api } from '../../src/api/client'
-import { bestCell, logitHistogramFigure, scaleColor, surface3dFigure, surfaceHeatmapFigure } from '../../src/charts/optimiser'
+import { bestCell, logitHistogramFigure, scaleColor, surfaceHeatmapFigure } from '../../src/charts/optimiser'
 import { makeResult, makeSpikeResult } from './fixtures'
-import { surfaceLighting } from '../../src/charts/plotTheme'
 
 const smaRows = () => rowsFromStrategy({ fast: 50, slow: 200 }, { fast: [10, 20, 50], slow: [100, 150, 200] })
 
@@ -135,10 +134,9 @@ describe('figures', () => {
     expect(f.layout.annotations).toHaveLength(6)
     expect(bestCell(surf.z)).toEqual({ iy: 1, ix: 1, value: 1 })
   })
-  it('3D surface and logit histogram; empty inputs give null', () => {
-    const s3 = surface3dFigure(makeSpikeResult().surface!, theme)!
-    expect(s3.data[0].type).toBe('surface')
-    expect(s3.data[0].z[1][0]).toBeNull()
+  it('no 3D traces anywhere; the logit histogram works and empty inputs give null', () => {
+    const f = surfaceHeatmapFigure(makeSpikeResult().surface!, theme)!
+    expect(f.data.map((d: { type: string }) => d.type)).toEqual(['heatmap'])
     expect(logitHistogramFigure([0.1, -0.2], theme)!.data[0].type).toBe('histogram')
     expect(logitHistogramFigure([], theme)).toBeNull()
     expect(surfaceHeatmapFigure({ x_param: 'a', y_param: 'b', xs: [1], ys: [1], z: [[null]] }, theme)).toBeNull()
@@ -146,22 +144,22 @@ describe('figures', () => {
   })
 })
 
-describe('3D surface restyle', () => {
+describe('2D surface heatmap restyle', () => {
   const theme = { bg: '#000000', panel: '#101010', text: '#ffffff', textDim: '#aaaaaa', accent: '#22d3ee', c: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7', '#a8b3c4'], grid: 'rgba(255,255,255,0.1)' }
-  it('marks the best cell with the real coordinates and value, and keeps null holes', () => {
+  it('keeps the real cells (null holes stay) and outlines the best one', () => {
     const surf = makeResult().surface!
-    const f = surface3dFigure(surf, theme)!
+    const f = surfaceHeatmapFigure(surf, theme)!
     expect(f.data[0].z).toBe(surf.z)
-    const best = f.data[1]
-    expect(best.type).toBe('scatter3d')
     // best (0.9) is at row 2 (slow = 200), column 2 (fast = 30) in the fixture
-    expect([best.x[0], best.y[0], best.z[0]]).toEqual([30, 200, 0.9])
+    expect(f.data[0].x[2]).toBe('30')
+    expect(f.data[0].y[2]).toBe('200')
+    expect(f.data[0].z[2][2]).toBe(0.9)
   })
-  it('scene axes carry the parameter names', () => {
-    const f = surface3dFigure(makeResult().surface!, theme)!
-    expect(f.layout.scene.xaxis.title.text).toBe('Fast Window')
-    expect(f.layout.scene.yaxis.title.text).toBe('Slow Window')
-    expect(f.layout.scene.zaxis.title.text).toBe('Objective value')
+  it('axes carry the parameter names and are categorical', () => {
+    const f = surfaceHeatmapFigure(makeResult().surface!, theme)!
+    expect(f.layout.xaxis.title.text).toBe('Fast Window')
+    expect(f.layout.yaxis.title.text).toBe('Slow Window')
+    expect(f.layout.xaxis.type).toBe('category')
   })
   it('scaleColor is exact at the stops and halfway between them', () => {
     const scale: [number, string][] = [[0, '#000000'], [1, '#ffffff']]
@@ -172,16 +170,6 @@ describe('3D surface restyle', () => {
     expect(scaleColor(scale, Number.NaN)).toBe('rgb(0,0,0)')
     const three: [number, string][] = [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']]
     expect(scaleColor(three, 0.25)).toBe('rgb(128,0,0)')
-  })
-})
-
-describe('lit 3D (Wave 9)', () => {
-  it('applies surfaceLighting to the parameter surface', () => {
-    const fig = surface3dFigure(makeResult().surface)!
-    const surf = fig.data[0] as Record<string, unknown>
-    expect(surf.type).toBe('surface')
-    expect(surf.lighting).toEqual(surfaceLighting().lighting)
-    expect(surf.lightposition).toEqual(surfaceLighting().lightposition)
   })
 })
 

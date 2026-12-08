@@ -31,7 +31,7 @@ test('StatTile: a number shows as given, 0 stays 0, null/NaN reads n/a titled un
   expect(tiles[2].querySelector('[title="undefined"]')).not.toBeNull()
   expect(tiles[3]).toHaveTextContent('Not available')
   for (const t of tiles) expect(t.textContent).not.toMatch(/[\u2013\u2014]/)
-  expect(tiles[0].querySelector('.coin')).toBeNull() // no icon given, no coin
+  expect(tiles[1].querySelector('svg')).toBeNull() // no icon and no help given: nothing decorative
   expect(tiles[4]).toHaveTextContent('12.3%')
 })
 
@@ -174,17 +174,15 @@ function Harness({ canvas = false }: { canvas?: boolean }) {
   )
 }
 
-test('ChartCard: region, SAMPLE badge, 2D/3D toggle, camera buttons only in 3D, toolbar slot, accessible summary', () => {
+test('ChartCard: region, SAMPLE badge, toolbar slot, accessible summary; the 2D/3D toggle and camera buttons are gone', () => {
   render(<Harness />)
   const card = screen.getByRole('region', { name: 'Path fan' })
   expect(within(card).getByText('SAMPLE')).toBeInTheDocument()
   expect(within(card).getByText('Median ends at 105.')).toHaveClass('sr-only')
   expect(within(card).getByRole('button', { name: 'CSV' })).toBeInTheDocument()
-  expect(within(card).queryByRole('button', { name: 'Reset camera' })).toBeNull()
-  expect(within(card).getByRole('radio', { name: '2D fan' })).toBeChecked()
-  fireEvent.click(within(card).getByRole('radio', { name: '3D cloud' }))
-  expect(screen.getByTestId('body')).toHaveAttribute('data-mode', '3d')
-  for (const n of ['Reset camera', 'Isometric view', 'Top view', 'Side view']) expect(within(card).getByRole('button', { name: n })).toBeInTheDocument()
+  expect(within(card).queryByRole('radio')).toBeNull()
+  for (const n of ['Reset camera', 'Isometric view', 'Top view', 'Side view']) expect(within(card).queryByRole('button', { name: n })).toBeNull()
+  expect(screen.getByTestId('body')).toHaveAttribute('data-mode', '2d') // mode props are ignored since Wave 13
 })
 
 test('ChartCard fullscreen: button toggles, Escape exits, the child gets the bigger height', () => {
@@ -204,11 +202,12 @@ test('ChartCard fullscreen: button toggles, Escape exits, the child gets the big
   expect(screen.getByTestId('cc').parentElement).not.toBe(document.body)
 })
 
-test('ChartCard: 3D can be disabled with a reason (no WebGL)', () => {
+test('ChartCard ignores mode, onModeChange and disable3d (no toggle, no reason text)', () => {
   const on = vi.fn()
-  render(<ChartCard title="Cloud" mode="2d" onModeChange={on} disable3d="needs WebGL"><span /></ChartCard>)
-  expect(screen.getByRole('radio', { name: '3D' })).toBeDisabled()
-  expect(screen.getByText('needs WebGL')).toBeInTheDocument()
+  render(<ChartCard title="Cloud" mode="3d" onModeChange={on} disable3d="needs WebGL"><span /></ChartCard>)
+  expect(screen.queryByRole('radio')).toBeNull()
+  expect(screen.queryByText('needs WebGL')).toBeNull()
+  expect(on).not.toHaveBeenCalled()
 })
 
 test('SymbolPicker: type, API hits, Enter commits free text; chips in the dropdown commit', async () => {

@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowRight, CircleSlash, Dices, Gauge, Layers, Play, Repeat2, Ruler, Sigma, Sparkles, Target, TrendingDown, TriangleAlert } from 'lucide-react'
 import type { EngineInfo, SimRequest, SimResult } from '../../api/client'
 import {
-  Advanced, Button, CheckField, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, Icon, InfoTip, JobProgress, Notice, NumberField, PageHeader, Plate, SampleBadge,
-  Section, StatGrid, StatTile, TableCard,
+  Advanced, Button, CheckField, ChartCard, ControlCard, EmptyState, ErrorState, FormSection, InfoTip, JobProgress, Notice, NumberField, PageHeader, SampleBadge,
+  Section, StatCard, StatGrid, TableCard,
 } from '../../components'
 import { useResultStore } from '../../state/resultStore'
 import { useEngines } from '../useEngines'
@@ -13,7 +13,8 @@ import {
   spread, tailMean, tailStdError, varianceReduction,
   type NamedSeries, type SeedMetric,
 } from '../../charts/convergence/figures'
-import { MISSING, engineName, metricName, minus } from '../../lib/words'
+import { fmtInt, fmtNumber, fmtPct, fmtRatio } from '../../lib/format'
+import { MISSING, engineName, metricName } from '../../lib/words'
 import { useSequentialRuns, type RunSpec, type SequentialRuns } from './useSequentialRuns'
 
 export const DEFAULT_SMALL_N = 4096
@@ -24,7 +25,7 @@ export const SEED_DEFAULT = 5
 export type Variant = 'pseudo' | 'antithetic' | 'qmc'
 const VARIANT_LABEL: Record<Variant, string> = { pseudo: 'Pseudo random', antithetic: 'Antithetic', qmc: 'Quasi Monte Carlo' }
 
-const num = (v: number | null, d = 4) => (v === null || !Number.isFinite(v) ? MISSING : minus(v.toFixed(d)))
+const num = (v: number | null, d = 4) => fmtNumber(v, { dp: d })
 
 /** Smaller request on the same symbol, engine and horizon; the variant sets the variance-reduction flags. */
 export function variantRequest(base: SimRequest, v: Variant, nPaths: number): SimRequest {
@@ -104,10 +105,9 @@ function RunStatus({ runs, label }: { runs: SequentialRuns; label: string }) {
 }
 
 const SampleBanner = () => (
-  <div role="alert" className="glass lozenge flex items-center gap-3 px-4 py-2 text-sm font-bold tracking-wider text-warn">
-    <Icon icon={TriangleAlert} size={16} />
+  <Notice icon={TriangleAlert} tone="warning" role="alert">
     SAMPLE DATA: synthetic series, not real market prices
-  </div>
+  </Notice>
 )
 
 function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInfo | undefined }) {
@@ -131,8 +131,8 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
   const series: NamedSeries[] = rows.map((r) => ({ name: r.label, points: results[r.key]!.convergence }))
   const running = runs.status === 'running'
   const best = rows.reduce<CompareRow | null>((a, r) => (r.key !== 'pseudo' && r.vr !== null && (a === null || r.vr > (a.vr ?? 0)) ? r : a), null)
-  const origin = { symbol: base.data.symbol, runLabel: `${engineName(base.engine ?? 'gbm')}, ${(n ?? DEFAULT_SMALL_N).toLocaleString('en-US')} paths per run, ${base.horizon_days ?? 252} days` }
-  const vrText = (r: CompareRow) => (r.vr === null ? MISSING : `${r.vr.toFixed(2)}×`)
+  const origin = { symbol: base.data.symbol, runLabel: `${engineName(base.engine ?? 'gbm')}, ${fmtInt(n ?? DEFAULT_SMALL_N)} paths per run, ${base.horizon_days ?? 252} days` }
+  const vrText = (r: CompareRow) => (r.vr === null ? MISSING : `${fmtRatio(r.vr)}×`)
   const ledgerColumns = [
     { key: 'method', label: 'Method' },
     { key: 'paths', label: 'Paths', align: 'right' as const },
@@ -141,7 +141,7 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
     { key: 'vr', label: 'Variance reduction', align: 'right' as const },
   ]
   const ledgerRows = rows.map((r) => ({
-    method: r.label, paths: r.nPaths.toLocaleString('en-US'), mean: num(r.mean, 2), se: num(r.se), vr: `${vrText(r)}${r.key === 'pseudo' ? ' (baseline)' : ''}`,
+    method: r.label, paths: fmtInt(r.nPaths), mean: num(r.mean, 2), se: num(r.se), vr: `${vrText(r)}${r.key === 'pseudo' ? ' (baseline)' : ''}`,
   }))
 
   return (
@@ -177,13 +177,13 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
       <RunStatus runs={runs} label="Comparison" />
       {rows.length > 0 && (
         <StatGrid>
-          <StatTile label="Methods compared" value={rows.length} icon={Layers} tone="accent" help="How many of the three methods ran." />
-          <StatTile
+          <StatCard label="Methods compared" value={rows.length} icon={Layers} tone="accent" help="How many of the three methods ran." />
+          <StatCard
             label="Best variance reduction"
             value={best?.vr ?? null}
-            format={(v) => `${v.toFixed(2)}×`}
+            format={(v) => `${fmtRatio(v)}×`}
             icon={TrendingDown}
-            tone="up"
+            tone="gain"
             hint={best ? best.label : 'Run antithetic or quasi Monte Carlo to see it'}
             help={HELP.vr}
           />
@@ -209,7 +209,7 @@ function QmcVsMc({ base, engineInfo }: { base: SimRequest; engineInfo: EngineInf
                 {rows.map((r) => (
                   <tr key={r.key} data-testid="compare-row">
                     <th scope="row" className="text-left font-medium">{r.label}</th>
-                    <td className="num-cell">{r.nPaths.toLocaleString('en-US')}</td>
+                    <td className="num-cell">{fmtInt(r.nPaths)}</td>
                     <td className="num-cell">{num(r.mean, 2)}</td>
                     <td className="num-cell">{num(r.se)}</td>
                     <td className="num-cell" data-testid={`vr-${r.key}`}>{vrText(r)}{r.key === 'pseudo' ? ' (baseline)' : ''}</td>
@@ -249,7 +249,7 @@ function SeedStability({ base }: { base: SimRequest }) {
   const running = runs.status === 'running'
   const spreads = metrics.map((m) => ({ m, s: spread(m.values) }))
   const worst = spreads.reduce<(typeof spreads)[number] | null>((a, x) => (x.s.cv !== null && (a === null || x.s.cv > (a.s.cv ?? 0)) ? x : a), null)
-  const origin = { symbol: base.data.symbol, runLabel: `${engineName(base.engine ?? 'gbm')}, ${done.length} seeds, ${(n ?? DEFAULT_SMALL_N).toLocaleString('en-US')} paths per run` }
+  const origin = { symbol: base.data.symbol, runLabel: `${engineName(base.engine ?? 'gbm')}, ${done.length} seeds, ${fmtInt(n ?? DEFAULT_SMALL_N)} paths per run` }
   const ledgerColumns = [
     { key: 'metric', label: 'Metric' },
     { key: 'seeds', label: 'Seeds', align: 'right' as const },
@@ -259,14 +259,14 @@ function SeedStability({ base }: { base: SimRequest }) {
   ]
   const cells = spreads.map(({ m, s }) => {
     const pctFmt = m.key !== 'mean_terminal'
-    const f = (v: number) => minus(pctFmt ? `${(v * 100).toFixed(2)}%` : v.toFixed(2))
+    const f = (v: number) => (pctFmt ? fmtPct(v, { dp: 2 }) : fmtNumber(v, { dp: 2 }))
     return {
       key: m.key,
       metric: m.label,
       seeds: String(s.n),
       mean: Number.isFinite(s.mean) ? f(s.mean) : MISSING,
       sd: Number.isFinite(s.sd) ? f(s.sd) : MISSING,
-      cv: s.cv === null ? MISSING : `${(s.cv * 100).toFixed(2)}%`,
+      cv: s.cv === null ? MISSING : fmtPct(s.cv, { dp: 2 }),
     }
   })
 
@@ -294,13 +294,13 @@ function SeedStability({ base }: { base: SimRequest }) {
       {done.length > 0 && (
         <>
           <StatGrid>
-            <StatTile label="Seeds run" value={done.length} icon={Repeat2} tone="accent" countUp help="How many seeds finished." />
-            <StatTile
+            <StatCard label="Seeds run" value={done.length} icon={Repeat2} tone="accent" countUp help="How many seeds finished." />
+            <StatCard
               label="Least stable metric"
               value={worst?.m.label ?? null}
               icon={Gauge}
-              tone="warn"
-              hint={worst?.s.cv != null ? `Coefficient of variation ${(worst.s.cv * 100).toFixed(2)}%` : undefined}
+              tone="warning"
+              hint={worst?.s.cv != null ? `Coefficient of variation ${fmtPct(worst.s.cv, { dp: 2 })}` : undefined}
               help={HELP.cv}
             />
           </StatGrid>
@@ -365,31 +365,31 @@ export default function ConvergenceView() {
   const se = tailStdError(conv)
   const mean = tailMean(conv)
   const lastN = conv.length ? conv.reduce((a, b) => (b.n >= a.n ? b : a)).n : null
-  const origin = { symbol: lastSim.data.symbol, runLabel: `${engineName(lastSim.engine)}, ${lastSim.n_paths.toLocaleString('en-US')} paths, ${lastSim.horizon_days} days` }
+  const origin = { symbol: lastSim.data.symbol, runLabel: `${engineName(lastSim.engine)}, ${fmtInt(lastSim.n_paths)} paths, ${lastSim.horizon_days} days` }
   return (
-    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="convergence-view">
+    <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="convergence-view">
       <PageHeader view="convergence" chips={lastSim.data.is_sample ? <SampleBadge /> : undefined} />
       {lastSim.data.is_sample && <SampleBanner />}
       <Section id="convergence-key" title="Key numbers" icon={Gauge} reveal={false} className="grid min-w-0 gap-5">
       {conv.length > 0 && (
         <StatGrid>
-          <StatTile label="Paths simulated" value={lastN} icon={Layers} tone="accent" countUp format={(v) => Math.round(v).toLocaleString('en-US')} help={HELP.paths} />
-          <StatTile label="Mean terminal price" value={mean} icon={Target} format={(v) => minus(v.toFixed(2))} help={HELP.mean} />
-          <StatTile label="Standard error" value={se} icon={Ruler} tone="info" format={(v) => v.toPrecision(3).replace('e-', 'e−')} help={HELP.se} />
-          <StatTile
+          <StatCard label="Paths simulated" value={lastN} icon={Layers} tone="accent" countUp format={(v) => fmtInt(v)} help={HELP.paths} />
+          <StatCard label="Mean terminal price" value={mean} icon={Target} format={(v) => fmtNumber(v, { dp: 2 })} help={HELP.mean} />
+          <StatCard label="Standard error" value={se} icon={Ruler} tone="accent" format={(v) => fmtNumber(v, { dp: 4 })} help={HELP.se} />
+          <StatCard
             label="Relative standard error"
             value={se !== null && mean ? (se / Math.abs(mean)) * 100 : null}
-            format={(v) => `${v.toFixed(3)}%`}
+            format={(v) => fmtNumber(v, { dp: 3 }) + '%'}
             icon={Gauge}
-            tone={se !== null && mean && se / Math.abs(mean) < 0.01 ? 'up' : 'warn'}
+            tone={se !== null && mean && se / Math.abs(mean) < 0.01 ? 'gain' : 'warning'}
             help={HELP.rel}
           />
         </StatGrid>
       )}
       {conv.length === 0 && (
-        <Plate as="div" reveal={false} bodyClassName="!p-5">
+        <div className="card">
           <p className="text-sm text-muted" data-testid="no-convergence">This run has no convergence data.</p>
-        </Plate>
+        </div>
       )}
       </Section>
       {conv.length > 0 && (
@@ -398,7 +398,7 @@ export default function ConvergenceView() {
         <ChartCard
           title="Standard error by paths"
           galleryTitle={`Standard error against the number of paths, ${lastSim.data.symbol}`}
-          subtitle={`${lastSim.data.symbol} · ${engineName(lastSim.engine)} · ${lastSim.n_paths.toLocaleString('en-US')} paths`}
+          subtitle={`${lastSim.data.symbol} · ${engineName(lastSim.engine)} · ${fmtInt(lastSim.n_paths)} paths`}
           info={`${HELP.se} The dashed line is one over the square root of n. Plain Monte Carlo falls on the dashed reference line; a flatter curve means the paths are correlated.`}
           icon={TrendingDown}
           isSample={lastSim.data.is_sample}

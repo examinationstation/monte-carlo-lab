@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { usePlotly, type PlotSpec } from '../usePlotly'
-import { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from '../plotTheme'
+import { crosshairX, plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from '../plotTheme'
 import { PlotFrame } from '../common'
 import { modelName } from '../../lib/words'
 import {
@@ -84,12 +84,12 @@ export function modelsVsActualFigure(p: ModelsVsActualProps, t: ThemeTokens = re
       hovermode: 'x unified',
       margin: { l: 64, r: 24, t: 24, b: 80 },
       legend: { ...base.legend, orientation: 'h', y: -0.18 },
-      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y', ...(view ? { range: view.x } : {}) },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', hoverformat: '%d %B %Y', ...(view ? { range: view.x } : {}) },
       yaxis: { ...base.yaxis, title: { text: 'Price (adjusted close)', font: { color: t.textDim } }, ...(view ? { range: view.y, autorange: false } : {}) },
       shapes: p.holdoutStart
         ? [{ type: 'line', xref: 'x', yref: 'paper', x0: p.holdoutStart, x1: p.holdoutStart, y0: 0, y1: 1, line: { color: withAlpha(t.text, 0.4), width: 1, dash: 'dot' } }]
         : [],
-      annotations: p.holdoutStart ? [{ xref: 'x', yref: 'paper', x: p.holdoutStart, y: 1, text: 'holdout start', showarrow: false, xanchor: 'left', font: { color: t.textDim, size: 11 } }] : [],
+      annotations: p.holdoutStart ? [{ xref: 'x', yref: 'paper', x: p.holdoutStart, y: 1, text: 'holdout start', showarrow: false, xanchor: 'left', font: { color: t.textDim, size: 12 } }] : [],
       uirevision: view ? 'forecast-zoom' : 'forecast-full',
     },
   }
@@ -107,7 +107,7 @@ export function ModelsVsActualChart(rawProps: ModelsVsActualProps & { isSample?:
       <PlotFrame
         plotRef={ref} height={height} hasData={hasData} emptyText="No price data" testId="models-vs-actual" isSample={props.isSample}
         pngName="models-vs-actual" csvName="models-vs-actual.csv"
-        left={<label className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-dim)' }}><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />Show full history</label>}
+        left={<label className="flex items-center gap-2 text-xs text-ink-2"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} />Show full history</label>}
         csv={() => modelsVsActualCsv({ actual_dates: props.actualDates, actual: props.actual, series: props.series })}
       />
     </div>
@@ -135,7 +135,7 @@ export function pitFigure(score: Score | undefined, models: readonly string[], t
       xaxis: { ...base.xaxis, range: [0, 1], title: { text: 'Probability integral transform value', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, rangemode: 'tozero', title: { text: 'Origins', font: { color: t.textDim } } },
       shapes: [{ type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: total / nb, y1: total / nb, line: { color: t.text, width: 1.5, dash: 'dash' } }],
-      annotations: [{ xref: 'paper', yref: 'y', x: 1, y: total / nb, text: 'uniform (calibrated)', showarrow: false, xanchor: 'right', yanchor: 'bottom', font: { color: t.textDim, size: 11 } }],
+      annotations: [{ xref: 'paper', yref: 'y', x: 1, y: total / nb, text: 'uniform (calibrated)', showarrow: false, xanchor: 'right', yanchor: 'bottom', font: { color: t.textDim, size: 12 } }],
       uirevision: `pit-${score.model}`,
     },
   }
@@ -155,9 +155,9 @@ export function PitChart({ scores, height = 280 }: { scores: Score[]; height?: n
         plotRef={ref} height={height} hasData={!!score} emptyText="No probability integral transform values" testId="pit-chart"
         pngName={`pit-${model}`} csvName="pit-histogram.csv" csv={() => pitCsv(scores)}
         left={
-          <label className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-dim)' }}>
+          <label className="flex items-center gap-2 text-xs text-ink-2">
             Model
-            <select className="glass px-2 py-1 text-sm" style={{ color: 'var(--text)' }} value={model} onChange={(e) => setSel(e.target.value)}>
+            <select className="field !w-auto !py-1 text-sm" value={model} onChange={(e) => setSel(e.target.value)}>
               {withHist.map((s) => (
                 <option key={s.model} value={s.model}>{modelName(s.model)}</option>
               ))}
@@ -223,7 +223,7 @@ export function originLossFigure(losses: OriginsPage['losses'] | undefined, mode
     }],
     layout: {
       ...base, autosize: true, showlegend: false, margin: { l: 64, r: 24, t: 24, b: 48 },
-      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y', title: { text: 'Forecast origin', font: { color: t.textDim } } },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', hoverformat: '%d %B %Y', title: { text: 'Forecast origin', font: { color: t.textDim } } },
       yaxis: { ...base.yaxis, rangemode: 'tozero', title: { text: 'Continuous Ranked Probability Score per origin', font: { color: t.textDim } } },
       uirevision: `origins-${model}`,
     },

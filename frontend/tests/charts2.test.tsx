@@ -139,7 +139,7 @@ describe('CorrelationHeatmap', () => {
     expect(d).toHaveLength(2)
     // 2x2 cells x 2 matrices + 2 titles, each with an explicit readable text colour
     const ann = (calls().at(-1) as any)[2].annotations
-    expect(ann.filter((a: any) => a.text.match(/^-?\d\.\d\d$/))).toHaveLength(8)
+    expect(ann.filter((a: any) => a.text.match(/^[\u2212]?\d\.\d\d$/))).toHaveLength(8)
     expect(d.every((t) => t.type === 'heatmap' && t.zmin === -1 && t.zmax === 1)).toBe(true)
   })
   it('empty state and csv', () => {
@@ -213,9 +213,11 @@ describe('privacy: Plotly config for every chart', () => {
     expect(all.length).toBe(5)
     for (const c of all) {
       expect(c.displaylogo).toBe(false)
+      expect(c.displayModeBar).toBe('hover')
+      expect(c.modeBarButtonsToRemove).not.toContain('toImage')
       expect(c.showSendToCloud).toBe(false)
       expect(c.showEditInChartStudio).toBe(false)
-      expect(c.modeBarButtonsToRemove).toEqual(expect.arrayContaining(['sendDataToCloud', 'editInChartStudio', 'toImage']))
+      expect(c.modeBarButtonsToRemove).toEqual(expect.arrayContaining(['sendDataToCloud', 'editInChartStudio']))
     }
   })
   it('animation final react keeps the privacy config', async () => {
@@ -246,19 +248,15 @@ describe('x alignment', () => {
 })
 
 describe('heatmap text contrast', () => {
-  const tok = { bg: '#0b1220', text: '#e8eef8' } as never
   it('picks the token with enough contrast on bright and dark fills', () => {
-    const bright = lerpColor('#0b1220', '#22d3ee', 1)
-    expect(readableOn(bright, tok)).toBe('#0b1220')
-    expect(contrastRatio(bright, '#0b1220')).toBeGreaterThan(4.5)
-    const dark = lerpColor('#0b1220', '#22d3ee', 0.05)
-    expect(readableOn(dark, tok)).toBe('#e8eef8')
-    // light theme tokens
-    const lt = { bg: '#f3f6fb', text: '#0f172a' } as never
-    const accent = '#0e7490'
-    expect(contrastRatio(lerpColor('#f3f6fb', accent, 1), '#f3f6fb')).toBeGreaterThan(4.5)
-    expect(readableOn(lerpColor('#f3f6fb', accent, 1), lt)).toBe('#f3f6fb')
-    expect(readableOn(lerpColor('#f3f6fb', accent, 0), lt)).toBe('#0f172a')
+    const t = readThemeTokens()
+    const full = lerpColor(t.surface2, t.accent, 1)
+    const none = lerpColor(t.surface2, t.accent, 0)
+    for (const fill of [full, none]) {
+      const ink = readableOn(fill, t)
+      expect([t.text, t.bg]).toContain(ink)
+      expect(contrastRatio(fill, ink)).toBeGreaterThanOrEqual(Math.max(contrastRatio(fill, t.text), contrastRatio(fill, t.bg)) - 1e-9)
+    }
   })
   it('RegimeChart annotates every transition cell with a colour', () => {
     render(<RegimeChart {...regimeProps} />)

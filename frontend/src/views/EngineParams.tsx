@@ -1,12 +1,14 @@
 import { ChevronDown, ChevronRight, RotateCcw, Settings2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { SimResult } from '../api/client'
-import { Field, Icon, IconButton, Plate } from '../components'
+import { Card, Field, Icon, IconButton } from '../components'
+import { fmtPct } from '../lib/format'
 import { minus } from '../lib/words'
 import { useSimStore } from '../state/simStore'
 import { groupParams, paramInfo, paramLabel } from './simulate/engineMeta'
 import { useEngines } from './useEngines'
 
+/** A number as the text of an `<input type="number">`: plain digits, point decimal, no grouping, 6 significant figures. */
 const fmtNum = (v: number) => String(Number(v.toPrecision(6)))
 
 /** Compact read only rendering for lists, matrices and other non scalar params. */
@@ -32,28 +34,27 @@ function ParamRow({ name, fitted, ppy, engine, exact = true }: { name: string; f
         <span className="flex items-center gap-1 text-xs font-medium text-muted">
           {label} (read only)
         </span>
-        <code className="num glass !rounded-[10px] break-all px-2 py-1.5 text-xs">{minus(compact(fitted))}</code>
+        <code className="num break-all rounded-md border border-line bg-surface-2 px-2 py-2 font-mono text-xs">{minus(compact(fitted))}</code>
       </div>
     )
   }
   const current = override ?? fitted
   const helper =
-    name === 'mu' ? `Daily, about ${minus((current * ppy * 100).toFixed(1))}% a year`
-    : name === 'sigma' ? `Daily, about ${minus((current * Math.sqrt(ppy) * 100).toFixed(1))}% a year`
+    name === 'mu' ? `Daily, about ${fmtPct(current * ppy)} a year`
+    : name === 'sigma' ? `Daily, about ${fmtPct(current * Math.sqrt(ppy))} a year`
     : 'In daily units'
   // The API echoes overridden values in result.params, so without a clean fit seen by the client the row is only "used in the last run".
   const hint = exact ? helper : `${helper}. Value used in the last run`
   return (
     <div data-testid={`param-${name}`} className="min-w-0">
       <Field label={`${label}${isOverride ? ' (override)' : ''}`} htmlFor={`param-${name}`} help={note?.help} hint={hint}>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <input
             id={`param-${name}`}
             type="number"
             step="any"
             value={draft ?? fmtNum(current)}
-            className="field num"
-            style={isOverride ? { borderColor: 'var(--warn)' } : undefined}
+            className={`field num ${isOverride ? 'border-warning' : ''}`}
             onChange={(e) => {
               setDraft(e.target.value)
               const n = Number(e.target.value)
@@ -82,7 +83,7 @@ function ParamRow({ name, fitted, ppy, engine, exact = true }: { name: string; f
 }
 
 /** Collapsible fitted parameters editor. Edits become engine_params overrides on the next run. */
-export function EngineParams({ result, bare = false }: { result: SimResult | undefined; bare?: boolean }) {
+export function EngineParams({ result, bare = false, exclude = [] }: { result: SimResult | undefined; bare?: boolean; exclude?: string[] }) {
   const [openState, setOpen] = useState(false)
   // bare: lives inside another drawer (the Advanced drawer on Simulate), so it is always open and has no toggle of its own.
   const open = bare || openState
@@ -102,7 +103,7 @@ export function EngineParams({ result, bare = false }: { result: SimResult | und
     if (!used || Object.keys(used).length === 0) fits.current[fitKey] = result.params
   }
   const fit = fitKey ? fits.current[fitKey] : undefined
-  const keys = (info?.param_keys ?? []).filter((k) => fresh && k in result.params)
+  const keys = (info?.param_keys ?? []).filter((k) => fresh && k in result.params && !exclude.includes(k))
   const groups = groupParams(keys, engine)
 
   const label = `Engine parameters${nOverrides > 0 ? ` (${nOverrides} override${nOverrides > 1 ? 's' : ''})` : ''}`
@@ -112,11 +113,11 @@ export function EngineParams({ result, bare = false }: { result: SimResult | und
       <div className={`grid gap-5 ${bare ? 'mt-2' : 'mt-4'}`}>
         {groups.map((g) => (
           <div key={g.group} role="group" aria-label={g.group} className="grid min-w-0 gap-3">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+            <div className="flex items-center gap-2 text-xs font-medium text-ink-2">
               <span>{g.group}</span>
               <span aria-hidden="true" className="h-px flex-1 bg-line" />
             </div>
-            <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))' }}>
+            <div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 168px), 1fr))' }}>
               {g.keys.map((k) => (
                 <ParamRow key={`${result.run_id}-${k}`} name={k} fitted={fit && k in fit ? fit[k] : result.params[k]} exact={!!fit && k in fit} ppy={result.data.periods_per_year} engine={engine} />
               ))}
@@ -131,8 +132,8 @@ export function EngineParams({ result, bare = false }: { result: SimResult | und
   if (bare) {
     return (
       <section data-testid="engine-params" aria-label="Fitted parameters" className="min-w-0">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Icon icon={Settings2} size={16} className="text-accent" />
+        <div className="flex items-center gap-2 text-sm font-medium text-ink">
+          <Icon icon={Settings2} size={16} className="text-muted" />
           <span title="Fitted from history. Edit to run what if cases.">{label}</span>
         </div>
         {content}
@@ -140,18 +141,18 @@ export function EngineParams({ result, bare = false }: { result: SimResult | und
     )
   }
   return (
-    <Plate as="section" testId="engine-params" reveal={false} bodyClassName="!px-4 !py-3">
+    <Card as="section" testId="engine-params" ariaLabel="Fitted parameters">
       <button
         type="button"
-        className="press flex w-full cursor-pointer items-center gap-2 text-left text-sm font-semibold"
+        className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left text-sm font-medium text-ink"
         aria-expanded={open}
         onClick={() => setOpen(!openState)}
       >
         <Icon icon={open ? ChevronDown : ChevronRight} size={16} className="text-muted" />
-        <Icon icon={Settings2} size={16} className="text-accent" />
+        <Icon icon={Settings2} size={16} className="text-muted" />
         <span title="Fitted from history. Edit to run what if cases.">{label}</span>
       </button>
       {content}
-    </Plate>
+    </Card>
   )
 }

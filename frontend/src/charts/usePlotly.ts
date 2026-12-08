@@ -108,7 +108,12 @@ export const PLOT_CONFIG = {
   displayModeBar: 'hover',
   showSendToCloud: false,
   showEditInChartStudio: false,
-  modeBarButtonsToRemove: ['sendDataToCloud', 'editInChartStudio', 'toImage', 'lasso2d', 'select2d'],
+  // Wave 13: the modebar (shown on hover) keeps only download PNG and reset axes; full screen is the chart card's own button.
+  // The 3D camera reset buttons stay until the last gl3d chart is gone (13c).
+  modeBarButtonsToRemove: [
+    'sendDataToCloud', 'editInChartStudio', 'zoom2d', 'pan2d', 'select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d',
+    'hoverClosestCartesian', 'hoverCompareCartesian', 'toggleSpikelines', 'zoom3d', 'pan3d', 'orbitRotation', 'tableRotation', 'hoverClosest3d',
+  ],
 } as const
 
 /** Merge caller config under the privacy defaults (callers cannot re-enable cloud upload). */

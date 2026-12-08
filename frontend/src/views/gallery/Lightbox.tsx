@@ -1,12 +1,12 @@
 import { ArrowUpRight, ChevronLeft, ChevronRight, Download, Pin, PinOff, Trash, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Button, Icon, IconButton, SampleBadge } from '../../components'
+import { createPortal } from 'react-dom'
+import { Button, Dialog, Icon, IconButton, SampleBadge } from '../../components'
 import { asDraw, type PlotlyDraw } from '../../gallery/internal/plotlyDraw'
 import { rethemeFigure } from '../../gallery/internal/retheme'
 import type { GalleryItem } from '../../gallery/types'
 import { viewName } from './filters'
 import { cellText, downloadBlob, fileBaseName, longDate, tableToCsv, tidy } from './format'
-import { Modal } from './Modal'
 
 type ChartItem = GalleryItem & { kind: 'chart' }
 type TableItem = GalleryItem & { kind: 'table' }
@@ -94,7 +94,7 @@ function FullLedger({ item }: { item: TableItem }) {
 }
 
 export function Lightbox({
-  item, position, total, onClose, onStep, onTogglePin, onDelete, fallbackFocus,
+  item, position, total, onClose, onStep, onTogglePin, onDelete,
 }: {
   item: GalleryItem
   /** 1 based position in the filtered list. */
@@ -104,7 +104,6 @@ export function Lightbox({
   onStep: (dir: -1 | 1) => void
   onTogglePin: (item: GalleryItem) => void
   onDelete: (item: GalleryItem) => void
-  fallbackFocus?: () => HTMLElement | null
 }) {
   const titleId = useId()
   const plotRef = useRef<LivePlot | null>(null)
@@ -116,12 +115,13 @@ export function Lightbox({
   const canPrev = position > 1
   const canNext = position < total
 
-  const onKey = (e: KeyboardEvent): boolean | void => {
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined)
+  keyRef.current = (e) => {
     if (e.key === 'Escape' && confirming) {
       e.preventDefault()
       e.stopPropagation()
       setConfirming(false)
-      return true
+      return
     }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) {
       const t = e.target as HTMLElement | null
@@ -129,9 +129,14 @@ export function Lightbox({
       e.preventDefault()
       if (e.key === 'ArrowLeft' && canPrev) onStep(-1)
       if (e.key === 'ArrowRight' && canNext) onStep(1)
-      return true
     }
   }
+  // Capture phase on window: runs before the dialog's own Escape handler, so Escape can cancel the delete question first.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e)
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }, [])
 
   const downloadImage = async () => {
     const live = plotRef.current
@@ -151,8 +156,8 @@ export function Lightbox({
     onClose()
   }
 
-  return (
-    <Modal label={title} onClose={onClose} onKey={onKey} fallbackFocus={fallbackFocus}>
+  return createPortal(
+    <Dialog label={title} onClose={onClose} width="max-w-[1180px]" initialFocus="[data-autofocus]">
       <div className="gx-head">
         <div className="min-w-0 flex-1">
           <h2 id={titleId}>{title}</h2>
@@ -194,6 +199,7 @@ export function Lightbox({
           <Button icon={Trash} variant="ghost" onClick={() => setConfirming(true)}>Delete</Button>
         )}
       </div>
-    </Modal>
+    </Dialog>,
+    document.body,
   )
 }

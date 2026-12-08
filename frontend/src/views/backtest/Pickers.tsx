@@ -32,11 +32,11 @@ function PickCard({ icon, title, short, blurb, selected, tabbable, badge, onSele
       data-testid={testId}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className={`glass lift press group flex h-full min-h-[3.5rem] w-full min-w-0 cursor-pointer items-center gap-2.5 py-2.5 pl-3 pr-9 text-left transition-colors ${
-        selected ? 'bg-[color-mix(in_srgb,var(--accent-1)_16%,var(--glass))] shadow-lift' : ''
+      className={`group flex h-full min-h-14 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border py-3 pl-3 pr-9 text-left transition-colors ${
+        selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'
       }`}
     >
-      <span className="coin !size-8 shrink-0" style={selected ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
+      <span className={`grid size-8 shrink-0 place-items-center rounded-md ${selected ? 'bg-surface text-accent' : 'bg-surface-2 text-muted'}`} aria-hidden="true">
         <Icon icon={icon} size={15} />
       </span>
       <span className="min-w-0 flex-1">
@@ -133,7 +133,7 @@ export function ModePicker({ modes, value, onChange }: { modes: ModeInfo[]; valu
                   blurb={meta.blurb || plainWords(m.description, false)}
                   selected={m.name === value}
                   tabbable={m.name === r.tabbable}
-                  badge={m.name === 'split' ? <Badge tone="warn">Weakest</Badge> : undefined}
+                  badge={m.name === 'split' ? <Badge tone="warning">Weakest</Badge> : undefined}
                   onSelect={() => onChange(m.name)}
                   onKeyDown={r.onKey(m.name)}
                   buttonRef={r.setRef(m.name)}

@@ -1,4 +1,4 @@
-import { contrastRatio, parseColor, plotBaseLayout, readThemeTokens } from '../../charts/plotTheme'
+import { contrastRatio, parseColor, plotBaseLayout, readThemeTokens, withAlpha } from '../../charts/plotTheme'
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -11,13 +11,14 @@ const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.i
 export function rethemeFigure(data: unknown[], layout: Obj): { data: unknown[]; layout: Obj } {
   const tokens = readThemeTokens()
   const base = plotBaseLayout(tokens) as unknown as Obj
+  const clear = withAlpha(tokens.bg, 0)
   // A series colour that nearly vanishes on the current background (for example the dark ink price line of a
   // chart made in the light theme, viewed in the dark theme) takes the current text colour instead.
   const fix = (c: unknown) => {
     if (typeof c !== 'string') return c
     const rgba = parseColor(c)
     if (!rgba || rgba[3] < 0.35) return c
-    const opaque = `rgb(${rgba[0]}, ${rgba[1]}, ${rgba[2]})`
+    const opaque = withAlpha(c, 1 / rgba[3])
     return contrastRatio(opaque, tokens.bg) < 2.6 ? tokens.text : c
   }
   const axis2d = base.xaxis as Obj
@@ -26,7 +27,7 @@ export function rethemeFigure(data: unknown[], layout: Obj): { data: unknown[]; 
   const out: Obj = { ...layout }
   for (const k of ['paper_bgcolor', 'plot_bgcolor', 'hoverlabel', 'modebar']) out[k] = base[k]
   out.font = { ...(isObj(layout.font) ? layout.font : {}), ...(base.font as Obj) }
-  out.legend = { ...(isObj(layout.legend) ? layout.legend : {}), font: (base.legend as Obj).font, bgcolor: 'rgba(0,0,0,0)' }
+  out.legend = { ...(isObj(layout.legend) ? layout.legend : {}), font: (base.legend as Obj).font, bgcolor: clear }
   if (isObj(layout.title)) out.title = { ...layout.title, font: { ...(isObj(layout.title.font) ? layout.title.font : {}), color: (base.font as Obj).color } }
   const textDim = (axis2d.tickfont as Obj).color
   for (const [k, v] of Object.entries(layout)) {
@@ -41,7 +42,7 @@ export function rethemeFigure(data: unknown[], layout: Obj): { data: unknown[]; 
         title: isObj(v.title) ? { ...v.title, font: { ...(isObj(v.title.font) ? v.title.font : {}), color: textDim } } : v.title,
       }
     } else if (/^scene\d*$/.test(k) && isObj(v)) {
-      const s: Obj = { ...v, bgcolor: 'rgba(0,0,0,0)' }
+      const s: Obj = { ...v, bgcolor: clear }
       for (const a of ['xaxis', 'yaxis', 'zaxis']) {
         const ax = isObj(v[a]) ? (v[a] as Obj) : {}
         s[a] = {

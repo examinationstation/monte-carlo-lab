@@ -1,24 +1,20 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { SimResult } from '../src/api/client'
 
+vi.mock('plotly.js-dist-min', () => {
+  const api = { react: vi.fn(() => Promise.resolve()), restyle: vi.fn(() => Promise.resolve()), purge: vi.fn(), downloadImage: vi.fn(), Plots: { resize: vi.fn() } }
+  return { default: api, ...api }
+})
+
+// The optional panels are stubbed (they have their own tests); the simulator's own chart and histogram are the real ones.
 vi.mock('../src/charts', () => ({
-  PathFan: (p: { isSample?: boolean }) => <div data-testid="path-fan-stub">{p.isSample ? 'sample' : 'real'}</div>,
   VolFan: () => <div data-testid="volfan-stub" />,
   RegimeChart: () => <div data-testid="regime-stub" />,
   AssetFans: () => <div data-testid="assets-stub" />,
   CorrelationHeatmap: () => <div data-testid="corr-stub" />,
   DiagnosticsTable: () => <div data-testid="diag-stub" />,
   fanXRange: (h: string[], f: string[]) => (f.length ? [h[0] ?? f[0], f[f.length - 1]] : undefined),
-}))
-
-vi.mock('../src/charts/terrain', () => ({
-  buildTerrain: (paths: number[][]) => (paths.length ? { nPaths: paths.length } : null),
-  TerrainChart: (p: { terrain: { nPaths: number } | null }) => <div data-testid="terrain-stub">{p.terrain ? `${p.terrain.nPaths} paths` : 'no terrain'}</div>,
-}))
-
-vi.mock('../src/charts/cloud/PathCloud', () => ({
-  default: (p: { paths: number[][] }) => <div data-testid="cloud-stub">{p.paths.length} paths</div>,
 }))
 
 import App from '../src/App'
@@ -38,7 +34,7 @@ function fixture(over: { is_sample?: boolean; warnings?: string[]; extra?: Recor
     future_dates: dates,
     quantiles: { p05: row, p25: row, p50: row, p75: row, p95: row },
     display_paths: [row, row],
-    terminal_hist: { edges: [], counts: [] } as never,
+    terminal_hist: { bin_edges: [90, 100, 110, 120], counts: [10, 50, 40] },
     terminal_kde: { x: [], y: [] },
     stats: {
       mean_terminal: 102, median_terminal: 102, std_terminal: 5,
@@ -80,7 +76,7 @@ test('shows the empty state initially', () => {
 test('Run posts the store request to /api/simulate and renders stat cards', async () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-  await waitFor(() => expect(screen.getAllByTestId('stat-card')).toHaveLength(8))
+  await waitFor(() => expect(screen.getAllByTestId('stat-card')).toHaveLength(4))
   const calls = simulateCalls()
   expect(calls).toHaveLength(1)
   expect(calls[0][1].method).toBe('POST')
@@ -89,12 +85,14 @@ test('Run posts the store request to /api/simulate and renders stat cards', asyn
   expect(body.n_paths).toBe(10000)
   expect(body.horizon_days).toBe(252)
   expect(body.engine).toBe('gbm')
-  expect(screen.getByText('8.3%')).toBeInTheDocument() // expected return 0.0834
-  expect(screen.getByText('56.8%')).toBeInTheDocument() // p_up
-  expect(screen.getByText('12.3%')).toBeInTheDocument() // var95
-  expect(screen.getByText('10.0%')).toBeInTheDocument() // median drawdown
-  expect(screen.getByText('5.0%')).toBeInTheDocument() // touch stop
-  expect(screen.getByText('Not available')).toBeInTheDocument() // touch target null
+  expect(within(screen.getAllByTestId('stat-card')[0]).getByText('$102.00')).toBeInTheDocument() // median end price (last column of p50)
+  expect(within(screen.getAllByTestId('stat-card')[0]).getByText('+2.0%')).toBeInTheDocument() // ... as a change from the start price 100
+  const cards = screen.getAllByTestId('stat-card')
+  expect(within(cards[1]).getByText('56.8%')).toBeInTheDocument() // p_up
+  expect(within(cards[2]).getByText('12.3%')).toBeInTheDocument() // var95
+  expect(screen.getByText('Chance of touching the stop')).toBeInTheDocument() // a stop was hit in this fixture
+  expect(within(cards[3]).getByText('5.0%')).toBeInTheDocument() // touch stop
+  expect(screen.getByTestId('prob-below-start')).toHaveTextContent('43.2%') // 1 minus p_up
   expect(screen.getByTestId('meta-line').textContent).toContain('Yahoo Finance')
   expect(screen.getByTestId('meta-line').textContent).toContain('seed 42')
   expect(screen.queryByTestId('sample-banner')).toBeNull()
@@ -114,12 +112,39 @@ test('Path Fan request body is identical with Advanced closed (defaults) and the
   expect('stop' in closed).toBe(false)
 })
 
-test('slider changes do not trigger a run', () => {
+test('dragging does not run; a commit runs once after the debounce; a background sized run never runs by itself', async () => {
   render(<App />)
-  fireEvent.change(screen.getByLabelText('Number of paths'), { target: { value: '500' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+  await screen.findAllByTestId('stat-card')
+  expect(simulateCalls()).toHaveLength(1)
+
+  // drag: onChange only
+  const slider = screen.getByRole('slider', { name: 'Number of paths' })
+  fireEvent.pointerDown(slider)
+  fireEvent.change(slider, { target: { value: '300' } })
+  fireEvent.change(slider, { target: { value: '600' } })
   expect(useSimStore.getState().n_paths).toBeGreaterThan(1000)
   expect(useSimStore.getState().n_paths).toBeLessThan(100000)
-  expect(simulateCalls()).toHaveLength(0)
+  await new Promise((r) => setTimeout(r, 600))
+  expect(simulateCalls()).toHaveLength(1)
+
+  // release: one run, 400 ms later (not before)
+  fireEvent.pointerUp(slider)
+  expect(simulateCalls()).toHaveLength(1)
+  await new Promise((r) => setTimeout(r, 200))
+  expect(simulateCalls()).toHaveLength(1)
+  await waitFor(() => expect(simulateCalls()).toHaveLength(2), { timeout: 2000 })
+  expect(JSON.parse(simulateCalls()[1][1].body).n_paths).toBe(useSimStore.getState().n_paths)
+  await screen.findAllByTestId('stat-card')
+
+  // a request that would go to the background (paths x horizon above 5 million) never runs by itself
+  const horizon = screen.getByRole('spinbutton', { name: 'Horizon' })
+  fireEvent.change(slider, { target: { value: '1000' } })
+  fireEvent.change(horizon, { target: { value: '2520' } })
+  fireEvent.blur(horizon)
+  await new Promise((r) => setTimeout(r, 900))
+  expect(simulateCalls()).toHaveLength(2)
+  expect(screen.getByTestId('stale-chip')).toHaveTextContent('Inputs changed, run to update')
 })
 
 test('Ctrl+Enter runs', async () => {
@@ -326,6 +351,7 @@ test('optional panels render only when their field is present', async () => {
   for (const id of ['panel-volfan', 'panel-regime', 'panel-assets', 'panel-correlation']) {
     expect(screen.queryByTestId(id)).toBeNull()
   }
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
   expect(screen.getByTestId('model-details')).toBeInTheDocument()
   unmount()
   cleanup()
@@ -343,10 +369,11 @@ test('optional panels render only when their field is present', async () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await screen.findAllByTestId('stat-card')
+  expect(screen.queryByTestId('panel-volfan')).toBeNull() // the panels only mount once Details is open
+  fireEvent.click(screen.getByRole('button', { name: 'Details' }))
   for (const id of ['panel-volfan', 'panel-regime', 'panel-assets', 'panel-correlation']) {
     expect(screen.getByTestId(id)).toBeInTheDocument()
   }
-  fireEvent.click(screen.getByRole('button', { name: /Model details/ }))
   expect(screen.getByTestId('diag-stub')).toBeInTheDocument()
 })
 
@@ -357,55 +384,39 @@ test('warnings are deduplicated', async () => {
   expect(await screen.findByTestId('warnings')).toHaveTextContent('2 warnings')
 })
 
-test('2D fan is the default view and the toggle switches to the lazy 3D cloud and back', async () => {
+test('Fan is the default view; the toggle switches to Paths and back without a new run; no 3D controls remain', async () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-  await screen.findByTestId('path-fan-stub')
-  expect(screen.queryByTestId('cloud-stub')).toBeNull()
-  expect(screen.queryByTestId('terrain-stub')).toBeNull() // the terrain is only built once it is asked for
-  const group = screen.getByRole('radiogroup', { name: 'Path fan view' })
+  const chart = await screen.findByTestId('sim-chart')
+  const group = screen.getByRole('radiogroup', { name: 'Chart view' })
   expect(group).toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: '2D fan' })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('radio', { name: 'Fan' })).toHaveAttribute('aria-checked', 'true')
+  expect(chart.querySelector('[data-mode]')).toHaveAttribute('data-mode', 'fan')
 
-  fireEvent.click(screen.getByRole('radio', { name: '3D' }))
-  expect(await screen.findByTestId('cloud-stub')).toHaveTextContent('2 paths')
-  expect(screen.queryByTestId('path-fan-stub')).toBeNull()
+  fireEvent.click(screen.getByRole('radio', { name: 'Paths' }))
+  expect(useSimStore.getState().viewMode).toBe('paths')
+  expect(screen.getByRole('radio', { name: 'Paths' })).toHaveAttribute('aria-checked', 'true')
+  expect(chart.querySelector('[data-mode]')).toHaveAttribute('data-mode', 'paths')
   // the rest of the result is unchanged
-  expect(screen.getAllByTestId('stat-card')).toHaveLength(8)
+  expect(screen.getAllByTestId('stat-card')).toHaveLength(4)
 
-  fireEvent.click(screen.getByRole('radio', { name: '2D fan' }))
-  expect(await screen.findByTestId('path-fan-stub')).toHaveTextContent('real')
-  // the 3D plot stays mounted but hidden, so the next toggle is instant
-  expect(screen.getByTestId('cloud-wrap')).toHaveStyle({ display: 'none' })
+  fireEvent.click(screen.getByRole('radio', { name: 'Fan' }))
+  expect(chart.querySelector('[data-mode]')).toHaveAttribute('data-mode', 'fan')
   expect(simulateCalls()).toHaveLength(1) // toggling never re-runs the simulation
+  expect(screen.queryByRole('radio', { name: '3D' })).toBeNull()
+  expect(screen.queryByRole('radio', { name: 'Terrain' })).toBeNull()
+  expect(screen.queryByTestId('cloud-stub')).toBeNull()
 })
 
-test('3D style: the probability terrain is built from the display paths on first use and stays mounted', async () => {
-  render(<App />)
-  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-  await screen.findByTestId('path-fan-stub')
-  fireEvent.click(screen.getByRole('radio', { name: '3D' }))
-  expect(await screen.findByTestId('cloud-stub')).toBeInTheDocument()
-  expect(screen.queryByTestId('terrain-stub')).toBeNull()
-  fireEvent.click(screen.getByRole('radio', { name: 'Terrain' }))
-  expect(await screen.findByTestId('terrain-stub')).toHaveTextContent('2 paths')
-  expect(screen.getByTestId('terrain-wrap')).toHaveStyle({ display: 'block' })
-  expect(screen.getByTestId('cloud-wrap')).toHaveStyle({ display: 'none' })
-  fireEvent.click(screen.getByRole('radio', { name: 'Path cloud' }))
-  expect(screen.getByTestId('terrain-wrap')).toHaveStyle({ display: 'none' })
-  expect(screen.getByTestId('cloud-wrap')).toHaveStyle({ display: 'block' })
-  expect(simulateCalls()).toHaveLength(1)
-})
-
-test('every stat tile explains itself in plain English', async () => {
+test('every stat card explains itself in plain English', async () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await screen.findAllByTestId('stat-card')
   const tips = screen.getAllByRole('tooltip', { hidden: true }).map((t) => t.textContent ?? '')
+  expect(tips.some((t) => /half of the simulated paths end above/.test(t))).toBe(true) // median
   expect(tips.some((t) => /5 in 100 paths/.test(t))).toBe(true) // VaR 95
-  expect(tips.some((t) => /worst 5% of paths/.test(t))).toBe(true) // CVaR 95
   expect(tips.some((t) => /finishing higher than today/.test(t))).toBe(true) // P(up)
-  expect(tips.some((t) => /peak to a later low/.test(t))).toBe(true) // drawdown
+  expect(tips.some((t) => /falls to your stop price/.test(t))).toBe(true) // stop
   for (const tile of screen.getAllByTestId('stat-card')) {
     expect(tile.querySelector('button[aria-label="More information"]')).not.toBeNull()
   }

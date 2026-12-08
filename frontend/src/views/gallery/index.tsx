@@ -1,21 +1,22 @@
-import { Eye, LayoutGrid, Search, Sparkles, Tag, Trash } from 'lucide-react'
+import { Search, Sparkles, Trash } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AdviceChip, Button, Chip, Icon, IconButton } from '../../components'
+import { createPortal } from 'react-dom'
+import { Button, Dialog, EmptyState, Icon, IconButton, PageHeader, Segmented } from '../../components'
 import { clearUnpinned, removeFromGallery, setPinned, useGalleryItems } from '../../gallery/store'
 import type { GalleryItem } from '../../gallery/types'
-import { GROUP_INFO, VIEW_BY_ID, type ViewId } from '../meta'
+import { fmtInt } from '../../lib/format'
+import { VIEW_BY_ID, type ViewId } from '../meta'
 import { applyFilters, DEFAULT_FILTERS, isFiltered, loadFilters, saveFilters, viewName, type GalleryFilters, type KindFilter } from './filters'
 import { plural } from './format'
 import { Lightbox } from './Lightbox'
-import { Modal } from './Modal'
 import { GALLERY_CSS } from './styles'
 import { Tile } from './Tile'
 
-const KIND_CHIPS: { id: KindFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'chart', label: 'Charts' },
-  { id: 'table', label: 'Prediction tables' },
-  { id: 'saved', label: 'Saved' },
+const KIND_OPTIONS: { value: KindFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'chart', label: 'Charts' },
+  { value: 'table', label: 'Prediction tables' },
+  { value: 'saved', label: 'Saved' },
 ]
 
 const go = (view: ViewId) => {
@@ -24,17 +25,14 @@ const go = (view: ViewId) => {
 
 function Hero({ charts, tables, saved }: { charts: number; tables: number; saved: number }) {
   return (
-    <header className="gx-hero" data-testid="gallery-hero">
-      <p className="gx-eyebrow" data-testid="gallery-eyebrow">{GROUP_INFO[VIEW_BY_ID.gallery.group].label}</p>
-      <h1 className="gx-title">Your gallery</h1>
-      <p className="gx-lede">Every chart and table you make, kept in your browser.</p>
-      <div className="gx-coins" aria-label="Gallery counts">
-        <span className="gx-coin" data-testid="gallery-count-charts"><b>{charts.toLocaleString('en-US')}</b><span>{charts === 1 ? 'chart' : 'charts'}</span></span>
-        <span className="gx-coin" data-testid="gallery-count-tables"><b>{tables.toLocaleString('en-US')}</b><span>{tables === 1 ? 'table' : 'tables'}</span></span>
-        <span className="gx-coin" data-testid="gallery-count-saved"><b>{saved.toLocaleString('en-US')}</b><span>saved</span></span>
+    <div data-testid="gallery-hero">
+      <PageHeader view="gallery" />
+      <div className="gx-counts" aria-label="Gallery counts">
+        <span className="gx-coin" data-testid="gallery-count-charts"><b>{fmtInt(charts)}</b><span>{charts === 1 ? 'chart' : 'charts'}</span></span>
+        <span className="gx-coin" data-testid="gallery-count-tables"><b>{fmtInt(tables)}</b><span>{tables === 1 ? 'table' : 'tables'}</span></span>
+        <span className="gx-coin" data-testid="gallery-count-saved"><b>{fmtInt(saved)}</b><span>saved</span></span>
       </div>
-      <div className="gx-note"><AdviceChip /></div>
-    </header>
+    </div>
   )
 }
 
@@ -102,76 +100,89 @@ export default function GalleryView() {
       <Hero {...counts} />
 
       {ready && items.length === 0 ? (
-        <section className="gx-empty" data-testid="gallery-empty" aria-labelledby="gx-empty-title">
-          <Icon icon={Sparkles} size={30} />
-          <h2 id="gx-empty-title">Your gallery is empty</h2>
-          <p>Run something and it appears here.</p>
-          <div className="gx-cta">
-            <Button variant="primary" onClick={() => go('simulate')}>{VIEW_BY_ID.simulate.label}</Button>
-            <Button onClick={() => go('forecast')}>{VIEW_BY_ID.forecast.label}</Button>
-            <Button onClick={() => go('backtest')}>{VIEW_BY_ID.backtest.label}</Button>
-          </div>
-        </section>
+        <div data-testid="gallery-empty">
+          <EmptyState
+            title="Your gallery is empty"
+            hint="Run something and it appears here."
+            icon={Sparkles}
+            testId="gallery-empty-state"
+            actions={[
+              { label: VIEW_BY_ID.simulate.label, onClick: () => go('simulate') },
+              { label: VIEW_BY_ID.forecast.label, onClick: () => go('forecast'), variant: 'secondary' },
+              { label: VIEW_BY_ID.backtest.label, onClick: () => go('backtest'), variant: 'secondary' },
+            ]}
+          />
+        </div>
       ) : (
         <>
-          <section className="gx-bar" aria-label="Find items">
+          <section className="card grid gap-3" aria-label="Find items">
             <div className="gx-row">
               <label className="gx-well">
                 <Icon icon={Search} size={16} />
                 <input
                   type="search"
+                  className="field"
                   value={filters.query}
                   onChange={(e) => patch({ query: e.target.value })}
                   placeholder="Search"
                   aria-label="Search the gallery"
                 />
               </label>
-              <select className="gx-select" aria-label="Sort order" value={filters.sort} onChange={(e) => patch({ sort: e.target.value === 'oldest' ? 'oldest' : 'newest' })}>
+              <select className="field gx-select" aria-label="Sort order" value={filters.sort} onChange={(e) => patch({ sort: e.target.value === 'oldest' ? 'oldest' : 'newest' })}>
                 <option value="newest">Newest</option>
                 <option value="oldest">Oldest</option>
               </select>
               <IconButton variant="ghost" icon={Trash} label="Clear unsaved items" disabled={unsaved === 0} onClick={() => setClearing(true)} />
             </div>
-            <div className="gx-row" role="group" aria-label="Show">
-              <span className="gx-caption" aria-hidden="true"><Icon icon={LayoutGrid} size={16} /></span>
-              {KIND_CHIPS.map((k) => (
-                <Chip key={k.id} selected={filters.kind === k.id} onClick={() => patch({ kind: k.id })}>{k.label}</Chip>
-              ))}
+            <div className="gx-row">
+              <span className="gx-caption" aria-hidden="true">Show</span>
+              <div className="gx-scroll">
+                <Segmented<KindFilter> label="Show" options={KIND_OPTIONS} value={filters.kind} onChange={(kind) => patch({ kind })} />
+              </div>
             </div>
             {views.length > 0 && (
-              <div className="gx-row" role="group" aria-label="View">
-                <span className="gx-caption" aria-hidden="true"><Icon icon={Eye} size={16} /></span>
-                <Chip selected={filters.view === 'all'} onClick={() => patch({ view: 'all' })}>Every view</Chip>
-                {views.map((v) => (
-                  <Chip key={v} selected={filters.view === v} onClick={() => patch({ view: filters.view === v ? 'all' : v })}>{viewName(v)}</Chip>
-                ))}
+              <div className="gx-row">
+                <span className="gx-caption" aria-hidden="true">View</span>
+                <div className="gx-scroll">
+                  <Segmented<string>
+                    label="View"
+                    options={[{ value: 'all', label: 'Every view' }, ...views.map((v) => ({ value: v, label: viewName(v) }))]}
+                    value={filters.view}
+                    onChange={(v) => patch({ view: v as GalleryFilters['view'] })}
+                  />
+                </div>
               </div>
             )}
             {tickers.length > 0 && (
-              <div className="gx-row" role="group" aria-label="Ticker">
-                <span className="gx-caption" aria-hidden="true"><Icon icon={Tag} size={16} /></span>
-                <Chip selected={filters.ticker === 'all'} onClick={() => patch({ ticker: 'all' })}>Every ticker</Chip>
-                {tickers.map((t) => (
-                  <Chip key={t} mono selected={filters.ticker === t} onClick={() => patch({ ticker: filters.ticker === t ? 'all' : t })}>{t}</Chip>
-                ))}
+              <div className="gx-row">
+                <span className="gx-caption" aria-hidden="true">Ticker</span>
+                <div className="gx-scroll">
+                  <Segmented<string>
+                    label="Ticker"
+                    options={[{ value: 'all', label: 'Every ticker' }, ...tickers.map((t) => ({ value: t, label: t }))]}
+                    value={filters.ticker}
+                    onChange={(t) => patch({ ticker: t })}
+                  />
+                </div>
               </div>
             )}
           </section>
 
           <p className="gx-sr" role="status" aria-live="polite">{note}</p>
-          {note && <p className="mt-3 text-sm text-muted" data-testid="gallery-note">{note}</p>}
+          {note && <p className="m-0 text-sm text-muted" data-testid="gallery-note">{note}</p>}
 
           {!ready ? (
             <div className="gx-masonry" aria-busy="true" aria-label="Loading your gallery">
               {Array.from({ length: 6 }, (_, i) => <div key={i} className="gx-skel" />)}
             </div>
           ) : shown.length === 0 ? (
-            <section className="gx-empty" data-testid="gallery-no-match">
-              <h2>Nothing matches</h2>
-              <div className="gx-cta">
-                {isFiltered(filters) && <Button variant="primary" onClick={() => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })}>Show everything</Button>}
-              </div>
-            </section>
+            <div data-testid="gallery-no-match">
+              <EmptyState
+                title="Nothing matches"
+                testId="gallery-no-match-state"
+                actions={isFiltered(filters) ? [{ label: 'Show everything', onClick: () => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort }) }] : undefined}
+              />
+            </div>
           ) : (
             <div className="gx-masonry" data-testid="gallery-grid">
               {shown.map((it) => (
@@ -191,21 +202,24 @@ export default function GalleryView() {
           onStep={step}
           onTogglePin={togglePin}
           onDelete={(it) => void del(it)}
-          fallbackFocus={() => root.current?.querySelector<HTMLElement>('.gx-open') ?? root.current}
         />
       )}
-      {clearing && (
-        <Modal label="Clear unsaved items" small onClose={() => setClearing(false)} fallbackFocus={() => root.current}>
-          <h2 className="m-0 text-xl font-semibold">Clear unsaved items?</h2>
-          <p className="mt-2 text-sm text-muted">
-            This removes {plural(unsaved, 'item', 'items')} that you have not saved. Saved items stay. It cannot be undone.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" onClick={() => setClearing(false)} data-autofocus="">Keep them</Button>
-            <Button variant="danger" onClick={() => void clear()}>Clear them</Button>
-          </div>
-        </Modal>
-      )}
+      {clearing &&
+        createPortal(
+          <Dialog label="Clear unsaved items" onClose={() => setClearing(false)} width="max-w-[480px]" initialFocus="[data-autofocus]">
+            <div className="p-5">
+              <h2 className="m-0 text-base font-semibold">Clear unsaved items?</h2>
+              <p className="mb-0 mt-2 text-sm text-muted">
+                This removes {plural(unsaved, 'item', 'items')} that you have not saved. Saved items stay. It cannot be undone.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" onClick={() => setClearing(false)} data-autofocus="">Keep them</Button>
+                <Button variant="danger" onClick={() => void clear()}>Clear them</Button>
+              </div>
+            </div>
+          </Dialog>,
+          document.body,
+        )}
     </div>
   )
 }

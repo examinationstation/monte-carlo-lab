@@ -86,7 +86,7 @@ export default function BacktestView() {
           <span role="alert" className="flex flex-wrap items-center gap-3">
             <span>Could not load strategies and modes. Check that the backend is running, then try again.</span>
             <span className="w-full text-xs text-muted" style={{ overflowWrap: 'anywhere' }}>{catError}</span>
-            <Button size="sm" className="press" onClick={load}>Retry</Button>
+            <Button size="sm" onClick={load}>Retry</Button>
           </span>
         </Notice>
       </div>
