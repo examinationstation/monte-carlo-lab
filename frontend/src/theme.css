@@ -5,8 +5,6 @@
  * semantic gain / loss / warning colours, IBM Plex type, thin borders and short calm motion. No gradients, glow, glass or 3D.
  * Values are the final ones of docs/design-system.md section 1; every pair of 1.8 is asserted by tests/shell/tokens.test.ts.
  * Dark is the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`.
- * Legacy names (--text, --text-dim, --up, --down, --warn, --info, --elevated, --accent-1, --accent-2, --panel, --panel-border,
- * --font-display) are aliases of the new tokens, kept during Wave 13a and 13b only; Wave 13c deletes them.
  */
 :root,
 :root[data-theme="dark"] {
@@ -62,31 +60,6 @@
   --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3);
   --scrim: rgb(0 0 0 / 0.6);
 
-  /* Legacy aliases (theme independent; removed in Wave 13c). */
-  --text: var(--text-1);
-  --text-dim: var(--text-2);
-  --up: var(--gain);
-  --down: var(--loss);
-  --warn: var(--warning);
-  --info: var(--accent);
-  --elevated: var(--surface);
-  --hover: var(--surface-2);
-  --field-bg: var(--surface);
-  --accent-1: var(--accent);
-  --accent-2: var(--c2);
-  --accent-3: var(--accent);
-  --on-btn: var(--on-accent);
-  --grad: var(--accent);
-  --btn-grad: var(--accent);
-  --panel: var(--surface);
-  --panel-border: var(--border);
-  --glass: var(--surface);
-  --glass-inner: transparent;
-  --mesh-a: transparent;
-  --mesh-b: transparent;
-  --shadow-1: none;
-  --shadow-2: var(--shadow-pop);
-
   /* Motion */
   --dur-fast: 150ms;
   --dur-base: 200ms;
@@ -140,7 +113,6 @@
 
 @theme {
   --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-sans);
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Type scale: six sizes, nothing outside it. */
@@ -164,8 +136,6 @@
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius: 6px;
-  --radius-panel: 8px;
-  --radius-control: 6px;
 }
 
 /* Colours resolve through the live variables, so utilities such as bg-surface follow the theme. */
@@ -189,15 +159,6 @@
   --color-gain-soft: var(--gain-soft);
   --color-loss-soft: var(--loss-soft);
   --color-warning-soft: var(--warning-soft);
-  /* Legacy names (removed in 13c), all mapped to the new tokens. */
-  --color-up: var(--gain);
-  --color-down: var(--loss);
-  --color-warn: var(--warning);
-  --color-info: var(--accent);
-  --color-cyan: var(--accent);
-  --color-violet: var(--c2);
-  --color-hover: var(--surface-2);
-  --color-elevated: var(--surface);
 }
 
 html,
@@ -231,10 +192,6 @@ input,
 .num {
   font-variant-numeric: tabular-nums lining-nums;
 }
-.num-lg {
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums lining-nums;
-}
 
 :focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -256,17 +213,8 @@ input,
   scrollbar-color: var(--control-border) transparent;
 }
 
-/* Flat page ground (kept as a class name for the shell until 13c). */
-.app-bg {
-  position: fixed;
-  inset: 0;
-  z-index: -20;
-  pointer-events: none;
-  background: var(--bg);
-}
-
 @layer components {
-  /* ---------- Cards and panels: flat, 1 px border, no shadow ---------- */
+  /* ---------- Cards: flat, 1 px border, no shadow ---------- */
   .card {
     position: relative;
     min-width: 0;
@@ -282,99 +230,6 @@ input,
   }
   .card-interactive:hover {
     border-color: var(--border-strong);
-  }
-
-  /* Legacy surfaces: plain cards (no blur, gloss, sheen or shadow). Deleted in 13c. */
-  .glass,
-  .lozenge,
-  .plate-face.glass {
-    position: relative;
-    min-width: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background-color: var(--surface);
-  }
-  .plate-root {
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    min-width: 0;
-  }
-  .plate-face.glass {
-    flex: 1 1 auto;
-    display: grid;
-    align-content: start;
-    gap: 16px;
-    padding: 16px;
-  }
-  .plate-shadow,
-  .plate-cut {
-    display: none;
-  }
-  .plate-tab {
-    display: flex;
-    max-width: 100%;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    color: var(--text-1);
-  }
-  .plate-tab-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    color: var(--text-3);
-  }
-  .plate-title {
-    margin: 0;
-    overflow-wrap: break-word;
-    font-size: 1rem;
-    font-weight: 600;
-    line-height: 1.5rem;
-  }
-  .plate-root[data-fullscreen="true"] {
-    position: fixed;
-    inset: 8px;
-    z-index: 60;
-    margin: 0;
-    overflow: visible;
-  }
-  .plate-root[data-fullscreen="true"] > .plate-face.glass {
-    height: 100%;
-    overflow: auto;
-  }
-
-  /* A plain label row with a hairline: the label of a page <Section>. */
-  .shelf {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    margin-bottom: 4px;
-    border-bottom: 1px solid var(--border);
-  }
-  .shelf-tab {
-    display: inline-flex;
-    max-width: 100%;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 0;
-    color: var(--text-1);
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-
-  /* Chart frame: no bezel, no reflection. */
-  .display-bezel,
-  .display-screen {
-    position: relative;
-    min-width: 0;
-  }
-  .display-screen {
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    background: transparent;
   }
 
   /* ---------- Tables ---------- */
@@ -430,67 +285,6 @@ input,
   }
 
   /* ---------- Navigation ---------- */
-  .nav-shell {
-    position: relative;
-    background-color: var(--bg);
-    border-bottom: 1px solid var(--border);
-  }
-  .nav-item {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 32px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text-2);
-    font: inherit;
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-decoration: none;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
-  }
-  .nav-item:hover,
-  .nav-item[aria-expanded="true"] {
-    color: var(--text-1);
-    background: var(--surface-2);
-  }
-  .nav-item[aria-current="page"],
-  .nav-item[data-active="true"] {
-    color: var(--accent);
-    background: var(--accent-soft);
-  }
-  /* Menus and popovers: solid surface, popover shadow, nothing else. */
-  .panel,
-  .panel.mega {
-    position: relative;
-    background-color: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-pop);
-  }
-  .header-wash {
-    display: none;
-  }
-
-  /* Legacy motion helpers: no-ops (no lift, press scale or stagger). */
-  .lift,
-  .press,
-  .stat-glow {
-    transition: border-color var(--dur-fast) var(--ease-out);
-  }
-  .lift:hover,
-  .lift:focus-visible {
-    border-color: var(--border-strong);
-  }
-  .stagger > * {
-    animation: none;
-  }
-
   /* Dialog and palette: scrim and panel fade in, and out while data-state="closing" (Dialog keeps them mounted until it ends). */
   .dialog-scrim {
     animation: omega-fade-in var(--dur-base) var(--ease-out) backwards;
@@ -511,88 +305,6 @@ input,
   .toast[data-state="closing"] {
     animation: omega-fade-out var(--dur-base) var(--ease-in) forwards;
   }
-  .coin {
-    position: relative;
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    color: var(--text-2);
-    background: var(--surface-2);
-  }
-  .grad-text {
-    color: inherit;
-  }
-
-  /* ---------- Buttons ---------- */
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 36px;
-    padding: 0 16px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--control-border);
-    background-color: var(--surface);
-    color: var(--text-1);
-    font-weight: 500;
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    cursor: pointer;
-    white-space: nowrap;
-    position: relative;
-    transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-  }
-  .btn:hover:not(:disabled) {
-    background-color: var(--surface-2);
-  }
-  .btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-  .btn-primary {
-    background-color: var(--accent);
-    color: var(--on-accent);
-    border-color: transparent;
-  }
-  .btn-primary:hover:not(:disabled),
-  .btn-primary:active:not(:disabled) {
-    background-color: var(--accent-hover);
-  }
-  .btn-ghost {
-    background-color: transparent;
-    border-color: transparent;
-    color: var(--text-2);
-  }
-  .btn-ghost:hover:not(:disabled) {
-    background-color: var(--surface-2);
-    color: var(--text-1);
-  }
-  .btn-danger {
-    background-color: transparent;
-    border-color: transparent;
-    color: var(--loss);
-  }
-  .btn-danger:hover:not(:disabled) {
-    background-color: var(--loss-soft);
-  }
-  .btn-sm {
-    min-height: 32px;
-    padding: 0 12px;
-  }
-  .btn-icon {
-    min-height: 32px;
-    width: 32px;
-    padding: 0;
-  }
-  .btn-icon.btn-sm {
-    min-height: 32px;
-    width: 32px;
-  }
-
   /* ---------- Input look ---------- */
   .field {
     display: block;
@@ -626,61 +338,6 @@ input,
     color: var(--text-3);
   }
 
-  .kbd {
-    display: inline-block;
-    padding: 0 6px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border-strong);
-    background: var(--surface-2);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    line-height: 1rem;
-    color: var(--text-1);
-  }
-
-  /* Segmented control: a quiet track with a flat selected chip. */
-  .seg-track {
-    display: inline-flex;
-    max-width: 100%;
-    flex-wrap: wrap;
-    gap: 2px;
-    padding: 2px;
-    border-radius: var(--radius-md);
-    background: var(--surface-2);
-  }
-  .seg-chip {
-    border-radius: var(--radius-sm);
-    border: 1px solid transparent;
-  }
-  .seg-chip[aria-checked="true"] {
-    background: var(--surface);
-    color: var(--text-1);
-    border-color: var(--border-strong);
-  }
-
-  /* A disclosure that opens inside its card (Advanced). */
-  .drawer {
-    position: relative;
-    min-width: 0;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--border);
-  }
-  .drawer-grid {
-    display: grid;
-    grid-template-rows: 0fr;
-  }
-  .drawer-grid[data-open="true"] {
-    grid-template-rows: 1fr;
-    animation: omega-drawer var(--dur-base) var(--ease-out) backwards;
-  }
-  .drawer-grid > .drawer-inner {
-    min-height: 0;
-    overflow: hidden;
-  }
-  .drawer-grid[data-open="true"] > .drawer-inner {
-    overflow: visible;
-  }
-
   .skeleton {
     border-radius: var(--radius-sm);
     background: var(--surface-2);
@@ -694,32 +351,6 @@ input,
   }
 }
 
-@keyframes omega-drawer {
-  from {
-    grid-template-rows: 0fr;
-    opacity: 0.4;
-  }
-  to {
-    grid-template-rows: 1fr;
-    opacity: 1;
-  }
-}
-@keyframes omega-sheet {
-  from {
-    transform: translateY(-100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes omega-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
 @keyframes omega-pulse {
   0%,
   100% {
@@ -757,10 +388,7 @@ input,
 }
 
 /* View Transitions. Nav.tsx sets html[data-vt] only while a swap runs, so the names never leave a containing
- * block behind. The top bar keeps still (its own name, no animation) and the page area cross fades (200 ms). */
-html[data-vt] .nav-shell {
-  view-transition-name: omega-topbar;
-}
+ * block behind. The page area cross fades (200 ms); the rest of the page stays still. */
 html[data-vt] main#main-content {
   view-transition-name: omega-main;
 }
@@ -768,14 +396,11 @@ html[data-vt] main#main-content {
 html[data-vt-api] .view-enter {
   animation: none;
 }
-::view-transition-group(omega-topbar),
 ::view-transition-group(root) {
   animation-duration: 0s;
 }
 ::view-transition-old(root),
-::view-transition-new(root),
-::view-transition-old(omega-topbar),
-::view-transition-new(omega-topbar) {
+::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
@@ -817,7 +442,6 @@ html[data-vt-api] .view-enter {
 }
 
 /* A switch for pages that turn motion off explicitly (html[data-motion="off"]). */
-[data-motion="off"] .stagger > *,
 [data-motion="off"] .dialog-scrim,
 [data-motion="off"] .dialog-panel,
 [data-motion="off"] .toast {

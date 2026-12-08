@@ -1,7 +1,7 @@
 import { CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { TONE_TEXT, canonTone, type Tone } from './Badge'
+import { TONE_TEXT, type Tone } from './Badge'
 import { exitDurationMs } from './hooks'
 import { Icon } from './icons'
 
@@ -77,7 +77,7 @@ export function ToastHost() {
           data-state={t.closing ? 'closing' : 'open'}
           className="toast pointer-events-auto flex max-w-md items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm text-ink shadow-(--shadow-pop)"
         >
-          <Icon icon={ICON[canonTone(t.tone)]} size={16} className={TONE_TEXT[t.tone]} />
+          <Icon icon={ICON[t.tone]} size={16} className={TONE_TEXT[t.tone]} />
           <span>{t.message}</span>
         </div>
       ))}

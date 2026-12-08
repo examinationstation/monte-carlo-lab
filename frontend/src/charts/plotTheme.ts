@@ -2,11 +2,9 @@
 
 export interface ThemeTokens {
   bg: string
-  /** legacy alias of surface (removed in 13c) */
-  panel: string
   /** text-1: primary text */
   text: string
-  /** text-2 (legacy name textDim, removed in 13c) */
+  /** text-2: secondary text */
   textDim: string
   /** accent: slate blue */
   accent: string
@@ -33,18 +31,6 @@ export interface ThemeTokens {
   pathAlpha?: number
   /** Opacity of histogram bars (--hist-*-alpha). */
   histAlpha?: { bar: number; below: number; above: number }
-  /** @deprecated legacy alias of surface (removed in 13c) */
-  elevated?: string
-  /** @deprecated alias of c[1] (removed in 13c) */
-  accent2?: string
-  /** @deprecated alias of gain */
-  up?: string
-  /** @deprecated alias of loss */
-  down?: string
-  /** @deprecated alias of warning */
-  warn?: string
-  /** @deprecated alias of accent */
-  info?: string
   fontSans?: string
   fontMono?: string
 }
@@ -53,12 +39,13 @@ export interface ThemeTokens {
 export type FullTokens = Required<ThemeTokens>
 
 // Fallbacks only used when a CSS variable is missing (e.g. tests / SSR). They mirror the dark tokens of docs/design-system.md.
+/** Fully transparent (the one colour literal outside the fallbacks; it is not a colour choice). */
+const CLEAR = 'rgba(0,0,0,0)'
+
 const FALLBACK: Omit<FullTokens, 'mode' | 'grid'> = {
   bg: '#0e0f11',
-  panel: '#16181b',
   surface: '#16181b',
   surface2: '#1d2024',
-  elevated: '#16181b',
   border: '#2a2e33',
   borderStrong: '#3a3f46',
   text: '#ecedef',
@@ -66,14 +53,9 @@ const FALLBACK: Omit<FullTokens, 'mode' | 'grid'> = {
   text3: '#969ca6',
   accent: '#7aa7cf',
   accentSoft: '#1b2733',
-  accent2: '#5fb3c6',
   gain: '#4cb386',
   loss: '#e07a72',
   warning: '#e3a24a',
-  up: '#4cb386',
-  down: '#e07a72',
-  warn: '#e3a24a',
-  info: '#7aa7cf',
   c: ['#7aa7cf', '#5fb3c6', '#4cb386', '#e3a24a', '#9db4cc', '#e07a72', '#bfa987', '#969ca6'],
   bandAlpha: { tail: 0.08, outer: 0.16, inner: 0.41 },
   pathAlpha: 0.18,
@@ -122,7 +104,7 @@ export function parseColor(input: string): [number, number, number, number] | nu
 export function withAlpha(color: string, alpha: number): string {
   const p = parseColor(color)
   if (!p) return color
-  return `rgba(${Math.round(p[0])},${Math.round(p[1])},${Math.round(p[2])},${+(p[3] * alpha).toFixed(3)})`
+  return `rgba(${Math.round(p[0])},${Math.round(p[1])},${Math.round(p[2])},${Math.round(p[3] * alpha * 1000) / 1000})`
 }
 
 /** Linear RGB mix of two CSS colours (f=0 -> a, f=1 -> b). Falls back to `a` if unparseable. */
@@ -155,10 +137,8 @@ export function readThemeTokens(): FullTokens {
   return {
     mode,
     bg: cssVar('--bg', F.bg),
-    panel: surface,
     surface,
     surface2: cssVar('--surface-2', F.surface2),
-    elevated: surface,
     border,
     borderStrong: cssVar('--border-strong', F.borderStrong),
     text,
@@ -166,14 +146,9 @@ export function readThemeTokens(): FullTokens {
     text3: cssVar('--text-3', F.text3),
     accent,
     accentSoft: cssVar('--accent-soft', F.accentSoft),
-    accent2: c[1],
     gain,
     loss,
     warning,
-    up: gain,
-    down: loss,
-    warn: warning,
-    info: accent,
     c,
     grid: border,
     bandAlpha: {
@@ -189,50 +164,6 @@ export function readThemeTokens(): FullTokens {
     },
     fontSans: cssVar('--font-sans', F.fontSans),
     fontMono: cssVar('--font-mono', F.fontMono),
-  }
-}
-
-/**
- * @deprecated 3D only (13c deletes this).
- * Realistic lighting for any 3D surface / mesh trace: spread the result into the trace
- * (`{ type: 'surface', ...surfaceLighting(t), ... }`). Values follow the Wave 9 brief: ambient 0.55, diffuse 0.7,
- * specular 0.35, roughness 0.5, fresnel 0.2, lit from the upper left so ridges cast a readable gradient.
- * The theme tokens are accepted for symmetry with the other helpers; the light is the same in both themes.
- */
-export function surfaceLighting(_t?: ThemeTokens) {
-  return {
-    lighting: { ambient: 0.55, diffuse: 0.7, specular: 0.35, roughness: 0.5, fresnel: 0.2 },
-    lightposition: { x: -2200, y: 1800, z: 3600 },
-  }
-}
-
-/** @deprecated Named camera positions for gl3d scenes (Plotly `scene.camera`); 13c deletes this. */
-export const CAMERA_PRESETS = {
-  iso: { eye: { x: 1.35, y: 1.35, z: 0.85 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.1 } },
-  top: { eye: { x: 0.001, y: 0.001, z: 2.6 }, up: { x: 0, y: 1, z: 0 }, center: { x: 0, y: 0, z: 0 } },
-  side: { eye: { x: 2.4, y: 0.001, z: 0.35 }, up: { x: 0, y: 0, z: 1 }, center: { x: 0, y: 0, z: -0.05 } },
-} as const
-export type CameraPreset = keyof typeof CAMERA_PRESETS
-
-/** @deprecated gl3d is removed in Wave 13 (13c deletes this). Themed gl3d scene: transparent background, hairline grids, muted ticks. Merge your axis titles/ranges over it. */
-export function sceneLayout(tokens: ThemeTokens = readThemeTokens()) {
-  const t = fullTokens(tokens)
-  const axis = {
-    gridcolor: withAlpha(t.text, 0.12),
-    zerolinecolor: withAlpha(t.text, 0.25),
-    linecolor: withAlpha(t.text, 0.3),
-    showbackground: false,
-    backgroundcolor: 'rgba(0,0,0,0)',
-    color: t.textDim,
-    tickfont: { color: t.textDim, size: 10, family: t.fontMono },
-    title: { font: { color: t.textDim, size: 12, family: t.fontSans } },
-  }
-  return {
-    bgcolor: 'rgba(0,0,0,0)',
-    xaxis: { ...axis },
-    yaxis: { ...axis },
-    zaxis: { ...axis },
-    camera: CAMERA_PRESETS.iso,
   }
 }
 
@@ -328,18 +259,16 @@ export function plotBaseLayout(tokens: ThemeTokens = readThemeTokens()) {
     automargin: true,
   }
   return {
-    paper_bgcolor: 'rgba(0,0,0,0)',
-    plot_bgcolor: 'rgba(0,0,0,0)',
+    paper_bgcolor: CLEAR,
+    plot_bgcolor: CLEAR,
     font: { color: t.textDim, family: t.fontSans, size: 12 },
     colorway: t.c,
     xaxis: { ...axis },
     yaxis: { ...axis, showgrid: true, gridcolor: t.grid, gridwidth: 1, zerolinecolor: t.borderStrong, zerolinewidth: 1 },
-    /** @deprecated gl3d scene, kept until the last 3D chart is gone (13c). */
-    scene: sceneLayout(t),
     hoverlabel: hoverLabel(t),
     showlegend: false,
-    legend: { orientation: 'h' as const, x: 0, y: 1, xanchor: 'left' as const, yanchor: 'bottom' as const, font: { color: t.textDim, size: 12, family: t.fontSans }, bgcolor: 'rgba(0,0,0,0)', borderwidth: 0 },
-    modebar: { bgcolor: 'rgba(0,0,0,0)', color: t.text3, activecolor: t.accent },
+    legend: { orientation: 'h' as const, x: 0, y: 1, xanchor: 'left' as const, yanchor: 'bottom' as const, font: { color: t.textDim, size: 12, family: t.fontSans }, bgcolor: CLEAR, borderwidth: 0 },
+    modebar: { bgcolor: CLEAR, color: t.text3, activecolor: t.accent },
     margin: { l: 56, r: 16, t: 16, b: 40 },
   }
 }

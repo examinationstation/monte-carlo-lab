@@ -1,9 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   Badge, Button, ChartCard, Chip, ControlCard, EmptyState, Field, FormSection, IconButton, InfoTip, JobProgress, PageHeader, SampleBadge,
-  SelectField, StatGrid, StatTile, SymbolPicker, TextField, Tooltip, matchScore, type ChartMode,
+  SelectField, StatCard, StatGrid, SymbolPicker, TextField, Tooltip, matchScore,
 } from '../../src/components'
 import { Camera } from 'lucide-react'
 
@@ -12,14 +11,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('StatTile: a number shows as given, 0 stays 0, null/NaN reads n/a titled undefined', () => {
+test('StatCard: a number shows as given, 0 stays 0, null/NaN reads n/a titled undefined', () => {
   render(
     <StatGrid>
-      <StatTile label="Median" value={102.5} unit="USD" tone="up" help="Half above, half below." />
-      <StatTile label="Trades" value={0} />
-      <StatTile label="Sharpe" value={null} />
-      <StatTile label="NaN" value={Number.NaN} />
-      <StatTile label="Formatted" value={0.123} format={(v) => `${(v * 100).toFixed(1)}%`} />
+      <StatCard label="Median" value={102.5} unit="USD" tone="gain" help="Half above, half below." />
+      <StatCard label="Trades" value={0} />
+      <StatCard label="Sharpe" value={null} />
+      <StatCard label="NaN" value={Number.NaN} />
+      <StatCard label="Formatted" value={0.123} format={(v) => `${(v * 100).toFixed(1)}%`} />
     </StatGrid>,
   )
   const tiles = screen.getAllByTestId('stat-tile')
@@ -137,7 +136,7 @@ test('Badge, SampleBadge and Chip (toggle + remove)', () => {
   const rm = vi.fn()
   render(
     <>
-      <Badge tone="up">Beats RW</Badge>
+      <Badge tone="gain">Beats RW</Badge>
       <SampleBadge />
       <Chip selected onClick={sel} onRemove={rm} removeLabel="Remove SPY">SPY</Chip>
     </>,
@@ -153,36 +152,28 @@ test('Badge, SampleBadge and Chip (toggle + remove)', () => {
 })
 
 function Harness({ canvas = false }: { canvas?: boolean }) {
-  const [mode, setMode] = useState<ChartMode>('2d')
   return (
     <ChartCard
       title="Path fan"
       subtitle="p05 to p95"
       info="How to read it"
       isSample
-      mode={mode}
-      onModeChange={setMode}
-      modeLabels={{ '2d': '2D fan', '3d': '3D cloud' }}
-      cameraRef={{ current: null }}
-      cameraPresets
       summary="Median ends at 105."
       toolbar={<button type="button">CSV</button>}
       testId="cc"
     >
-      {({ height, fullscreen, mode: m }) => <div data-testid="body" data-h={height} data-full={String(fullscreen)} data-mode={m}>{canvas ? 'c' : 'plot'}</div>}
+      {({ height, fullscreen }) => <div data-testid="body" data-h={height} data-full={String(fullscreen)}>{canvas ? 'c' : 'plot'}</div>}
     </ChartCard>
   )
 }
 
-test('ChartCard: region, SAMPLE badge, toolbar slot, accessible summary; the 2D/3D toggle and camera buttons are gone', () => {
+test('ChartCard: region, SAMPLE badge, toolbar slot, accessible summary', () => {
   render(<Harness />)
   const card = screen.getByRole('region', { name: 'Path fan' })
   expect(within(card).getByText('SAMPLE')).toBeInTheDocument()
   expect(within(card).getByText('Median ends at 105.')).toHaveClass('sr-only')
   expect(within(card).getByRole('button', { name: 'CSV' })).toBeInTheDocument()
   expect(within(card).queryByRole('radio')).toBeNull()
-  for (const n of ['Reset camera', 'Isometric view', 'Top view', 'Side view']) expect(within(card).queryByRole('button', { name: n })).toBeNull()
-  expect(screen.getByTestId('body')).toHaveAttribute('data-mode', '2d') // mode props are ignored since Wave 13
 })
 
 test('ChartCard fullscreen: button toggles, Escape exits, the child gets the bigger height', () => {
@@ -200,14 +191,6 @@ test('ChartCard fullscreen: button toggles, Escape exits, the child gets the big
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.getByTestId('cc')).not.toHaveAttribute('data-fullscreen')
   expect(screen.getByTestId('cc').parentElement).not.toBe(document.body)
-})
-
-test('ChartCard ignores mode, onModeChange and disable3d (no toggle, no reason text)', () => {
-  const on = vi.fn()
-  render(<ChartCard title="Cloud" mode="3d" onModeChange={on} disable3d="needs WebGL"><span /></ChartCard>)
-  expect(screen.queryByRole('radio')).toBeNull()
-  expect(screen.queryByText('needs WebGL')).toBeNull()
-  expect(on).not.toHaveBeenCalled()
 })
 
 test('SymbolPicker: type, API hits, Enter commits free text; chips in the dropdown commit', async () => {

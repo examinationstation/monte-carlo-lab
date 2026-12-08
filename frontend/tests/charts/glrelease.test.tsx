@@ -47,7 +47,7 @@ const fireRO = async () => {
 }
 
 function Chart() {
-  const { ref, webgl } = usePlotly((gl) => { builds.push(gl); return { data: [{ type: gl ? 'surface' : 'heatmap', z: [[1]] }], layout: {} } }, [])
+  const { ref, webgl } = usePlotly((gl) => { builds.push(gl); return { data: [{ type: gl ? 'scattergl' : 'scatter', x: [1], y: [1] }], layout: {} } }, [])
   return <div ref={ref} data-webgl={String(webgl)} />
 }
 

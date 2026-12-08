@@ -1,5 +1,5 @@
 import { Bookmark, BookmarkCheck, Maximize2, Minimize2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { plainWords } from '../lib/words'
 import { SampleBadge } from './Badge'
@@ -9,14 +9,6 @@ import { useChartGallery, type GalleryOriginProps } from './galleryCapture'
 import { useEscape } from './hooks'
 import { type LucideIcon } from './icons'
 import { InfoTip } from './Tooltip'
-
-/** Kept so older chart files compile. Every chart is 2D since Wave 13. */
-export type ChartMode = '2d' | '3d'
-
-/** Removed in Wave 13 (no camera, no 3D). Renders nothing; deleted in 13c. */
-export function CameraControls(_props: { plotRef?: RefObject<HTMLDivElement | null>; presets?: boolean; onReset?: () => void }) {
-  return null
-}
 
 export interface ChartCardProps {
   title: string
@@ -31,14 +23,6 @@ export interface ChartCardProps {
   summary?: string
   /** Extra header buttons (export CSV, legend toggles ...). */
   toolbar?: ReactNode
-  /** Ignored no-ops since Wave 13 (no 2D/3D toggle, no camera); removed in 13c. */
-  mode?: ChartMode
-  onModeChange?: (m: ChartMode) => void
-  modeLabels?: { '2d': string; '3d': string }
-  disable3d?: boolean | string
-  cameraRef?: RefObject<HTMLDivElement | null>
-  cameraPresets?: boolean
-  onResetCamera?: () => void
   /** Show the SAMPLE badge (data.is_sample from the API). */
   isSample?: boolean
   /** Chart height in px (default 420). The render function receives the fullscreen height. */
@@ -52,8 +36,8 @@ export interface ChartCardProps {
   galleryTitle?: string
   /** false keeps this chart out of the gallery and hides its Save button. Default true. */
   collect?: boolean
-  /** The chart, or a function of { height, fullscreen, mode } that returns it (mode is always "2d"). */
-  children: ReactNode | ((ctx: { height: number; fullscreen: boolean; mode: ChartMode }) => ReactNode)
+  /** The chart, or a function of { height, fullscreen } that returns it. */
+  children: ReactNode | ((ctx: { height: number; fullscreen: boolean }) => ReactNode)
 }
 
 /**
@@ -153,7 +137,7 @@ export function ChartCard({
         </p>
       )}
       <div ref={body} className="min-w-0" role={summary ? 'group' : undefined} aria-describedby={summary ? sumId : undefined} data-chart-body>
-        {typeof children === 'function' ? children({ height: h, fullscreen: full, mode: '2d' }) : children}
+        {typeof children === 'function' ? children({ height: h, fullscreen: full }) : children}
       </div>
       {footer != null && <div className="mt-3 text-xs text-muted">{footer}</div>}
     </Card>

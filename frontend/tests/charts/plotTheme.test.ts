@@ -16,9 +16,6 @@ test('readThemeTokens falls back to the Plain Ledger dark tokens when no CSS is 
   expect(r.bandAlpha).toEqual({ tail: 0.08, outer: 0.16, inner: 0.41 })
   expect(r.fontSans).toContain('IBM Plex Sans')
   expect(r.fontMono).toContain('IBM Plex Mono')
-  // legacy aliases still resolve
-  expect(r.up).toBe(r.gain)
-  expect(r.down).toBe(r.loss)
 })
 
 test('plotBaseLayout: transparent, 12 px, y gridlines only, no axis lines, legend off, narrow margins', () => {

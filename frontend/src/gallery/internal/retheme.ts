@@ -22,8 +22,6 @@ export function rethemeFigure(data: unknown[], layout: Obj): { data: unknown[]; 
     return contrastRatio(opaque, tokens.bg) < 2.6 ? tokens.text : c
   }
   const axis2d = base.xaxis as Obj
-  const scene = base.scene as Obj
-  const axis3d = scene.xaxis as Obj
   const out: Obj = { ...layout }
   for (const k of ['paper_bgcolor', 'plot_bgcolor', 'hoverlabel', 'modebar']) out[k] = base[k]
   out.font = { ...(isObj(layout.font) ? layout.font : {}), ...(base.font as Obj) }
@@ -41,21 +39,6 @@ export function rethemeFigure(data: unknown[], layout: Obj): { data: unknown[]; 
         tickfont: { ...(isObj(v.tickfont) ? v.tickfont : {}), color: textDim },
         title: isObj(v.title) ? { ...v.title, font: { ...(isObj(v.title.font) ? v.title.font : {}), color: textDim } } : v.title,
       }
-    } else if (/^scene\d*$/.test(k) && isObj(v)) {
-      const s: Obj = { ...v, bgcolor: clear }
-      for (const a of ['xaxis', 'yaxis', 'zaxis']) {
-        const ax = isObj(v[a]) ? (v[a] as Obj) : {}
-        s[a] = {
-          ...ax,
-          gridcolor: axis3d.gridcolor,
-          zerolinecolor: axis3d.zerolinecolor,
-          linecolor: axis3d.linecolor,
-          color: axis3d.color,
-          tickfont: { ...(isObj(ax.tickfont) ? ax.tickfont : {}), color: axis3d.color },
-          title: isObj(ax.title) ? { ...ax.title, font: { ...(isObj(ax.title.font) ? ax.title.font : {}), color: axis3d.color } } : ax.title,
-        }
-      }
-      out[k] = s
     }
   }
   if (Array.isArray(layout.annotations)) {

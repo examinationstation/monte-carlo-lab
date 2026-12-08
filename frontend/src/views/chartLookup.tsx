@@ -7,7 +7,7 @@ type AnyChart = ComponentType<any>
 function missing(name: string): AnyChart {
   return function MissingChart() {
     return (
-      <div className="p-6 text-center text-sm" style={{ color: 'var(--text-dim)' }} data-testid={`chart-missing-${name}`}>
+      <div className="p-6 text-center text-sm" style={{ color: 'var(--text-2)' }} data-testid={`chart-missing-${name}`}>
         {name} is not available yet.
       </div>
     )

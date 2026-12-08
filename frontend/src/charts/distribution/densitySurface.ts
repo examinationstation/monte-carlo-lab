@@ -10,7 +10,6 @@
  * Nothing here is invented: every number comes from the paths that were passed in.
  */
 import { fmtInt, fmtPct } from '../../lib/format'
-import { quantileSorted, sampleSteps, silvermanBandwidth } from '../terrain/terrain'
 
 export const DENSITY_SURFACE_DEFAULTS = {
   horizons: 12,
@@ -196,4 +195,39 @@ export function densitySurfaceRows(s: DensitySurface): unknown[][] {
   const rows: unknown[][] = [['horizon_steps', 'return_pct', 'density_per_pct']]
   s.horizons.forEach((h, i) => s.returns.forEach((r, j) => rows.push([h, r, s.z[i][j]])))
   return rows
+}
+
+/** `count` indices spread evenly over 0..last, both ends included, strictly increasing. */
+export function sampleSteps(last: number, count: number): number[] {
+  if (last <= 0) return [0]
+  const n = Math.min(Math.max(2, Math.floor(count)), last + 1)
+  const out: number[] = []
+  for (let j = 0; j < n; j++) out.push(Math.round((j * last) / (n - 1)))
+  return [...new Set(out)]
+}
+
+/** Linear-interpolated quantile (q in 0..1) of an ASCENDING array. NaN for an empty array. */
+export function quantileSorted(sorted: ArrayLike<number>, q: number): number {
+  const n = sorted.length
+  if (n === 0) return Number.NaN
+  if (n === 1) return sorted[0]
+  const pos = Math.min(1, Math.max(0, q)) * (n - 1)
+  const lo = Math.floor(pos)
+  const hi = Math.min(n - 1, lo + 1)
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
+}
+
+/** Silverman's rule of thumb: 0.9 * min(sd, IQR / 1.34) * n^(-1/5). 0 when the column has no spread. */
+export function silvermanBandwidth(sorted: ArrayLike<number>): number {
+  const n = sorted.length
+  if (n < 2) return 0
+  let mean = 0
+  for (let i = 0; i < n; i++) mean += sorted[i]
+  mean /= n
+  let v = 0
+  for (let i = 0; i < n; i++) v += (sorted[i] - mean) ** 2
+  const sd = Math.sqrt(v / (n - 1))
+  const iqr = quantileSorted(sorted, 0.75) - quantileSorted(sorted, 0.25)
+  const spread = iqr > 0 ? Math.min(sd, iqr / 1.34) : sd
+  return 0.9 * spread * Math.pow(n, -0.2)
 }

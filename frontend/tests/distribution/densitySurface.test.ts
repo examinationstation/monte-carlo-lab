@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildDensitySurface, densitySurfaceRows, densitySurfaceSummary, gaussianKde, peakReturnBin, returnsAtStep, rowMass,
+  buildDensitySurface, densitySurfaceRows, densitySurfaceSummary, gaussianKde, peakReturnBin, quantileSorted, returnsAtStep, rowMass, sampleSteps, silvermanBandwidth,
 } from '../../src/charts/distribution/densitySurface'
 import { densityHeatmapCsv, densityHeatmapFigure } from '../../src/charts/distribution/DensityHeatmapChart'
-import { silvermanBandwidth } from '../../src/charts/terrain/terrain'
 
 /** Inverse normal CDF by bisection on an erf approximation (Abramowitz-Stegun 7.1.26, |err| < 1.5e-7). */
 function erf(x: number): number {
@@ -183,5 +182,17 @@ describe('summary, rows and figure', () => {
     const lines = densityHeatmapCsv(s).trim().split(String.fromCharCode(10))
     expect(lines[0]).toBe('horizon_steps,price,density_per_dollar')
     expect(lines.length).toBe(1 + s.horizons.length * s.returns.length)
+  })
+})
+
+describe('sample helpers', () => {
+  it('quantileSorted interpolates linearly and is NaN for an empty array', () => {
+    expect(quantileSorted([1, 2, 3, 4, 5], 0.5)).toBe(3)
+    expect(quantileSorted([0, 10], 0.25)).toBe(2.5)
+    expect(Number.isNaN(quantileSorted([], 0.5))).toBe(true)
+  })
+  it('sampleSteps spreads indices evenly, ends included', () => {
+    expect(sampleSteps(10, 3)).toEqual([0, 5, 10])
+    expect(sampleSteps(0, 5)).toEqual([0])
   })
 })

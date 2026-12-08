@@ -45,7 +45,7 @@ export function TrialsTable({
   }
   const th = (col: string, text: string) => (
     <th key={col} scope="col" aria-sort={sort.col === col ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] text-[inherit] uppercase tracking-[inherit] hover:text-accent" onClick={() => toggle(col)}>
+      <button type="button" className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] text-inherit uppercase tracking-[inherit] hover:text-accent" onClick={() => toggle(col)}>
         {text}
         {sort.col === col && <Icon icon={sort.dir === 1 ? ArrowUp : ArrowDown} size={12} />}
       </button>
@@ -102,7 +102,7 @@ export function TrialsTable({
           </Button>
         </div>
       {dl.error && (
-        <p role="alert" className="mb-2 text-sm text-down">
+        <p role="alert" className="mb-2 text-sm text-loss">
           Trial matrix download failed: {dl.error}
         </p>
       )}

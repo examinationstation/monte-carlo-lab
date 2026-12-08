@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, ChartColumn, Clock, FlaskConical, Gauge, GitCompare, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
 import { api, isRunStatusBody, type RunSummary, type SimResult } from '../../api/client'
 import {
-  Badge, ButtonLink, Card, EmptyState, ErrorState, Icon, KIND_ICON, PageHeader, SampleBadge, Skeleton, StatGrid, StatTile, STATUS_ICON,
+  Badge, ButtonLink, Card, EmptyState, ErrorState, Icon, KIND_ICON, PageHeader, SampleBadge, Skeleton, StatGrid, StatCard, STATUS_ICON,
   type Tone,
 } from '../../components'
 import { fmtPct, fmtPrice, fmtProb } from '../../lib/format'
@@ -27,9 +27,9 @@ function PendingStats() {
   const sk = <Skeleton lines={1} height={26} label="Loading value" />
   return (
     <StatGrid min={230}>
-      <StatTile testId="home-stat-pending" icon={Gauge} label="Middle price" value={sk} />
-      <StatTile testId="home-stat-pending" icon={ChartColumn} label="Likely range" value={sk} />
-      <StatTile testId="home-stat-pending" icon={TrendingUp} label="Chance of a gain" value={sk} />
+      <StatCard testId="home-stat-pending" icon={Gauge} label="Middle price" value={sk} />
+      <StatCard testId="home-stat-pending" icon={ChartColumn} label="Likely range" value={sk} />
+      <StatCard testId="home-stat-pending" icon={TrendingUp} label="Chance of a gain" value={sk} />
     </StatGrid>
   )
 }
@@ -47,7 +47,7 @@ function StatStrip({ r }: { r: SimResult }) {
         {r.data.is_sample && <SampleBadge />}
       </p>
       <StatGrid min={230}>
-        <StatTile
+        <StatCard
           testId="home-stat"
           icon={Gauge}
           label="Middle price"
@@ -57,14 +57,14 @@ function StatStrip({ r }: { r: SimResult }) {
           hint={`Start ${fmtPrice(r.S0)} (${fmtPct(med / r.S0 - 1, { sign: 'always' })})`}
           help={`Half of the simulated paths end above this price after ${r.horizon_days} trading days and half below. It is the middle of the range, not a prediction.`}
         />
-        <StatTile
+        <StatCard
           testId="home-stat"
           icon={ChartColumn}
           label="Likely range"
           value={lo != null && hi != null ? `${fmtPrice(lo)} to ${fmtPrice(hi)}` : null}
           help="Nine in ten simulated paths end between the 5th and 95th percentile of the end prices; one in ten falls outside it."
         />
-        <StatTile
+        <StatCard
           testId="home-stat"
           icon={r.stats.p_up >= 0.5 ? TrendingUp : TrendingDown}
           label="Chance of a gain"
@@ -130,7 +130,7 @@ export function methodLabel(kind: RunSummary['kind'], method: string): string {
   return methodName(method)
 }
 
-const STATUS_TONE: Record<RunSummary['status'], Tone> = { queued: 'neutral', running: 'info', done: 'gain', error: 'loss', cancelled: 'warning' }
+const STATUS_TONE: Record<RunSummary['status'], Tone> = { queued: 'neutral', running: 'accent', done: 'gain', error: 'loss', cancelled: 'warning' }
 
 function ago(iso: string): string {
   const t = Date.parse(iso)

@@ -3,17 +3,10 @@ import type { ReactNode } from 'react'
 import { Icon, type LucideIcon } from './icons'
 import { FOCUS, MOTION } from './styles'
 
-/** Wave 13 tones are neutral, accent, gain, loss and warning. The Wave 12 names (up, down, warn, info) are accepted until 13c. */
-export type Tone = 'neutral' | 'accent' | 'gain' | 'loss' | 'warning' | 'up' | 'down' | 'warn' | 'info'
+/** Tones: neutral, accent, gain, loss and warning. */
+export type Tone = 'neutral' | 'accent' | 'gain' | 'loss' | 'warning'
 
-type CanonTone = 'neutral' | 'accent' | 'gain' | 'loss' | 'warning'
-
-/** Map any accepted tone name to its Wave 13 name. */
-export function canonTone(t: Tone): CanonTone {
-  return t === 'up' ? 'gain' : t === 'down' ? 'loss' : t === 'warn' ? 'warning' : t === 'info' ? 'accent' : t
-}
-
-const CHIP: Record<CanonTone, string> = {
+const CHIP: Record<Tone, string> = {
   neutral: 'bg-surface-2 text-ink-2',
   accent: 'bg-accent-soft text-accent',
   gain: 'bg-gain-soft text-gain',
@@ -21,19 +14,13 @@ const CHIP: Record<CanonTone, string> = {
   warning: 'bg-warning-soft text-warning',
 }
 
-const TEXT: Record<CanonTone, string> = { neutral: 'text-ink', accent: 'text-accent', gain: 'text-gain', loss: 'text-loss', warning: 'text-warning' }
+const TEXT: Record<Tone, string> = { neutral: 'text-ink', accent: 'text-accent', gain: 'text-gain', loss: 'text-loss', warning: 'text-warning' }
 
 /** Soft background plus strong text per tone (contrast measured in tests/shell/tokens.test.ts). */
-export const TONE_CLASS: Record<Tone, string> = {
-  ...CHIP,
-  up: CHIP.gain, down: CHIP.loss, warn: CHIP.warning, info: CHIP.accent,
-}
+export const TONE_CLASS: Record<Tone, string> = CHIP
 
 /** Text colour class for a tone (used by StatCard values and icons). */
-export const TONE_TEXT: Record<Tone, string> = {
-  ...TEXT,
-  up: TEXT.gain, down: TEXT.loss, warn: TEXT.warning, info: TEXT.accent,
-}
+export const TONE_TEXT: Record<Tone, string> = TEXT
 
 /** Small status label: optional icon + text, 4 px radius. */
 export function Badge({ tone = 'neutral', icon, children, title, className = '', wrap = false }: { tone?: Tone; icon?: LucideIcon; children: ReactNode; title?: string; className?: string; /** Let long text wrap (default: one line). */ wrap?: boolean }) {

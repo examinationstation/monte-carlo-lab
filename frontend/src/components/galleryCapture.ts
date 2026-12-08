@@ -41,12 +41,6 @@ export function plainFigure(data: unknown, layout: unknown): { data: unknown[]; 
   }
 }
 
-const THREE_D = /3d$|^(surface|mesh3d|volume|isosurface|cone|streamtube)$/
-
-export function is3dFigure(data: unknown[]): boolean {
-  return data.some((t) => typeof (t as { type?: unknown })?.type === 'string' && THREE_D.test((t as { type: string }).type))
-}
-
 interface PlotlyEl extends HTMLElement {
   data?: unknown[]
   layout?: Record<string, unknown>
@@ -67,7 +61,7 @@ export interface ChartCaptureOptions {
 /**
  * Chart collection for a ChartCard. Watches the card body for the Plotly plot, waits for `plotly_afterplot` (debounced
  * 600 ms, then idle time), builds a ChartCapture from `gd.data` and `gd.layout` and hands it to the gallery store.
- * A camera-only relayout does not create items (the store dedupes by content key, and an unchanged `gd.data` is skipped).
+ * A relayout alone does not create items (the store dedupes by content key, and an unchanged `gd.data` is skipped).
  * Nothing is captured unless Plotly really drew (`gd._fullLayout`), so the jsdom Plotly mock is never collected.
  */
 export function useChartGallery(body: RefObject<HTMLElement | null>, opts: ChartCaptureOptions, rebindKey?: unknown) {
@@ -100,7 +94,7 @@ export function useChartGallery(body: RefObject<HTMLElement | null>, opts: Chart
       ...(o.subtitle ? { subtitle: plainWords(o.subtitle) } : {}),
       origin,
       figure: fig,
-      is3d: is3dFigure(fig.data),
+      is3d: false,
       ...(o.isSample ? { isSample: true } : {}),
     }
   }, [body])
@@ -109,7 +103,7 @@ export function useChartGallery(body: RefObject<HTMLElement | null>, opts: Chart
     const el = body.current?.querySelector<PlotlyEl>('.js-plotly-plot')
     const o0 = optsRef.current
     const meta = `${o0.title}${o0.subtitle ?? ''}${o0.origin?.symbol ?? ''}${o0.origin?.runLabel ?? ''}${viewRef.current}`
-    if (!el || (lastData.current === el.data && lastMeta.current === meta)) return // a camera move or a resize: same data, same labels
+    if (!el || (lastData.current === el.data && lastMeta.current === meta)) return // a resize: same data, same labels
     const c = build()
     if (!c) return
     lastData.current = el.data
@@ -185,7 +179,7 @@ export function useChartGallery(body: RefObject<HTMLElement | null>, opts: Chart
       return
     }
     if (!c) {
-      toast('The chart is still drawing. Try again in a moment.', 'info')
+      toast('The chart is still drawing. Try again in a moment.', 'accent')
       return
     }
     const saved = await addToGallery(c, { pin: true })

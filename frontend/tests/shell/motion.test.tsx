@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { useRef } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { Advanced, Button, Magnetic, PageHeader, PointerSheen, Reveal, RevealGroup, ScrollProgress, Section, SectionScope, Tilt, TopBar, useMagnetic } from '../../src/components'
+import { Advanced, Button, PageHeader, Reveal, RevealGroup, Section, SectionScope, TopBar } from '../../src/components'
 
 /** matchMedia where only the queries accepted by `on` match. */
 function media(on: (q: string) => boolean) {
@@ -11,7 +10,6 @@ function media(on: (q: string) => boolean) {
   )
 }
 const REDUCED = (q: string) => q.includes('prefers-reduced-motion')
-const FINE = (q: string) => q.includes('hover: hover')
 
 beforeEach(() => {
   sessionStorage.clear()
@@ -184,56 +182,6 @@ test('Section titles and tab labels are passed through the word sanitiser (no un
   expect(screen.getByTestId('section-tab')).toHaveTextContent('walk forward results')
 })
 
-// ---------- Tilt (inert shim since Wave 13) ----------
-
-test('Tilt is inert: a plain div that keeps its props and never sets a transform, even for a fine mouse', () => {
-  media(FINE)
-  render(
-    <Tilt className="card" max={30} data-testid="t">
-      <span>card</span>
-    </Tilt>,
-  )
-  const t = screen.getByTestId('t')
-  expect(t).toHaveTextContent('card')
-  expect(t).toHaveClass('card')
-  expect(t).not.toHaveAttribute('data-tilt')
-  rect(t)
-  fireEvent.pointerMove(t, { clientX: 200, clientY: 0, pointerType: 'mouse' })
-  expect(t.style.transform).toBe('')
-})
-
-// ---------- Magnetic (inert shim since Wave 13) ----------
-
-function Mag() {
-  const ref = useRef<HTMLButtonElement>(null)
-  useMagnetic(ref, true)
-  return (
-    <button ref={ref} data-testid="m" type="button">
-      go
-    </button>
-  )
-}
-
-test('Magnetic and useMagnetic are inert: no wrapper element, no transform, even for a fine mouse', async () => {
-  media(FINE)
-  render(
-    <>
-      <Mag />
-      <Magnetic>
-        <a href="#/x">link</a>
-      </Magnetic>
-    </>,
-  )
-  const m = screen.getByTestId('m')
-  rect(m, { left: 0, top: 0, width: 100, height: 40 })
-  fireEvent.pointerMove(m, { clientX: 100, clientY: 20, pointerType: 'mouse' })
-  await flush()
-  expect(m.style.transform).toBe('')
-  const link = screen.getByRole('link', { name: 'link' })
-  expect(link.parentElement).not.toHaveAttribute('data-magnetic')
-  expect(link.parentElement).toBe(link.ownerDocument.body.firstElementChild)
-})
-
 test('there is no click ripple any more: a press leaves no data-ripple and no --rx/--ry on any Button', () => {
   render(
     <>
@@ -310,25 +258,6 @@ test('with IntersectionObserver Reveal starts hidden and its settled element dro
   )
   const wrap = screen.getByText('later').parentElement!
   expect(wrap.style.opacity).toBe('0')
-})
-
-test('PointerSheen and ScrollProgress render nothing and PointerSheen writes no --mx/--my', async () => {
-  const { container } = render(
-    <>
-      <PointerSheen />
-      <ScrollProgress edge />
-      <div className="card" data-testid="g">
-        <span data-testid="inner">x</span>
-      </div>
-    </>,
-  )
-  expect(screen.queryByTestId('scroll-progress')).toBeNull()
-  expect(container.children).toHaveLength(1)
-  const g = screen.getByTestId('g')
-  rect(g)
-  fireEvent.pointerMove(screen.getByTestId('inner'), { clientX: 80, clientY: 30, pointerType: 'mouse' })
-  await flush()
-  expect(g.style.getPropertyValue('--mx')).toBe('')
 })
 
 test('TopBar is a fixed 56 px bar: it does not change when the page scrolls', async () => {

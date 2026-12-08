@@ -2,6 +2,7 @@
 import { Download, ImageDown } from 'lucide-react'
 import { SampleBadge } from '../components/Badge'
 import { IconButton } from '../components/Button'
+import { fmtNumber } from '../lib/format'
 import { fanColors, readableOn, type ThemeTokens } from './plotTheme'
 import { loadPlotly, usePlotlyReady } from './usePlotly'
 
@@ -168,7 +169,7 @@ export function cellAnnotations(
       out.push({
         // Position by category INDEX: a numeric-looking label ("10", "2017") would be read as a
         // coordinate and stretch the category axis (Wave 5 browser bug).
-        xref, yref, x: j, y: i, text: v.toFixed(2), showarrow: false,
+        xref, yref, x: j, y: i, text: fmtNumber(v, { dp: 2 }), showarrow: false,
         font: { color: readableOn(fillAt(v), t), size: 12 },
       })
     }),

@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { MINUS, MISSING } from '../lib/words'
-import { TONE_TEXT, canonTone, type Tone } from './Badge'
+import { TONE_TEXT, type Tone } from './Badge'
 import { useCountUp } from './hooks'
 import { Icon, type LucideIcon } from './icons'
 import { InfoTip } from './Tooltip'
@@ -13,7 +13,7 @@ export interface StatCardProps {
   /** Turns a number into the displayed text. Default: String(value). */
   format?: (n: number) => string
   unit?: string
-  /** Colours the value (risk cards use warning) . The Wave 12 names up, down, warn and info are accepted until 13c. */
+  /** Colours the value (risk cards use warning) . */
   tone?: Tone
   /** Signed change line with an arrow icon. */
   delta?: number | null
@@ -51,7 +51,7 @@ export function StatCard({
   const hasDelta = typeof delta === 'number' && Number.isFinite(delta)
   const deltaTone = !hasDelta ? 'text-muted' : delta > 0 ? 'text-gain' : delta < 0 ? 'text-loss' : 'text-muted'
   return (
-    <div data-testid={testId} data-tone={canonTone(tone)} title={nativeTitle ? help : undefined} className="card flex min-h-24 min-w-0 flex-col gap-1">
+    <div data-testid={testId} data-tone={tone} title={nativeTitle ? help : undefined} className="card flex min-h-24 min-w-0 flex-col gap-1">
       <div className="flex items-center gap-1 text-xs font-medium text-ink-2">
         {icon && <Icon icon={icon} size={14} className="shrink-0 text-muted" />}
         <span className="min-w-0">{label}</span>
@@ -74,10 +74,6 @@ export function StatCard({
     </div>
   )
 }
-
-/** The Wave 12 name. Same props, same component. Removed in 13c. */
-export const StatTile = StatCard
-export type StatTileProps = StatCardProps
 
 /** A responsive row of stat cards: auto fits (min 180 px), wraps, never overflows (minmax(0,1fr)). */
 export function StatGrid({ children, min = 180 }: { children: ReactNode; min?: number }) {

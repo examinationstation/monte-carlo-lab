@@ -179,24 +179,18 @@ test('the categorical palette starts with the accent, follows the semantic colou
   }
 })
 
-test('the legacy names that unmigrated code still reads are aliases of the new tokens in both themes', () => {
+test('aliases that stay: --grid is the border and --focus-ring is the accent', () => {
   for (const [name, theme] of THEMES) {
-    const same = (legacy: string, current: string) => expect(color(theme, legacy), `${name} ${legacy}`).toBe(color(theme, current))
-    same('--text', '--text-1')
-    same('--text-dim', '--text-2')
-    same('--up', '--gain')
-    same('--down', '--loss')
-    same('--warn', '--warning')
-    same('--info', '--accent')
-    same('--elevated', '--surface')
-    same('--accent-1', '--accent')
-    same('--accent-2', '--c2')
-    same('--panel', '--surface')
-    same('--panel-border', '--border')
-    same('--grid', '--border')
-    same('--focus-ring', '--accent')
+    expect(color(theme, '--grid'), name).toBe(color(theme, '--border'))
+    expect(color(theme, '--focus-ring'), name).toBe(color(theme, '--accent'))
   }
-  expect(css).toMatch(/--font-display: var\(--font-sans\)/)
+})
+
+test('the legacy token names and Tailwind colour names are gone', () => {
+  for (const legacy of ['--text', '--text-dim', '--up', '--down', '--warn', '--info', '--elevated', '--hover', '--accent-1', '--accent-2', '--accent-3', '--panel', '--panel-border', '--glass', '--grad', '--font-display']) {
+    expect(css, legacy).not.toMatch(new RegExp(`${legacy}\s*:`))
+  }
+  for (const legacy of ['up', 'down', 'warn', 'info', 'cyan', 'violet', 'hover', 'elevated']) expect(css, legacy).not.toContain(`--color-${legacy}:`)
 })
 
 test('flat: no gradient, blur, glow, glass, mesh, clip path or grain in the stylesheet', () => {
@@ -241,14 +235,13 @@ test('type scale: the default Tailwind sizes are reset and exactly six remain (1
   expect(sizes).toEqual([['xs', 12], ['sm', 14], ['base', 16], ['lg', 20], ['xl', 28], ['2xl', 40]])
 })
 
-test('Tailwind aliases of the tokens exist, plus the legacy names that 13c removes', () => {
+test('Tailwind aliases of the tokens exist', () => {
   for (const [alias, token] of [
     ['bg', 'bg'], ['surface', 'surface'], ['surface-2', 'surface-2'], ['line', 'border'], ['line-strong', 'border-strong'],
     ['control', 'control-border'], ['ink', 'text-1'], ['ink-2', 'text-2'], ['muted', 'text-3'], ['accent', 'accent'],
     ['accent-hover', 'accent-hover'], ['on-accent', 'on-accent'], ['accent-soft', 'accent-soft'], ['gain', 'gain'], ['loss', 'loss'],
     ['warning', 'warning'], ['gain-soft', 'gain-soft'], ['loss-soft', 'loss-soft'], ['warning-soft', 'warning-soft'],
   ]) expect(css, alias).toContain(`--color-${alias}: var(--${token});`)
-  for (const legacy of ['up', 'down', 'warn', 'info', 'cyan', 'violet', 'hover', 'elevated']) expect(css, legacy).toContain(`--color-${legacy}:`)
   expect(css).toMatch(/--radius-sm: 4px[\s\S]*--radius-md: 6px[\s\S]*--radius-lg: 8px/)
 })
 

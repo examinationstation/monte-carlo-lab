@@ -54,7 +54,7 @@ function LiveFigure({ item, plotRef, onDrawn }: { item: ChartItem; plotRef: { cu
       alive = false
       plotRef.current = null
       if (P && el) {
-        // Same safe purge and GL disarm as usePlotly: a gl scene may still be starting up.
+        // Same safe purge as usePlotly.
         if (purge) purge(el)
       }
     }

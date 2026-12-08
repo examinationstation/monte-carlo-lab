@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { Gauge } from 'lucide-react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { StatCard, StatGrid, StatTile, setCountUpInTest } from '../../src/components'
+import { StatCard, StatGrid, setCountUpInTest } from '../../src/components'
 
 afterEach(() => {
   cleanup()
@@ -10,10 +10,6 @@ afterEach(() => {
 })
 
 const tile = () => screen.getByTestId('stat-tile')
-
-test('StatTile is an alias of StatCard', () => {
-  expect(StatTile).toBe(StatCard)
-})
 
 test('null, undefined and NaN read "Not available" with the title undefined; 0 stays 0', () => {
   render(
@@ -32,10 +28,9 @@ test('null, undefined and NaN read "Not available" with the title undefined; 0 s
   expect(screen.getByTestId('d')).not.toHaveTextContent('Not available')
 })
 
-test('tone colours the value: the new names and the legacy names map to the same classes', () => {
+test('tone colours the value: each tone maps to its text class', () => {
   const cases: [Parameters<typeof StatCard>[0]['tone'], string][] = [
-    ['gain', 'text-gain'], ['up', 'text-gain'], ['loss', 'text-loss'], ['down', 'text-loss'], ['warning', 'text-warning'], ['warn', 'text-warning'],
-    ['accent', 'text-accent'], ['info', 'text-accent'], ['neutral', 'text-ink'],
+    ['gain', 'text-gain'], ['loss', 'text-loss'], ['warning', 'text-warning'], ['accent', 'text-accent'], ['neutral', 'text-ink'],
   ]
   for (const [tone, cls] of cases) {
     const { unmount } = render(<StatCard label="L" value={5} tone={tone} />)
