@@ -27,7 +27,7 @@ function useLastRun(runs: RunSummary[] | undefined) {
 function PendingStats() {
   const sk = <Skeleton lines={1} height={26} label="Loading value" />
   return (
-    <StatGrid min={230}>
+    <StatGrid cols={3}>
       <StatCard testId="home-stat-pending" icon={Gauge} label="Middle price" value={sk} />
       <StatCard testId="home-stat-pending" icon={ChartColumn} label="Likely range" value={sk} />
       <StatCard testId="home-stat-pending" icon={TrendingUp} label="Chance of a gain" value={sk} />
@@ -47,7 +47,7 @@ function StatStrip({ r }: { r: SimResult }) {
         <span>{r.data.symbol}, {engineName(r.engine)}, data to {fmtDate(r.data.last)}</span>
         {r.data.is_sample && <SampleBadge />}
       </p>
-      <StatGrid min={230}>
+      <StatGrid cols={3}>
         <StatCard
           testId="home-stat"
           icon={Gauge}
@@ -202,7 +202,7 @@ export default function HomeView() {
         actions={
           <>
             <ButtonLink href="#/simulate" variant="primary" icon={Waypoints}>Open Path Fan</ButtonLink>
-            <a href="#/intro" data-testid="tour-link" className="inline-flex min-h-8 items-center text-sm text-muted">New here? Take the tour</a>
+            <a href="#/intro" data-testid="tour-link" className="inline-flex min-h-8 items-center rounded-md px-2 text-sm text-ink-2 hover:text-accent">New here? Take the tour</a>
           </>
         }
       />

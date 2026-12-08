@@ -105,8 +105,8 @@ export interface PlotSpec {
 export const PLOT_CONFIG = {
   responsive: false,
   displaylogo: false,
-  // Hover only: the modebar keeps just download PNG and reset axes (design spec 5.1). A caller may pass `{ displayModeBar: false }`.
-  displayModeBar: 'hover',
+  // Off: the chart frame's own icon row is the one way to download a PNG, so no second set of icons on hover.
+  displayModeBar: false,
   showSendToCloud: false,
   showEditInChartStudio: false,
   // Full screen and Save are the chart card's own buttons.
@@ -118,8 +118,7 @@ export const PLOT_CONFIG = {
 
 /** Merge caller config under the privacy defaults (callers cannot re-enable cloud upload). */
 export function plotConfig(extra?: Record<string, unknown>) {
-  const off = extra?.displayModeBar === false
-  return { ...extra, ...PLOT_CONFIG, displayModeBar: off ? false : 'hover', modeBarButtonsToRemove: [...PLOT_CONFIG.modeBarButtonsToRemove] }
+  return { ...extra, ...PLOT_CONFIG, displayModeBar: false, modeBarButtonsToRemove: [...PLOT_CONFIG.modeBarButtonsToRemove] }
 }
 
 /** Purge without ever throwing (a gl plot may already be torn down). */

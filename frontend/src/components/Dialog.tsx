@@ -28,21 +28,18 @@ export function Dialog({
   const [closing, requestClose] = useExit(onClose)
   if (closeRef) closeRef.current = requestClose
 
+  // The opener is read once (a ref survives the StrictMode effect re run, which would otherwise read the dialog's own input).
+  const opener = useRef<HTMLElement | null>(null)
+  // One effect, so the order is fixed: everything outside the dialog (siblings of it and of its ancestors) is inert while it
+  // is open, and on close inert is cleared BEFORE focus returns to the opener (an inert element cannot take focus).
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
+    if (opener.current == null) opener.current = document.activeElement as HTMLElement | null
     const el = box.current
     const first = (initialFocus ? el?.querySelector<HTMLElement>(initialFocus) : null) ?? el?.querySelector<HTMLElement>(FOCUSABLE)
     first?.focus()
-    return () => opener?.focus?.()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Everything outside the dialog (siblings of it and of its ancestors) is inert while it is open.
-  useEffect(() => {
-    const scrim = box.current?.parentElement
-    if (!scrim) return
     const changed: HTMLElement[] = []
-    for (let node: HTMLElement | null = scrim; node && node !== document.body; node = node.parentElement) {
+    const scrim = el?.parentElement
+    for (let node: HTMLElement | null = scrim ?? null; node && node !== document.body; node = node.parentElement) {
       const parent: HTMLElement | null = node.parentElement
       if (!parent) break
       for (const sib of Array.from(parent.children)) {
@@ -51,9 +48,13 @@ export function Dialog({
         changed.push(sib)
       }
     }
-    return () => changed.forEach((n) => {
-      n.inert = false
-    })
+    return () => {
+      changed.forEach((n) => {
+        n.inert = false
+      })
+      opener.current?.focus?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // The dialog owns Escape (window listener, works whichever element has focus); App does not handle it.

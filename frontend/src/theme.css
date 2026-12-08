@@ -198,7 +198,8 @@ input,
   /* The ring appears at once: outline-color is left out of the transitioned properties. */
   transition-property: color, background-color, border-color, fill, stroke, text-decoration-color;
 }
-.js-plotly-plot .modebar-btn:focus-visible {
+/* Plotly injects `.js-plotly-plot .plotly .modebar-btn:focus` at runtime (after this file), so this selector is one class heavier. */
+.js-plotly-plot .plotly .modebar .modebar-btn:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

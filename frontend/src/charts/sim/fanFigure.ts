@@ -241,9 +241,9 @@ export function buildFanFigure(input: FanInput, o: { webgl: boolean; tokens: The
     // Start sits at the left end of its line, on the plot background; Target and Stop stay at the right end.
     const left = name === 'Start'
     annotations.push({
-      xref: 'paper', x: left ? 0 : 1, xanchor: left ? 'left' : 'right', xshift: left ? 4 : 0, y: v, yref: 'y', yanchor: 'bottom',
+      xref: 'paper', x: left ? 0 : 1, xanchor: left ? 'left' : 'right', xshift: left ? 4 : 0, y: v, yref: 'y', yanchor: left ? 'top' : 'bottom', yshift: left ? -6 : 0,
       text: `${name} ${fmtPrice(v)}`, showarrow: false, font: { color: t.text3, size: 12, family: t.fontSans },
-      ...(left ? { bgcolor: t.surface } : {}),
+      ...(left ? { bgcolor: withAlpha(t.surface, 0.9), borderpad: 2 } : {}),
     })
   }
   level(startPrice(input), 'Start', fc.start, 'dot')

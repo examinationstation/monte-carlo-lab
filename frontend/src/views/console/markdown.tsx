@@ -34,7 +34,7 @@ export function renderInline(text: string): ReactNode[] {
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2)
       return <code key={i} className="rounded-sm bg-surface-2 px-1 font-mono text-xs">{plainText(part.slice(1, -1))}</code>
     if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__')))
-      return <strong key={i}>{plainText(part.slice(2, -2))}</strong>
+      return <strong key={i} className="font-semibold">{plainText(part.slice(2, -2))}</strong>
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2)
       return <em key={i}>{plainText(part.slice(1, -1))}</em>
     return <Fragment key={i}>{plainText(part)}</Fragment>
@@ -117,7 +117,7 @@ export function renderMarkdown(source: string): ReactNode {
             <thead>
               <tr>
                 {header.map((c, j) => (
-                  <th key={j} scope="col" style={{ minWidth: "5rem" }}>
+                  <th key={j} scope="col" className="font-semibold" style={{ minWidth: "5rem" }}>
                     {renderInline(c)}
                   </th>
                 ))}

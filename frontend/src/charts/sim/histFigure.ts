@@ -5,6 +5,9 @@ import type { Hist } from '../distribution/histMath'
 import type { PlotSpec } from '../usePlotly'
 import { priceTickFormat } from './fanFigure'
 
+/** Lines closer than this many plot pixels stagger their labels. */
+export const CLOSE_PX = 120
+
 export const HIST_MARGIN = { l: 56, r: 16, t: 48, b: 40 } as const
 
 export interface HistGeometry {
@@ -28,6 +31,8 @@ export interface HistOpts {
   /** The marked percentile (5 to 95) and its price. */
   percentile: number
   percentileValue: number | null
+  /** Estimated chart width in px, for label placement (default 560). */
+  plotWidth?: number
 }
 
 /** The bin under a price (clamped to the first and last bin), or -1. */
@@ -84,23 +89,29 @@ export function buildHistFigure(h: Hist, o: HistOpts): HistFigure {
   const shapes: object[] = []
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const annotations: any[] = []
-  // Labels that would overlap (same side, close together) stack upwards, 16 px apart.
-  const placed: { v: number; right: boolean }[] = []
-  const mark = (v: number | null, text: string, color: string, dash: string, width: number, side?: 'left' | 'right') => {
-    if (!finite(v)) return
-    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: v, x1: v, y0: 0, y1: 1, line: { color, width, dash } })
-    // Start sits left of its line and the percentile right of its line, so the two labels can never collide.
-    const right = side ? side === 'right' : v > (xMin + xMax) / 2
-    const shift = 16 * placed.filter((q) => q.right === right && Math.abs(q.v - v) < (xMax - xMin) * 0.3).length
-    placed.push({ v, right })
+  // Start labels sit left of their line, Target and percentile labels right of theirs. Lines closer than CLOSE_PX on the plot
+  // put their labels at different heights, 16 px apart, so the label boxes never overlap.
+  const plotW = Math.max(120, (o.plotWidth ?? 560) - HIST_MARGIN.l - HIST_MARGIN.r)
+  const span = xMax - xMin || 1
+  const marks: { v: number; text: string; color: string; dash: string; width: number; anchor: 'left' | 'right'; level: number; order: number }[] = []
+  const add = (v: number | null, text: string, color: string, dash: string, width: number, anchor: 'left' | 'right') => {
+    if (finite(v)) marks.push({ v, text, color, dash, width, anchor, level: 0, order: marks.length })
+  }
+  add(o.S0, `Start ${fmtPrice(o.S0)}`, hc.start, 'dot', 1, 'right')
+  add(o.target, `Target ${fmtPrice(o.target)}`, hc.target, 'dash', 1, 'left')
+  add(o.percentileValue, `${fmtPercentile(o.percentile)}, ${fmtPrice(o.percentileValue)}`, hc.percentile, 'solid', 2, 'left')
+  const byX = [...marks].sort((p, q) => p.v - q.v)
+  byX.forEach((m, i) => {
+    const prev = byX[i - 1]
+    if (prev && ((m.v - prev.v) / span) * plotW < CLOSE_PX) m.level = prev.level + 1
+  })
+  for (const m of marks) {
+    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: m.v, x1: m.v, y0: 0, y1: 1, line: { color: m.color, width: m.width, dash: m.dash } })
     annotations.push({
-      xref: 'x', yref: 'paper', x: v, y: 1, xanchor: right ? 'right' : 'left', yanchor: 'bottom', xshift: right ? -4 : 4, yshift: shift, text, showarrow: false,
+      xref: 'x', yref: 'paper', x: m.v, y: 1, xanchor: m.anchor, yanchor: 'bottom', xshift: m.anchor === 'left' ? 4 : -4, yshift: 16 * m.level, text: m.text, showarrow: false,
       font: { color: t.text3, size: 12, family: t.fontSans },
     })
   }
-  mark(o.S0, `Start ${fmtPrice(o.S0)}`, hc.start, 'dot', 1, 'left')
-  mark(o.target, `Target ${fmtPrice(o.target)}`, hc.target, 'dash', 1)
-  mark(o.percentileValue, `${fmtPercentile(o.percentile)}, ${fmtPrice(o.percentileValue)}`, hc.percentile, 'solid', 2, 'right')
 
   const base = plotBaseLayout(t)
   const yMax = Math.max(...y, 0.001) * 1.05

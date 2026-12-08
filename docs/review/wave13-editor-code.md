@@ -74,3 +74,35 @@ Fix: replace the effect with `useEscape(open, () => setOpen(false))`.
 3. L6 lint moves for `SimForm` and `SimChart`.
 4. L2, L3, L4 sed pass with a screenshot check.
 5. L1 and the docs fix.
+
+## Re-review (after b7819bb)
+
+Lint now: 0 errors, 145 warnings (was 165). Checked by reading the code and grepping; I did not run tests.
+
+### Original findings
+- M1 FIXED: `useAutoUpdate.ts` cancels only when `cur.background`; sync runs are replaced by `run()`.
+- M2 FIXED: `SimForm.tsx:293` keeps only `onPointerUp={dropLive}`; typing no longer resets the live value.
+- M3 FIXED: `useFit.ts` holds the fits in state (Map, `FIT_CACHE_MAX` 8, oldest evicted). Render time setState is guarded by `fits.get(key) !== params`, so it settles after one extra render. No ref writes.
+- M4 PARTLY: `useLastResult` is state based and drops the kept result on a symbol or engine mismatch. That introduced N1 (below).
+- M5 FIXED: `MetricCard`, `Panel`, `ViewStub`, `useToggle` are gone. The unused exports are no longer exported (`TOOLTIP_HOVER_MS` etc. are now file local). `nativeTitle` stays because `backtest/Results.tsx` uses it.
+- M6 PARTLY: `Tooltip` now uses `useEscape(open, fn, false)`. With `layer=false` it never joins the stack, so Esc over a dialog still closes the tooltip and the dialog together, as before. If one Esc should close only the tooltip, let it join the stack. Low.
+- L1 FIXED (`--grid` removed). The design-system 1.3 legacy alias text was not re-checked.
+- L2 PARTLY: `PAGE_MAX` is in `styles.ts` and used by `App.tsx` and `TopBar.tsx` (Banner not checked). About 34 other arbitrary `[..px|%|vh]` sizes remain. They are layout caps, no tokens involved.
+- L3 MOSTLY FIXED: remaining are 5 `gap-0.5`, 2 `gap-1.5`, `p-0.5`, `pb-1.5`. Low.
+- L4 PARTLY: `INSET` and `SURFACE` exist; only `SURFACE` is used (Dialog, Toast). `INSET` has no users and 6 inset strings are still hand written. Backtest banners now use `Notice`.
+- L5 FIXED: `fmtSig` added and used. Left: `optimiser/trials.ts:13` and the aliases in `backtest/Results.tsx:22-26`. Low.
+- L6 MOSTLY FIXED: `SimForm`, `SimChart`, `useFit`, `useAutoUpdate`, `TableCard` warnings are gone. Still open: `DensityHeatmapChart.tsx:14,49` (only-export-components).
+- L7, L8, L9 OK. `drawIn.ts` holds the test setter.
+- L10 OPEN (low): `views/gallery/styles.ts` still has raw `.gx-*` CSS.
+
+### NEW findings
+- N1 MEDIUM, `useAutoUpdate.ts:~25-30` with `SimForm.tsx` symbol input (l.104): `useLastResult` reads the live store symbol, which changes on every keystroke. Typing in the Symbol field blanks the chart and the stats immediately (EmptyState). `hasResult` becomes false, so `onCommit` returns early and no stale chip shows. Drift and vol also fall back to "Fitted on run". Fix: compare against the symbol and engine that were last run (`result.request`), or against the committed symbol, not the draft. Keep the engine check, since the engine commits through `setEngine`.
+- N2 MEDIUM, `components/Dialog.tsx:29-56`: focus restore is broken by the new inert effect. React runs cleanups in declaration order, so `opener.focus()` (effect 1) runs while the opener is still inert (effect 2 cleanup runs after it). Focus is lost to `body` after closing a dialog. Fix: declare the inert effect first, or restore focus inside the inert cleanup after `inert = false`. Add a test: open the palette from a button, close it, `document.activeElement` is the button (jsdom has no `inert` semantics, so assert order or use the e2e).
+- N3 LOW, `Dialog.tsx:~44`: nested dialogs skip nodes that are already inert (`sib.inert` check). If the outer dialog closes first, the app stays inert until the inner one closes, and the reverse order is fine. Rare; use a counter or a data attribute set to the owner id. Nodes added after mount (new toasts, popovers) are not inert.
+- N4 LOW, `fanFigure.ts` `drawIndices`/`pathsXY`: decimation is correct. Index 0 and the last index are always kept, and values come from the full `paths` with `v === undefined` becoming NaN. `pathNear`, `readout` and the percentile bands still use the full data (`SimChart` passes `paths` unchanged). Stride sampling can drop narrow spikes (drawing only) and the last gap can be shorter than the stride. Make sure the perf test also asserts `pathsXY(...).y[last] === paths[i][len-1]`.
+- N5 LOW, `SimChart.tsx:~76`: `heavy` skips the draw in above 600k points. Correct, and `revealed` becomes true at once. The `revealedFor === runId` check restarts correctly per run.
+- N6 LOW, `usePlotly.ts:~265`: `aria-hidden` and `role="img"` are set after each successful draw (`run.then`), so they are reapplied after `Plotly.react` re-renders. Gap: a relayout or restyle done outside this effect (SimChart dimming) does not recreate `svg.main-svg`, so this is safe today. `role="img"` on the host hides its descendants, including any focusable overlay, so confirm that none sits inside `el` (the SimChart tooltip is outside, in its wrapper).
+- N7 OK, request bodies: the diff touches no file under `api/` and not `toRequest()`; `useAutoUpdate` still calls `sim.run()`. `tests/sim/request.test` is the guard; I did not run it.
+
+### Verdict
+No HIGH items open. Two MEDIUM items are open: N1 (chart blanks while typing a symbol, auto update lost) and N2 (Dialog focus is not restored). M4 is partly open for the same reason as N1.

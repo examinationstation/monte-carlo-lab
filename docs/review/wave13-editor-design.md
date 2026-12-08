@@ -70,3 +70,40 @@ Clean results: no gradients anywhere (computed backgroundImage, all views); all 
 19. Simulate empty state: Drift and Volatility show empty fields and sliders pinned at the far left with "Run once to fit the model"; render disabled fields with "Fitted on run" text instead of empty boxes. `SimulateView.tsx` inputs panel.
 20. Regime empty state is correct but its only action label "Run Hidden Markov Regimes on SPY" is long; shorten to "Run regime model" (`views/regime/index.tsx`).
 21. Forecast "Models versus actual" fan is drawn in green and teal bands (c3 is reserved for good outcomes) with no legend; use `--accent`/neutral per spec 5.3 or label the models (`charts/forecast/*`).
+
+## Re-review (after b7819bb)
+
+Method: same probes re-run against the live app (`scratchpad\design13\r2\`: audit1/audit2 JSON, `top_*.png`, `sim_run_*`, `<view>_run_1440_dark.png`, `optimiser_direct.png`). Compare after a run was not inspected again.
+
+| Item | Status | Evidence |
+|---|---|---|
+| D1 Ctrl K overlap | FIXED | At 800/1000/1200 the kbd is `display:none`; `r2/top_*.png` shows an icon-only Search button. |
+| D2 one primary | FIXED (Forecast/Backtest/Optimiser/Convergence) | "Try Walk Forward" and "Run with defaults" are secondary; "Run seed sweep" secondary. Compare and Gallery not re-checked. |
+| D3 neutral tone | PARTLY | Simulate VaR and drawdown are red, median plain; Distribution/Convergence/History values neutral. Optimiser cards still blue (0.735, 1.336) and green (0.972); History "Active 0" blue, "Failed" amber. |
+| D4 readout line | FIXED | `chart-readout` is `sr-only`; hover updates are `aria-live="off"`. |
+| D5 stat grid | FIXED | 800 px: 2x2 (368 px cards); 375: 2 up; 1440: 4 up. |
+| D6 Optimiser 375 scroll and truncation | FIXED | `hscroll:false`; rule cards two-column with full titles at 1440. |
+| D7 History diff colours | OPEN (not exercised) | Not exercised in the UI this round; code change not verified. |
+| D8 Gallery 3D | OPEN (not exercised) | Fresh profile has no items; not verifiable. |
+| D9 capitalisation | FIXED | "Value at risk (95%)", "Expected shortfall (95%)", no "95.0%" on cards. The slider readout still shows "95.0%" (Distribution), low. |
+| D10 formatting | PARTLY | Fixed: VaR 15.6%, $ on mean price and band axis, std error 1.54, density axis ticks removed, "$500" ticks, optimiser 3 dp everywhere, History "176 ms", Home labels "Moving Average Crossover, grid search", Backtest total costs signed. Open: input values "10000" and "4096" have no separators; the "Not available" Label column is hidden (good). |
+| D11 chart chrome | OPEN | Image and download icons are still a second row under Save and expand on every chart; Plotly camera and home modebar still visible on the Convergence left chart (`r2/convergence_run_1440_dark.png`). Legends still inside figures. |
+| D12 stat cards and headings | PARTLY | Distribution 4 cards, Backtest 4 headline cards. Section headings (Key numbers, Charts, Where paths end, Settings) remain above cards that carry their own titles. |
+| D13 chart label collisions | OPEN, regressed (see N1, N2) | Histogram labels overprint. |
+| D14 mobile chart header | FIXED | 375: title on one line, toggle and icon actions on a row below. |
+| D15 type scale | PARTLY | No 18 px text anywhere; weight 700 still on 54 nodes in Console (all widths). |
+| D16 Home tour link | PARTLY | Still plain text next to the primary at similar weight (`home_1440_dark.png`); not muted ghost. |
+| D17 History table | FIXED | No inner scroll clipping, Label column removed, times in ms. Checkboxes still look native. |
+| D18 Seed stability icon | FIXED | Card now has an explanatory sentence, no orphan icon. |
+| D19 | Intentionally left as is (request test pins the text). Drift and volatility still show empty boxes before the first run. |
+| D20 Regime label | NOT RE-VERIFIED | Regime shows the empty state only when the last run is not HMM; not checked. |
+| D21 Forecast fan colour | FIXED | Fan is now blue/neutral, no green bands. |
+
+### New issues introduced
+- N1 (MEDIUM, 1440 and 375 dark): the Simulate histogram labels "median, $824.99" and "Start $721.14" now collide into an unreadable "$824.99$721.14" (`r2/sim_run_1440_dark.png` y ~1111, `sim_run_375_dark.png`). The D13 fix moved the median label right but not the Start label left far enough. Fix: in `charts/sim` histogram annotations use `xanchor:'right'` for Start and `xanchor:'left'` for the median, and stack them on different `yshift` values when the x distance is under 120 px.
+- N2 (LOW to MEDIUM, 1440 dark): the fan "Start $721.14" label sits left of the start line directly on the history line, so the text is crossed by the history trace (`sim_run_1440_dark.png` y ~573). Fix: give the label a `--surface` background (`bgcolor` with 0.8 alpha) or raise it with `yshift:-14`.
+- N3 (LOW, Home 1440): the three-stat strip leaves a gap in a four-column grid (`home_1440_dark.png`), cards at 360 px with an empty last column. Fix: pass `cols={3}` to the Home stat grid.
+- N4 (LOW): optimiser and History stat cards keep accent/amber tone on non-signed counts (D3 residue).
+
+### Verdict
+No high items open. Medium items still open: N1 (new, histogram label collision, D13 residue), D11 (chart chrome and visible modebar), and D3 and D10 in part (optimiser tones, input thousands separators). D7 and D8 could not be verified in the UI.

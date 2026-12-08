@@ -55,7 +55,7 @@ export function OutcomeHistogram({ hist, S0, target, percentile, percentileValue
   const info = hover && fig ? binRows(fig.geometry, hover.bin) : null
   return (
     <div ref={box} data-testid="outcome-histogram" className="relative min-w-0" style={{ height }} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
-      <div ref={ref} style={{ width: '100%', height }} />
+      <div ref={ref} role="img" aria-label="Histogram of final prices across all paths. The percentile table beside it lists the values." style={{ width: '100%', height }} />
       <ChartTooltip x={hover?.x ?? 0} y={hover?.y ?? 0} header={info?.header ?? ''} rows={info?.rows ?? []} visible={info != null} containerRef={box} />
     </div>
   )

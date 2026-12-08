@@ -226,7 +226,7 @@ export function Switch({
       disabled={disabled}
       data-testid={testId}
       onClick={() => onChange(!checked)}
-      className={`inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS} rounded-sm`}
+      className={`inline-flex min-h-8 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-sm text-ink disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS} rounded-sm`}
     >
       <span
         aria-hidden="true"

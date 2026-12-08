@@ -63,7 +63,6 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
     symbol: r.data.symbol,
     runLabel: `${strategyName(r.request.strategy)} with ${methodName(r.request.method)}, ${objectiveName(r.request.objective)}`,
   }
-  const probTone = (x: number | null | undefined): StatCardProps['tone'] => (typeof x !== 'number' || !Number.isFinite(x) ? 'neutral' : x >= 0.95 ? 'gain' : x < 0.5 ? 'warning' : 'neutral')
   const verdictTone = v === 'plateau' ? 'gain' : v === 'spike' ? 'loss' : 'neutral'
   return (
     <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimise-results">
@@ -134,7 +133,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
 
         <div data-testid="cards-row" className="grid min-w-0 grid-cols-1 gap-4 min-[480px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-6">
           <>
-            <Tile label="Tuning value" icon={Trophy} value={r.best_value} format={(n) => fmtNumber(n, { dp: 3 })} tone="accent" help={OPT_HELP.inSample} countUp />
+            <Tile label="Tuning value" icon={Trophy} value={r.best_value} format={(n) => fmtNumber(n, { dp: 3 })} help={OPT_HELP.inSample} countUp />
             <Tile
               label="Out of sample"
               icon={FlaskConical}
@@ -151,13 +150,12 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
               }
               countUp
             />
-            <Tile label={metricName('psr')} icon={Sigma} value={r.probabilistic_sharpe} format={(n) => fmtNumber(n, { dp: 3 })} tone={probTone(r.probabilistic_sharpe)} help={OPT_HELP.psr} countUp />
+            <Tile label={metricName('psr')} icon={Sigma} value={r.probabilistic_sharpe} format={(n) => fmtNumber(n, { dp: 3 })} help={OPT_HELP.psr} countUp />
             <Tile
               label={metricName('deflated_sharpe')}
               icon={Sigma}
               value={r.deflated_sharpe}
               format={(n) => fmtNumber(n, { dp: 3 })}
-              tone={probTone(r.deflated_sharpe)}
               help={`${OPT_HELP.dsr} Deflated by ${r.n_trials} trials. Tried in this run: ${r.trials.length}. Distinct configurations logged for this symbol and strategy: ${r.n_trials_logged}. Requested number of trials: ${r.request.n_trials}.`}
               countUp
             />
@@ -166,7 +164,6 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
               icon={Hourglass}
               value={minTrl}
               format={fmtInt}
-              tone={enough === null ? 'neutral' : enough ? 'gain' : 'warning'}
               help={OPT_HELP.minTrl}
               hint={
                 <span data-testid="mintrl-vs-bars">
@@ -174,7 +171,7 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
                 </span>
               }
             />
-            <Tile label={metricName('pbo')} icon={ScanSearch} value={r.pbo} format={(n) => fmtRatio(n, 3)} tone={typeof r.pbo === 'number' ? (r.pbo < 0.2 ? 'gain' : r.pbo <= 0.5 ? 'warning' : 'loss') : 'neutral'} help={OPT_HELP.pbo} hint={<PboGauge pbo={r.pbo} />} />
+            <Tile label={metricName('pbo')} icon={ScanSearch} value={r.pbo} format={(n) => fmtRatio(n, 3)} help={OPT_HELP.pbo} hint={<PboGauge pbo={r.pbo} />} />
           </>
         </div>
         <ul className="grid gap-1 text-xs text-muted" data-testid="trial-counts">

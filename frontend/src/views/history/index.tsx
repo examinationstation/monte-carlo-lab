@@ -130,6 +130,7 @@ export default function HistoryView() {
     setDiffError(null)
   }, [visibleKey])
   const count = (pred: (r: RunSummary) => boolean) => rows?.filter(pred).length ?? 0
+  const failedCount = count((r) => r.status === 'error' || r.status === 'cancelled')
 
   return (
     <section aria-label="Run history" className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
@@ -188,9 +189,9 @@ export default function HistoryView() {
       {rows !== null && rows.length > 0 && (
         <StatGrid min={150}>
           <StatCard label="Total" value={rows.length} icon={Layers} help="How many runs are loaded here (the most recent ones, up to 100)." />
-          <StatCard label="Done" value={count((r) => r.status === 'done')} icon={CircleCheck} tone="gain" help="Runs that completed and stored a result." />
-          <StatCard label="Active" value={count((r) => isActive(r.status))} icon={Activity} tone="accent" help="Runs that are queued or still computing." />
-          <StatCard label="Failed" value={count((r) => r.status === 'error' || r.status === 'cancelled')} icon={CircleAlert} tone="warning" help="Runs that ended with an error or were cancelled." />
+          <StatCard label="Done" value={count((r) => r.status === 'done')} icon={CircleCheck} help="Runs that completed and stored a result." />
+          <StatCard label="Active" value={count((r) => isActive(r.status))} icon={Activity} help="Runs that are queued or still computing." />
+          <StatCard label="Failed" value={failedCount} icon={CircleAlert} tone={failedCount > 0 ? 'warning' : 'neutral'} help="Runs that ended with an error or were cancelled." />
         </StatGrid>
       )}
 

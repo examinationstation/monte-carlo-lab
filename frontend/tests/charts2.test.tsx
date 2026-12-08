@@ -213,7 +213,7 @@ describe('privacy: Plotly config for every chart', () => {
     expect(all.length).toBe(5)
     for (const c of all) {
       expect(c.displaylogo).toBe(false)
-      expect(c.displayModeBar).toBe('hover')
+      expect(c.displayModeBar).toBe(false)
       expect(c.modeBarButtonsToRemove).not.toContain('toImage')
       expect(c.showSendToCloud).toBe(false)
       expect(c.showEditInChartStudio).toBe(false)

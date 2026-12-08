@@ -19,14 +19,15 @@ export function mayAutoRun(): boolean {
 
 /**
  * Keeps the previous result while a new run is in flight, so the inputs and the chart never go blank. The kept result is
- * dropped when the symbol or the engine in the form no longer matches it (the old chart would sit next to other inputs).
+ * dropped when the engine in the form no longer matches it (an old chart from another model would sit next to other inputs).
  */
 export function useLastResult(data: SimResult | undefined): SimResult | undefined {
-  const symbol = useSimStore((s) => s.symbol)
+  // Only the engine is compared: the symbol in the store changes on every keystroke, and the view already marks a kept
+  // result stale while inputs differ, so typing a ticker must not blank the chart.
   const engine = useSimStore((s) => s.engine)
   const [kept, setKept] = useState<SimResult | undefined>(data)
   if (data && data !== kept) setKept(data)
-  const same = !!kept && kept.engine === engine && kept.data.symbol.toUpperCase() === symbol.trim().toUpperCase()
+  const same = !!kept && kept.engine === engine
   return data ?? (same ? kept : undefined)
 }
 

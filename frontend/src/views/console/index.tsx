@@ -188,9 +188,9 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                 <caption className="sr-only">Wave status from the project plan</caption>
                 <thead>
                   <tr className="text-xs text-muted">
-                    <th scope="col" className="w-[28%] p-2 font-medium">Wave</th>
-                    <th scope="col" className="w-[22%] p-2 font-medium">Status</th>
-                    <th scope="col" className="p-2 font-medium">Gate</th>
+                    <th scope="col" className="w-[28%] p-2 font-semibold">Wave</th>
+                    <th scope="col" className="w-[22%] p-2 font-semibold">Status</th>
+                    <th scope="col" className="p-2 font-semibold">Gate</th>
                   </tr>
                 </thead>
                 <tbody>

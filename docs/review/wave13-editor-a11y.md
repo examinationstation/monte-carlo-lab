@@ -81,3 +81,34 @@ None.
 - Landmarks: banner, nav "Views", main (named), complementary "Simulation inputs", footer. Tables have captions and `th scope` (Console has 3 small tables without captions, low).
 - Reduced motion (`reduce`): no running animations idle, during a run, after a run or on navigation; `startViewTransition` called 0 times; all transition and animation durations 0; `scroll-behavior: auto`. With no preference: view transition 200 ms, skeleton pulse 1.2 s as designed.
 - Zoom 200% and 375/320 px: no clipping or unreachable controls except L2 (L1 cosmetic).
+
+## Re-review (after b7819bb)
+
+Same scripts, live app, both themes where relevant. Scratch outputs in `scratchpad/a11y13/r2/`.
+
+| Item | Status | Evidence |
+|---|---|---|
+| M1 section headings | FIXED | Distribution: h1, h2 Settings, Key numbers, Where paths end, Density over time, h3 chart cards. Same clean order on Compare, Convergence, History, Console. Simulate aside cards not re-checked for h2 (see N3). |
+| M2 Ticker Tab | FIXED | Tab order: Ticker, SPY, QQQ, AAPL, NVDA, BTC/USD, ETH/USD, Search commands. No body stop; chips reachable. |
+| M3 modebar focus ring | OPEN | `theme.css:201` rule exists but the computed outline on a focused `.modebar-btn` is still `1px solid rgb(0,0,0)` (`:focus-visible` true). Plotly's selector wins on specificity. Fix: `.js-plotly-plot .plotly .modebar-btn:focus-visible { outline: 2px solid var(--focus-ring) !important; outline-offset: 1px }`. D11 also not applied: Simulate fan and Final prices still show the modebar download button. |
+| M4 Console opacity | FIXED | No low-contrast text on Console, dark or light. Only the disabled Compare selected remains (exempt). |
+| M5 target size | FIXED | Info buttons `size-8` with negative margin (32 px); range chips `h-8`; Home has no target under 24 px. Left: Simulate "Auto update" switch row 286x20 and the brand link 101x25 (low). |
+| M6 info names | FIXED | "About Symbol", "About Drift", "About Number of paths", "About Path fan", "About Value at risk (95%)". No "More information" left on Simulate. |
+| M7 chart text alternative | PARTLY | Fan, Distribution and density plots: host `role="img"` with `aria-labelledby` to the sr-only summary, Plotly `svg.main-svg` `aria-hidden`. Simulate Final prices (`outcome-histogram`) plot host has no role or label (aria-hidden svgs, so it now exposes nothing at all). Wire the same `ChartCard` summary on `OutcomePanel`. |
+| L1 kbd and palette name | FIXED | kbd `display:none` at 375, 720, 1000; button name "Search commands" (contains visible "Search"). |
+| L2 Optimiser overflow | FIXED | scrollWidth equals clientWidth at 720 (200%), 375 and 320. All 13 views clean. |
+| L3 live regions | FIXED | Confidence output `aria-live="off"`. Chart readout is sr-only when the chart is not focused, visible on keyboard focus, and `aria-live` is `off` during hover. Caveat: right after a run, before any focus, it measured visible (1022x20); it becomes sr-only after the first blur (low, N4). |
+| L4 dialog inert | PARTLY | Root content is inert while a dialog is open (22 to 27 elements), dialog is not inert, Tab stays in (IN x6). But see N1. |
+| L5 ring transition | FIXED | Run button `transition-property` no longer includes outline-color; ring is full accent. |
+| L6 misc | PARTLY | Skip link, title, lang unchanged and fine. Console still has 2 of 3 visible tables without caption or label (low). |
+
+Reduced motion re-run: no animations, 0 view transition calls, durations 0, `scroll-behavior: auto` (unchanged, pass). Zoom 200%, 375, 320: no horizontal overflow on any view.
+
+### NEW issues
+
+- N1 (HIGH, regression from L4): focus is not returned after closing a dialog. Shortcuts dialog (Escape or Close button) and the command palette (Escape, from the Search button or Ctrl+K) leave `document.activeElement` on BODY (the next Tab starts at "Skip to content") instead of the opener; verified at +50, +300 and +1000 ms. Mobile menu still returns to "Open menu". Cause: `components/Dialog.tsx:36-77`. The inert cleanup and the microtask `focus()` race (or the opener is still inert when `focus()` runs, which is a no-op). Fix: in the close path call `n.inert = false` first, then `opener.focus({preventScroll:true})` synchronously inside the same effect cleanup, or defer with `requestAnimationFrame` after cleanup; keep a fallback to `document.body.querySelector('[data-skip-target]')`. Add a test that `document.activeElement === opener` after Escape (the existing test passes in jsdom, which ignores inert).
+- N2 (low): `Auto update` switch row is 20 px tall (below the 24 px WCAG 2.2 minimum and the 32 px rule); give the button `min-h-8`.
+- N3 (low): not re-verified that the Simulate aside group cards (Asset, Model, Scenario) moved to h2; earlier audit still listed them as h3 after an h1.
+- N4 (low): the sr-only chart readout is visible until the first blur after a run (see L3 caveat).
+
+Open high or medium after this round: N1 (high), M3 (medium), M7 partial (Simulate Final prices, medium to low).
