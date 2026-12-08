@@ -235,11 +235,12 @@ test('keyboard: Alt+5 goes to backtest, ? opens help, Esc closes it, Ctrl+K pale
   await page.keyboard.press('Alt+1')
   await expect(view(page, 'simulate')).toBeVisible()
 
+  // Wave 14: Ctrl+K focuses the merged Search symbol field on desktop; its "All commands" row opens the palette dialog.
   await page.keyboard.press('Control+k')
-  const pal = page.getByRole('dialog', { name: 'Command palette' })
-  await expect(pal).toBeVisible()
-  await pal.getByRole('combobox').fill('regime')
-  await page.keyboard.press('Enter')
+  const field = page.getByRole('combobox', { name: 'Search symbol' })
+  await expect(field).toBeFocused()
+  await field.fill('regime')
+  await page.getByRole('listbox', { name: 'Symbol and command suggestions' }).getByRole('option').filter({ hasText: /Regime/i }).first().click()
   await expect(view(page, 'regime')).toBeVisible()
 })
 

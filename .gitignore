@@ -10,7 +10,7 @@ frontend/dist/
 !.env.example
 *.duckdb
 *.sqlite
-test-results/
+test-results*/
 playwright-report/
 
 # machine-specific (absolute local paths) and local Claude settings

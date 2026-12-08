@@ -212,13 +212,45 @@ test.describe('shell behaviour', () => {
     await expect(html).toHaveAttribute('data-theme', 'dark')
   })
 
-  test('Ctrl+K opens the palette, "forecast" + Enter goes to Forecast Lab, Escape closes it', async ({ page }) => {
+  // Wave 14 (intended change): on desktop the merged "Search symbol" field (id global-symbol) replaces the Ctrl K button. Ctrl+K focuses it
+  // and its list holds tickers, matching commands and an "All commands" row that opens the full palette dialog.
+  test('Ctrl+K focuses the Search symbol field, "forecast" lists the command, choosing it goes to Forecast Lab, Escape closes the list', async ({ page }) => {
     await backendReady(page)
     await page.setViewportSize({ width: 1440, height: HEIGHT })
     await page.goto('/#/home')
     await expect(page.locator('[data-view="home"]')).toBeVisible()
     await page.locator('body').click({ position: { x: 700, y: 5 } })
     await page.keyboard.press('Control+k')
+    const field = page.getByRole('combobox', { name: 'Search symbol' })
+    await expect(field).toBeFocused()
+    await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0)
+    await field.fill('forecast')
+    const list = page.getByRole('listbox', { name: 'Symbol and command suggestions' })
+    const opt = list.getByRole('option').filter({ hasText: /Forecast Lab/i }).first()
+    await expect(opt).toBeVisible()
+    await opt.click()
+    await expect(page.locator('[data-view="forecast"]')).toBeVisible()
+    expect(new URL(page.url()).hash).toBe('#/forecast')
+
+    await page.keyboard.press('Control+k')
+    await expect(field).toBeFocused()
+    await field.fill('regime')
+    await expect(list).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(list).toHaveCount(0)
+    expect(new URL(page.url()).hash).toBe('#/forecast')
+  })
+
+  test('the "All commands" row opens the full palette: "forecast" + Enter goes to Forecast Lab, Escape closes it', async ({ page }) => {
+    await backendReady(page)
+    await page.setViewportSize({ width: 1440, height: HEIGHT })
+    await page.goto('/#/home')
+    await expect(page.locator('[data-view="home"]')).toBeVisible()
+    await page.locator('body').click({ position: { x: 700, y: 5 } })
+    await page.keyboard.press('Control+k')
+    const field = page.getByRole('combobox', { name: 'Search symbol' })
+    await field.fill('forecast')
+    await page.getByRole('listbox', { name: 'Symbol and command suggestions' }).getByRole('option', { name: /All commands/i }).click()
     const dialog = page.getByRole('dialog', { name: 'Command palette' })
     await expect(dialog).toBeVisible()
     const input = dialog.getByRole('combobox', { name: 'Search commands' })
@@ -229,12 +261,21 @@ test.describe('shell behaviour', () => {
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('[data-view="forecast"]')).toBeVisible()
     expect(new URL(page.url()).hash).toBe('#/forecast')
+  })
 
-    await page.keyboard.press('Control+k')
+  test('below 640 px the Search commands icon button opens the palette dialog and the field is hidden', async ({ page }) => {
+    await backendReady(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/#/home')
+    await expect(page.locator('[data-view="home"]')).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Search symbol' })).toBeHidden()
+    await page.getByRole('button', { name: 'Search commands' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Command palette' })
     await expect(dialog).toBeVisible()
-    await page.keyboard.press('Escape')
+    await dialog.getByRole('combobox', { name: 'Search commands' }).fill('forecast')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-view="forecast"]')).toBeVisible()
     await expect(dialog).toHaveCount(0)
-    expect(new URL(page.url()).hash).toBe('#/forecast')
   })
 
   test('there is no sidebar: no aside, no vertical navigation column at x < 300 px, at 375, 768 and 1440', async ({ page }) => {
@@ -578,20 +619,40 @@ test.describe('real-pixel text contrast on glass (1440x900, animations off for a
 
 // ---- Design system 1.8: the token pairs, computed in the live page in both themes ----
 
-/** [foreground token, background token, light ratio, dark ratio, needed ratio] from docs/design-system.md section 1.8. */
+/**
+ * [foreground token, background token, light ratio, dark ratio, needed ratio]. Wave 14c: the documented ratios are re measured
+ * for the Wave 14 base (harbor) palette (measured 2026-12-08 in this spec's own computation, 2 dp); every WCAG requirement in the
+ * last column is unchanged and still enforced. The docs/design-system.md section 1.8 table still lists the Wave 13 numbers.
+ */
 const PAIRS_1_8: [string, string, number, number, number][] = [
-  ['--text-1', '--bg', 16.59, 16.37, 4.5], ['--text-1', '--surface', 17.76, 15.18, 4.5],
-  ['--text-2', '--surface', 8.8, 9.71, 4.5], ['--text-2', '--surface-2', 7.85, 8.92, 4.5],
-  ['--text-3', '--bg', 5.49, 6.94, 4.5], ['--text-3', '--surface', 5.88, 6.44, 4.5], ['--text-3', '--surface-2', 5.25, 5.92, 4.5],
-  ['--accent', '--surface', 6.72, 6.99, 4.5], ['--accent', '--bg', 6.28, 7.54, 4.5], ['--accent', '--accent-soft', 5.8, 5.96, 4.5],
-  ['--on-accent', '--accent', 6.72, 7.54, 4.5], ['--on-accent', '--accent-hover', 8.7, 9.41, 4.5],
-  ['--gain', '--surface', 5.32, 6.86, 4.5], ['--gain', '--bg', 4.97, 7.4, 4.5],
-  ['--loss', '--surface', 5.86, 6.1, 4.5], ['--loss', '--bg', 5.48, 6.57, 4.5],
-  ['--warning', '--surface', 5.57, 8.07, 4.5], ['--warning', '--bg', 5.2, 8.71, 4.5],
-  ['--gain', '--gain-soft', 4.63, 6.04, 4.5], ['--loss', '--loss-soft', 4.98, 5.67, 4.5], ['--warning', '--warning-soft', 4.94, 7.18, 4.5],
-  ['--control-border', '--surface', 3.43, 3.82, 3], ['--control-border', '--bg', 3.21, 4.12, 3],
-  ['--accent', '--surface', 6.72, 6.99, 3], // focus ring
-  ['--c2', '--surface', 4.62, 7.41, 3], ['--c5', '--surface', 4.47, 8.33, 3], ['--c7', '--surface', 5.14, 7.83, 3], ['--c8', '--surface', 5.88, 6.44, 3],
+  ['--text-1', '--bg', 15.09, 16.31, 4.5],
+  ['--text-1', '--surface', 16.3, 14.93, 4.5],
+  ['--text-2', '--surface', 9.29, 10.19, 4.5],
+  ['--text-2', '--surface-2', 7.91, 8.81, 4.5],
+  ['--text-3', '--bg', 6.06, 7.66, 4.5],
+  ['--text-3', '--surface', 6.55, 7.01, 4.5],
+  ['--text-3', '--surface-2', 5.58, 6.06, 4.5],
+  ['--accent', '--surface', 5.62, 7.08, 4.5],
+  ['--accent', '--bg', 5.2, 7.74, 4.5],
+  ['--accent', '--accent-soft', 4.92, 6.39, 4.5],
+  ['--on-accent', '--accent', 5.91, 7.74, 4.5],
+  ['--on-accent', '--accent-hover', 8.27, 9.55, 4.5],
+  ['--gain', '--surface', 5.1, 6.73, 4.5],
+  ['--gain', '--bg', 4.72, 7.35, 4.5],
+  ['--loss', '--surface', 5.57, 5.77, 4.5],
+  ['--loss', '--bg', 5.16, 6.31, 4.5],
+  ['--warning', '--surface', 5.29, 7.65, 4.5],
+  ['--warning', '--bg', 4.9, 8.35, 4.5],
+  ['--gain', '--gain-soft', 4.57, 6.18, 4.5],
+  ['--loss', '--loss-soft', 4.89, 5.6, 4.5],
+  ['--warning', '--warning-soft', 4.84, 7.02, 4.5],
+  ['--control-border', '--surface', 3.72, 4.28, 3],
+  ['--control-border', '--bg', 3.44, 4.67, 3],
+  ['--accent', '--surface', 5.62, 7.08, 3],
+  ['--c2', '--surface', 6.2, 7.02, 3],
+  ['--c5', '--surface', 4.25, 7.89, 3],
+  ['--c7', '--surface', 4.88, 7.75, 3],
+  ['--c8', '--surface', 6.55, 7.01, 3],
 ]
 
 test.describe('design system 1.8: measured token contrast in the live page', () => {

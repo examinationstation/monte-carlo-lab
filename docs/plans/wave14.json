@@ -182,7 +182,12 @@
             "frontend/src/charts/sim/**",
             "frontend/e2e/**"
           ],
-          "depends_on": ["w14-tokens", "w14-motion", "w14-shell", "w14-state"],
+          "depends_on": [
+            "w14-tokens",
+            "w14-motion",
+            "w14-shell",
+            "w14-state"
+          ],
           "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/simlayout tests/sim tests/SimulateView.test.tsx tests/cloud; full npx vitest run; npm run build; node scripts/wave13/regression.mjs --compare ../docs/verify/wave13-baseline.json (backend up) request hash unchanged",
           "hard": true
         },
@@ -210,14 +215,17 @@
             "frontend/src/charts/sim/**",
             "frontend/src/lib/format.ts"
           ],
-          "depends_on": ["w14-tokens", "w14-state"],
+          "depends_on": [
+            "w14-tokens",
+            "w14-state"
+          ],
           "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/fanfig tests/sim/figures.test.ts tests/sim/perf.test.ts tests/charts; full npx vitest run; npm run build",
           "hard": true
         },
         {
           "id": "w14-fan-chart",
           "title": "SimChart interaction: draw in, run to run morph, Fan and Paths cross fade, path hover with percentile, drag zoom and reset, selection highlight, compare overlay, hint line, keyboard zoom",
-          "instructions": "Read the brief (Rules 10, 11, 16, Motion spec morph and view swap, Interface contracts: SimChart, charts/sim/index.ts) and the current SimChart.tsx, readout.ts, usePlotly.ts. Build against fanFigure's new contract fields (built in parallel by w14-fan-figure: use them by name; stub them in your own tests only). (1) SimChart.tsx props gain compare, selectedRange (indices via pathsEndingIn from ./selection, built by w14-histogram), compact, onZoomChange; passes selected, compare, compact and xRange to buildFanFigure. (2) Morph: charts/sim/morph.ts tweenQuantiles(from, to, t) (pure, tested) and a rAF loop over MOTION.slow with EASE.inOut restyling only geometry.bandTraces and medianTrace (Plotly.restyle via plotlyIfLoaded), only when the previous result has the same step count, motion enabled and the figure is not heavy; paths cross fade (opacity). Draw in stays for the first run and step count changes, using --dur-draw. (3) Fan to Paths: cross fade band and path opacity in one figure over --dur-base instead of a jump (restyle opacity only). (4) Hover: keep crosshair, dot and tooltip; for a hovered path add 'About the Nth percentile' computed from the step's quantile columns (piecewise linear between p01..p99, clamped '<1st' / '>99th'), in readout.ts. (5) Zoom: charts/sim/useZoom.ts: horizontal drag selects a range (selection rectangle overlay, min 3 steps), applies xRange; double click resets; reset-zoom button while zoomed; keyboard + and − zoom around the crosshair step, 0 resets; announce 'Zoomed to <date> to <date>' politely; pointer hover still works while zoomed. (6) Hint line chart-hint per the brief (touch: 'Tap for values'). (7) charts/sim/index.ts exports exactly the list in the brief. usePlotly.ts: additive changes only (for example exposing the element for downloadImage) and no behaviour change for other charts. Tests you own: tests/sim/chart.test.tsx (keep green), new tests/simchart/** (zoom by drag and keys and reset; dblclick; morph uses restyle on band traces only and is skipped under reduced motion and for a step count change; selection indices passed; compare traces present; hint text; percentile text for a path above p99 and below p01; 0 display paths and 1 path render without errors). Perf: hovering never calls react or newPlot (spy).",
+          "instructions": "Read the brief (Rules 10, 11, 16, Motion spec morph and view swap, Interface contracts: SimChart, charts/sim/index.ts) and the current SimChart.tsx, readout.ts, usePlotly.ts. Build against fanFigure's new contract fields (built in parallel by w14-fan-figure: use them by name; stub them in your own tests only). (1) SimChart.tsx props gain compare, selectedRange (indices via pathsEndingIn from ./selection, built by w14-histogram), compact, onZoomChange; passes selected, compare, compact and xRange to buildFanFigure. (2) Morph: charts/sim/morph.ts tweenQuantiles(from, to, t) (pure, tested) and a rAF loop over MOTION.slow with EASE.inOut restyling only geometry.bandTraces and medianTrace (Plotly.restyle via plotlyIfLoaded), only when the previous result has the same step count, motion enabled and the figure is not heavy; paths cross fade (opacity). Draw in stays for the first run and step count changes, using --dur-draw. (3) Fan to Paths: cross fade band and path opacity in one figure over --dur-base instead of a jump (restyle opacity only). (4) Hover: keep crosshair, dot and tooltip; for a hovered path add 'About the Nth percentile' computed from the step's quantile columns (piecewise linear between p01..p99, clamped '<1st' / '>99th'), in readout.ts. (5) Zoom: charts/sim/useZoom.ts: horizontal drag selects a range (selection rectangle overlay, min 3 steps), applies xRange; double click resets; reset-zoom button while zoomed; keyboard + and \u00e2\u02c6\u2019 zoom around the crosshair step, 0 resets; announce 'Zoomed to <date> to <date>' politely; pointer hover still works while zoomed. (6) Hint line chart-hint per the brief (touch: 'Tap for values'). (7) charts/sim/index.ts exports exactly the list in the brief. usePlotly.ts: additive changes only (for example exposing the element for downloadImage) and no behaviour change for other charts. Tests you own: tests/sim/chart.test.tsx (keep green), new tests/simchart/** (zoom by drag and keys and reset; dblclick; morph uses restyle on band traces only and is skipped under reduced motion and for a step count change; selection indices passed; compare traces present; hint text; percentile text for a path above p99 and below p01; 0 display paths and 1 path render without errors). Perf: hovering never calls react or newPlot (spy).",
           "owns": [
             "frontend/src/charts/sim/SimChart.tsx",
             "frontend/src/charts/sim/readout.ts",
@@ -238,7 +246,11 @@
             "frontend/src/state/**",
             "frontend/tests/charts/**"
           ],
-          "depends_on": ["w14-tokens", "w14-motion", "w14-state"],
+          "depends_on": [
+            "w14-tokens",
+            "w14-motion",
+            "w14-state"
+          ],
           "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/simchart tests/sim/chart.test.tsx tests/charts; full npx vitest run; npm run build",
           "hard": true
         },
@@ -263,7 +275,11 @@
             "frontend/src/charts/distribution/histMath.ts",
             "frontend/src/components/motion/**"
           ],
-          "depends_on": ["w14-tokens", "w14-motion", "w14-state"],
+          "depends_on": [
+            "w14-tokens",
+            "w14-motion",
+            "w14-state"
+          ],
           "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/simhist tests/sim/outcome.test.tsx tests/sim/histlabels.test.ts; full npx vitest run; npm run build",
           "hard": false
         },
@@ -287,7 +303,11 @@
             "frontend/src/charts/plotTheme.ts",
             "frontend/src/state/urlState.ts"
           ],
-          "depends_on": ["w14-tokens", "w14-motion", "w14-state"],
+          "depends_on": [
+            "w14-tokens",
+            "w14-motion",
+            "w14-state"
+          ],
           "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/intro tests/home; full npx vitest run; npm run build",
           "hard": true
         },
@@ -312,7 +332,11 @@
             "docs/LESSONS.md",
             "frontend/e2e/**"
           ],
-          "depends_on": ["w14-tokens", "w14-motion", "w14-shell"],
+          "depends_on": [
+            "w14-tokens",
+            "w14-motion",
+            "w14-shell"
+          ],
           "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/kit tests/shell; full npx vitest run; npm run build && npm run check:bundle",
           "hard": false
         }
@@ -336,7 +360,14 @@
             "frontend/src/**",
             "docs/LESSONS.md"
           ],
-          "depends_on": ["w14-sim-layout", "w14-fan-figure", "w14-fan-chart", "w14-histogram", "w14-hero", "w14-kit-polish"],
+          "depends_on": [
+            "w14-sim-layout",
+            "w14-fan-figure",
+            "w14-fan-chart",
+            "w14-histogram",
+            "w14-hero",
+            "w14-kit-polish"
+          ],
           "verify": "frontend: npx playwright test e2e/wave14 (backend + frontend up); docs/verify/wave14-perf.md written with measured numbers",
           "hard": true
         },
@@ -365,7 +396,14 @@
             "frontend/src/**",
             "docs/LESSONS.md"
           ],
-          "depends_on": ["w14-sim-layout", "w14-fan-figure", "w14-fan-chart", "w14-histogram", "w14-hero", "w14-kit-polish"],
+          "depends_on": [
+            "w14-sim-layout",
+            "w14-fan-figure",
+            "w14-fan-chart",
+            "w14-histogram",
+            "w14-hero",
+            "w14-kit-polish"
+          ],
           "verify": "frontend: npx playwright test (all old specs) green, list every changed expectation with the reason",
           "hard": true
         },
@@ -381,7 +419,13 @@
             "frontend/src/**",
             "frontend/tests/**"
           ],
-          "depends_on": ["w14-sim-layout", "w14-fan-figure", "w14-fan-chart", "w14-histogram", "w14-kit-polish"],
+          "depends_on": [
+            "w14-sim-layout",
+            "w14-fan-figure",
+            "w14-fan-chart",
+            "w14-histogram",
+            "w14-kit-polish"
+          ],
           "verify": "frontend: npx vitest run tests/edge14; full npx vitest run",
           "hard": false
         },
@@ -404,7 +448,9 @@
             "docs/plans/ui_wave14_brief.md",
             "frontend/src/charts/plotTheme.ts"
           ],
-          "depends_on": ["w14-kit-polish"],
+          "depends_on": [
+            "w14-kit-polish"
+          ],
           "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/shell; full npx vitest run; npm run build; grep -rn data-palette src returns nothing",
           "hard": false
         }
@@ -428,7 +474,11 @@
             "docs/screens/wave14/ours-before/**",
             "docs/plans/ui_wave14_brief.md"
           ],
-          "depends_on": ["w14-e2e-new", "w14-e2e-update", "w14-palette-prune"],
+          "depends_on": [
+            "w14-e2e-new",
+            "w14-e2e-update",
+            "w14-palette-prune"
+          ],
           "verify": "node --check both scripts; the after folder holds the same file names as ours-before; the recording file plays (size > 0)",
           "hard": false
         },
@@ -447,7 +497,11 @@
             "frontend/src/**",
             "docs/screens/wave14/**"
           ],
-          "depends_on": ["w14-e2e-new", "w14-e2e-update", "w14-palette-prune"],
+          "depends_on": [
+            "w14-e2e-new",
+            "w14-e2e-update",
+            "w14-palette-prune"
+          ],
           "verify": "three files exist with findings tables",
           "hard": false
         },
@@ -461,9 +515,169 @@
             "docs/review/wave14-editor-a11y.md",
             "docs/review/wave14-editor-code.md"
           ],
-          "depends_on": ["w14-review"],
+          "depends_on": [
+            "w14-review"
+          ],
           "verify": "see docs/plans/wave14-fix.json",
           "hard": false
+        }
+      ]
+    },
+    {
+      "wave": "14e",
+      "tasks": [
+        {
+          "id": "w14e-theme",
+          "title": "Observatory tokens and classes",
+          "hard": true,
+          "owns": [
+            "frontend/src/theme.css",
+            "frontend/src/charts/plotTheme.ts",
+            "frontend/tests/shell/tokens.test.ts",
+            "frontend/tests/shell/guards.test.ts",
+            "frontend/tests/charts/plotTheme.test.ts",
+            "docs/design-system.md"
+          ],
+          "instructions": "Replace the harbor palette with the Observatory palette: dark default (warm near-black ground, panels one step lighter, hairline borders, muted bronze/gold accent, warm grey text steps), warm ivory light mode with a darker bronze accent. Gain/loss stay semantic and >= 40 degree hue from accent; all AA tests in light and dark. Add classes: .eyebrow (11px uppercase 0.12em tracking, text-3), .type-display light weight 300 tight tracking with a .dim span tone, .panel and .panel-grid (shared 1px hairlines, outer frame radius), .status-dot with ok/warn/idle/err variants, .chip-outline (small uppercase outlined chip), .title-glyph (small bronze bar glyph before panel titles), .search-pill, .metric-triplet (hairline vertical separators), sparkline gradient token. plotTheme: dark chart panels, warm grey grid, bronze main series. Fix A2 (forced colours selected states for [aria-checked=true], [aria-selected=true], [aria-pressed=true], switches), A5 (44px coarse pointer minimums for inputs, sliders, chips, InfoTip via base CSS). Update design-system.md to describe Observatory as the system (keep a short history note).  Read docs/plans/ui_wave14e_observatory.md (the new direction, law), docs/design-ref/observatory-reference.jpg (open the image), docs/plans/ui_wave14_brief.md (rules still law), and the editor reports docs/review/wave14-editor-{design,a11y,code}.md for the finding ids assigned to you.",
+          "reads": [],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint (0 errors); npx vitest run (all green); npm run build"
+        },
+        {
+          "id": "w14e-dashboard",
+          "title": "Research dashboard opener",
+          "hard": true,
+          "owns": [
+            "frontend/src/views/home/**",
+            "frontend/src/views/Nav.tsx",
+            "frontend/src/views/meta.ts",
+            "frontend/tests/home/**",
+            "frontend/tests/dashboard/**",
+            "frontend/tests/shell/nav.test.tsx"
+          ],
+          "instructions": "Rebuild the home view as the research dashboard described in ui_wave14e_observatory.md (left headline panel, centre real fan hero with asset dots, right featured study and watchlist, bottom distribution, explore counts and volatility telemetry). Root URL and Home open it (label Dashboard); intro reachable via a link. Use existing api/client.ts and react-query patterns (read src/views/useSimulate.ts, useEngines.ts); do NOT touch the simulate view's store (use a separate query/state). Use SimChart/buildFanFigure and OutcomeHistogram compact variant as they are (props only). Client-side metrics (realised vol, drawdown, 1y return, rolling 21d vol) in a pure module with unit tests incl. known answers and edge cases (short series, flat series, NaN). Per-panel skeleton and error; no invented numbers; SAMPLE labelled. Stagger reveal and count-up via components/motion, off under reduced motion. Fix D6 and D17 (dashboard first paint skeleton). Mobile stacks: headline, hero, metrics, watchlist, rest. Gain colour rule (D9): probabilities neutral, signed returns gain/loss.  Read docs/plans/ui_wave14e_observatory.md (the new direction, law), docs/design-ref/observatory-reference.jpg (open the image), docs/plans/ui_wave14_brief.md (rules still law), and the editor reports docs/review/wave14-editor-{design,a11y,code}.md for the finding ids assigned to you.",
+          "reads": [],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint (0 errors); npx vitest run (all green); npm run build"
+        },
+        {
+          "id": "w14e-shell",
+          "title": "Observatory top bar and app frame",
+          "hard": true,
+          "owns": [
+            "frontend/src/components/TopBar.tsx",
+            "frontend/src/components/Brand.tsx",
+            "frontend/src/components/ApiHealth.tsx",
+            "frontend/src/components/CommandPalette.tsx",
+            "frontend/src/components/SymbolPicker.tsx",
+            "frontend/src/App.tsx",
+            "frontend/index.html",
+            "frontend/public/**",
+            "frontend/scripts/wave14/brand-assets.mjs",
+            "frontend/tests/brand/**",
+            "frontend/tests/shell/shell.test.tsx",
+            "frontend/tests/App.test.tsx",
+            "frontend/tests/topbar/**"
+          ],
+          "instructions": "Restyle the shell like the reference: brand glyph (a simple four point star or similar, bronze) plus wordmark, nav items, a rounded search pill (the merged Search symbol field), round icon buttons, hairline under the bar, no avatar or account UI. App frame: page as a framed panel grid on wide screens, footer with ApiHealth and the disclaimer. Route-level Suspense fallback skeleton so the shell never shows a blank page (D17). Regenerate favicon, og image and touch icons in the bronze on near-black style (run the brand-assets script; it may need updating). theme-color meta for both schemes. Keep accessible names and test ids unless the brief says otherwise.  Read docs/plans/ui_wave14e_observatory.md (the new direction, law), docs/design-ref/observatory-reference.jpg (open the image), docs/plans/ui_wave14_brief.md (rules still law), and the editor reports docs/review/wave14-editor-{design,a11y,code}.md for the finding ids assigned to you. Bug from e2e: SymbolPicker.tsx calls preventDefault on every Enter keydown (about lines 120 and 341), blocking the global Ctrl+Enter run shortcut. Do not preventDefault when Ctrl or Meta is held; add a unit test. Bug from e2e: at 390 px the brand home link is 24 px wide; make every top bar control at least 44 x 44 px.",
+          "reads": [],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint (0 errors); npx vitest run (all green); npm run build"
+        },
+        {
+          "id": "w14e-kit",
+          "title": "Kit in the Observatory language, cleanup",
+          "hard": true,
+          "owns": [
+            "frontend/src/components/Badge.tsx",
+            "frontend/src/components/Button.tsx",
+            "frontend/src/components/Card.tsx",
+            "frontend/src/components/Cards.tsx",
+            "frontend/src/components/ChartCard.tsx",
+            "frontend/src/components/ChartTooltip.tsx",
+            "frontend/src/components/Dialog.tsx",
+            "frontend/src/components/Display.tsx",
+            "frontend/src/components/Feedback.tsx",
+            "frontend/src/components/Inputs.tsx",
+            "frontend/src/components/JumpMenu.tsx",
+            "frontend/src/components/ShortcutHelp.tsx",
+            "frontend/src/components/Slider.tsx",
+            "frontend/src/components/StatCard.tsx",
+            "frontend/src/components/TableCard.tsx",
+            "frontend/src/components/ThemeToggle.tsx",
+            "frontend/src/components/Toast.tsx",
+            "frontend/src/components/Tooltip.tsx",
+            "frontend/src/components/icons.tsx",
+            "frontend/src/components/styles.ts",
+            "frontend/src/components/index.ts",
+            "frontend/src/components/hooks.ts",
+            "frontend/src/components/cellText.ts",
+            "frontend/src/components/motion/**",
+            "frontend/tests/kit/**",
+            "frontend/tests/motion/**"
+          ],
+          "instructions": "Apply the Observatory language to the shared kit so every view inherits it: view header = eyebrow (group name) + light display title + one-line description + research chip as .chip-outline; cards/panels with hairlines and .title-glyph titles; StatCard with eyebrow label and light large value; metric triplet component (export MetricTriplet) and StatusDot component (export StatusDot); primary button bronze; segmented/tabs in the reference's quiet style. Coordinate names with the theme classes in ui_wave14e_observatory.md (theme.css is owned by w14e-theme in parallel: use the class names exactly as listed there). Findings: remove dead code from the code report (useCountUp, withViewTransition, SkeletonText if unused), D12 (cap number input width, consistent alignment), D14 (styled select), D15 (consistent empty state height/position), toast placement part of D19, A5 where it is a component class. Keep accessible names and test ids.  Read docs/plans/ui_wave14e_observatory.md (the new direction, law), docs/design-ref/observatory-reference.jpg (open the image), docs/plans/ui_wave14_brief.md (rules still law), and the editor reports docs/review/wave14-editor-{design,a11y,code}.md for the finding ids assigned to you. Bug from e2e: Slider.tsx calls preventDefault on every Enter keydown, which blocks the global Ctrl+Enter run shortcut (state/shortcuts.ts skips defaultPrevented events). Do not preventDefault when Ctrl or Meta is held; add a unit test.",
+          "reads": [],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint (0 errors); npx vitest run (all green); npm run build"
+        },
+        {
+          "id": "w14e-sim",
+          "title": "Simulator restyle and fixes",
+          "hard": true,
+          "owns": [
+            "frontend/src/charts/sim/**",
+            "frontend/src/views/simulate/**",
+            "frontend/src/views/SimulateView.tsx",
+            "frontend/src/state/scenarios.ts",
+            "frontend/src/state/urlState.ts",
+            "frontend/tests/simlayout/**",
+            "frontend/tests/simchart/**",
+            "frontend/tests/simhist/**",
+            "frontend/tests/fanfig/**",
+            "frontend/tests/state/**",
+            "frontend/tests/sim/**",
+            "frontend/tests/edge14/**",
+            "frontend/tests/SimulateView.test.tsx"
+          ],
+          "instructions": "Restyle the simulator in the Observatory language (hero chart on a dark full-bleed panel, bronze median and bands, eyebrow KPI labels, verdict as a light display line capped at the type scale: D11). Fixes: C1 (view-swap fade must finish or cancel the morph cleanly so no stale bands), C2 (run=1 respects MAX_CELLS/runnable checks), C3 (pasting a share link while on #/simulate applies it: listen to hashchange), C4 (drop the leftover palette key), C14 (scenarios keep the real seed and the SAMPLE label), A1 (Export: plain disclosure with buttons, or the full menu pattern; keyboard works), A3/A4 (mobile summary: no aria-label override, only on the Inputs tab, scroll-padding-bottom), D1 (no duplicate Final prices: rename the sidecar to a compact 'Outcome spread' or remove one), D2 (paths view: lighter path ink in the accent family, median clearly on top, end labels not over the bundle), D3 (selection UI without layout shift: reserve the line), D10 (pre-run: drift/vol show fitted values or a clear placeholder; presets readable), D13 (start label off the history line, no curl artifact), D18 (sticky strip never overlaps cards), D19 (selected bar vs median colour). Same-seed regression must still match: node scripts/wave13/regression.mjs --compare ../docs/verify/wave13-baseline.json.  Read docs/plans/ui_wave14e_observatory.md (the new direction, law), docs/design-ref/observatory-reference.jpg (open the image), docs/plans/ui_wave14_brief.md (rules still law), and the editor reports docs/review/wave14-editor-{design,a11y,code}.md for the finding ids assigned to you. Bugs from e2e (frontend/e2e/wave14, see docs/verify/wave14-perf.md): (a) #/simulate?run=1 hangs on 'Running simulation' with no POST in dev: the StrictMode effect pair in useUrlSync.ts aborts the run and never restarts it; make it StrictMode safe. (b) Ctrl+Enter while the histogram has focus selects a bar instead of running: OutcomeHistogram must ignore Enter with Ctrl/Meta. (c) Typing 0, 1, -5 or 999 into paths silently clamps to 1000: show an inline validation message instead (minimum 1000 paths) and do not run until fixed, keep the request rules. (d) Live re-run during a slider drag was not observed in e2e (one request on commit only): verify live runs fire during a real pointer drag on small runs and fix if not. (e) Perf: worst single frames 200 to 760 ms on view switch, drag and big draws; reduce long tasks (defer heavy figure building with requestIdleCallback or chunking, avoid synchronous double builds, reuse geometry) and aim for worst frame under 250 ms at 10,000 x 252. Remove the matching test.fail markers in frontend/e2e/wave14/*.spec.ts only if you are allowed: you are not; list them for the orchestrator.",
+          "reads": [],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint (0 errors); npx vitest run (all green); npm run build; same-seed regression OK"
+        },
+        {
+          "id": "w14e-views",
+          "title": "Other views in the Observatory language, fixes",
+          "hard": false,
+          "owns": [
+            "frontend/src/views/forecast/**",
+            "frontend/src/views/compare/**",
+            "frontend/src/views/console/**",
+            "frontend/src/views/history/**",
+            "frontend/src/views/backtest/**",
+            "frontend/src/views/optimiser/**",
+            "frontend/src/views/intro/**",
+            "frontend/src/views/distribution/**",
+            "frontend/src/views/convergence/**",
+            "frontend/src/views/regime/**",
+            "frontend/src/views/gallery/**",
+            "frontend/tests/intro/**",
+            "frontend/tests/forecast/**",
+            "frontend/tests/compare/**",
+            "frontend/tests/console/**",
+            "frontend/tests/history/**",
+            "frontend/tests/backtest/**",
+            "frontend/tests/optimiser/**",
+            "frontend/tests/distribution/**",
+            "frontend/tests/convergence/**",
+            "frontend/tests/regime/**",
+            "frontend/tests/gallery/**",
+            "frontend/tests/panels/**"
+          ],
+          "instructions": "Bring the remaining views into the Observatory language using the kit (do not restyle kit components yourself; use eyebrows, panels, title glyphs, status dots where data supports them). Findings: D4 (forecast model grid fills width, names never collide with info icons), D5 (engine chips show full names: two-line chips or wider), D7 and D8 (console: accent not used for plain counts, hide internal log rows), D16 (intro illustration not cropped), D20 (history table alignment), D21 (rule cards: info icon after the title). Intro: restyle hero in the new language; it is no longer the root opener. Keep accessible names and test ids.  Read docs/plans/ui_wave14e_observatory.md (the new direction, law), docs/design-ref/observatory-reference.jpg (open the image), docs/plans/ui_wave14_brief.md (rules still law), and the editor reports docs/review/wave14-editor-{design,a11y,code}.md for the finding ids assigned to you.",
+          "reads": [],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint (0 errors); npx vitest run (all green); npm run build"
         }
       ]
     }
