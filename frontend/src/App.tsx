@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Keyboard, Moon, Sun, Tag } from 'lucide-react'
+import { Keyboard, Moon, Sun, Tag, TriangleAlert } from 'lucide-react'
 import { PAGE_MAX } from './components/styles'
-import { CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, ShortcutHelp, ToastHost, TopBar, buttonClass, type PaletteItem } from './components'
+import { ApiHealth, CommandPalette, GLOBAL_SYMBOL_ID, Notice, POPULAR_SYMBOLS, ShortcutHelp, ToastHost, TopBar, buttonClass, type PaletteItem } from './components'
 import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
 import { useSimStore } from './state/simStore'
@@ -29,6 +29,7 @@ function Shell() {
   const [view, go] = useHashView()
   const [help, setHelp] = useState(false)
   const [palette, setPalette] = useState(false)
+  const [apiOk, setApiOk] = useState<boolean | null>(null)
   const mainRef = useRef<HTMLElement>(null)
   const sim = useSimulate()
   const activeJob = useResultStore((s) => s.activeJob)
@@ -56,6 +57,14 @@ function Shell() {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         if (e.repeat) return // holding the keys must not flip it open and closed
+        // On desktop the command field is on screen: Ctrl+K focuses it. Where it is hidden (mobile) the full palette opens.
+        const field = document.getElementById(GLOBAL_SYMBOL_ID)
+        if (field && field.getClientRects().length > 0) {
+          setHelp(false)
+          setPalette(false)
+          field.focus()
+          return
+        }
         setHelp(false)
         setPalette((v) => !v)
         return
@@ -118,7 +127,7 @@ function Shell() {
           symbol={symbol}
           onSymbol={setSymbol}
           indicator={indicator}
-          runHint={view === 'simulate'}
+          commands={paletteItems}
         />
         {SNAPSHOT && <SnapshotBanner />}
         <main
@@ -128,11 +137,19 @@ function Shell() {
           aria-label={current.label}
           className={`mx-auto flex w-full min-w-0 ${PAGE_MAX} flex-1 flex-col gap-6 px-4 py-6 outline-none sm:px-6 sm:py-8`}
         >
+          {apiOk === false && (
+            <Notice testId="api-offline" tone="warning" icon={TriangleAlert}>
+              The backend is not reachable on port 8000, so simulations cannot run. Start it with scripts\dev.ps1; this page retries on its own.
+            </Notice>
+          )}
           <SimContext.Provider value={sim}>
             <ViewHost id={view} />
           </SimContext.Provider>
         </main>
-        <footer className="border-0 border-t border-solid border-line px-4 py-4 text-center text-xs text-muted">Research and education tool. Not investment advice.</footer>
+        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-0 border-t border-solid border-line px-4 py-3 text-center text-xs text-muted">
+          <span>Research and education tool. Not investment advice.</span>
+          <ApiHealth onChange={setApiOk} />
+        </footer>
       </div>
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       {palette && <CommandPalette items={paletteItems} onClose={() => setPalette(false)} />}

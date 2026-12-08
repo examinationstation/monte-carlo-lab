@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#121110"/>
+  <g transform="translate(80 84)">
+    <g transform="scale(2.5)">
+      <path d="M4 18 C9 18 11 12 20 6" stroke="#7aa7cf" stroke-width="2" stroke-linecap="round"/>
+      <path d="M4 18 C10 18 14 17 20 13" stroke="#ecedef" stroke-width="1.75" stroke-linecap="round" opacity="0.55"/>
+      <path d="M4 18 C9 17 12 9 15 4" stroke="#ecedef" stroke-width="1.75" stroke-linecap="round" opacity="0.35"/>
+      <circle cx="4" cy="18" r="2.25" fill="#ecedef"/>
+    </g>
+    <text x="84" y="46" fill="#ecedef" font-family="Segoe UI, Arial, sans-serif" font-size="40" font-weight="600">Omega Lab</text>
+  </g>
+  <text x="80" y="260" fill="#ecedef" font-family="Segoe UI, Arial, sans-serif" font-size="68" font-weight="600" letter-spacing="-1">Simulate thousands</text>
+  <text x="80" y="340" fill="#ecedef" font-family="Segoe UI, Arial, sans-serif" font-size="68" font-weight="600" letter-spacing="-1">of possible futures</text>
+  <text x="80" y="400" fill="#bac0c8" font-family="Segoe UI, Arial, sans-serif" font-size="28">Monte Carlo research. Not investment advice.</text>
+  <g>
+    <path d="M600 520 C700 520 780 470 900 430 C980 405 1050 380 1120 340 L1120 520 C1050 520 980 520 900 520 C780 520 700 520 600 520 Z" fill="#7aa7cf" opacity="0.10"/>
+    <path d="M600 520 C700 520 790 440 900 380 C980 336 1050 290 1120 230 C1050 300 980 380 900 430 C790 490 700 520 600 520 Z" fill="#7aa7cf" opacity="0.14"/>
+    <path d="M600 520 C700 520 790 470 900 430 C990 396 1050 360 1120 330" stroke="#7aa7cf" stroke-width="5" stroke-linecap="round"/>
+    <path d="M600 520 C700 515 800 455 900 400 C990 350 1050 300 1120 250" stroke="#ecedef" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+    <path d="M600 520 C700 525 800 500 900 475 C990 452 1050 430 1120 410" stroke="#ecedef" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+    <circle cx="600" cy="520" r="8" fill="#ecedef"/>
+  </g>
+</svg>

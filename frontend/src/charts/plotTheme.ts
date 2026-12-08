@@ -8,7 +8,7 @@ export interface ThemeTokens {
   textDim: string
   /** accent: slate blue */
   accent: string
-  /** c1..c8 categorical palette: slate blue (the accent), teal, green, amber, grey blue, red, sand, slate grey. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
+  /** c1..c8 categorical palette: the accent, a second hue (teal or slate blue), green, amber, grey blue, red, sand, slate grey. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
   c: string[]
   /** horizontal gridlines (= border) */
   grid: string
@@ -43,21 +43,21 @@ export type FullTokens = Required<ThemeTokens>
 const CLEAR = 'rgba(0,0,0,0)'
 
 const FALLBACK: Omit<FullTokens, 'mode' | 'grid'> = {
-  bg: '#0e0f11',
-  surface: '#16181b',
-  surface2: '#1d2024',
-  border: '#2a2e33',
-  borderStrong: '#3a3f46',
-  text: '#ecedef',
-  textDim: '#bac0c8',
-  text3: '#969ca6',
+  bg: '#121110',
+  surface: '#1a1917',
+  surface2: '#242320',
+  border: '#33312e',
+  borderStrong: '#45423e',
+  text: '#f1efea',
+  textDim: '#c6c1b9',
+  text3: '#a39e96',
   accent: '#7aa7cf',
-  accentSoft: '#1b2733',
+  accentSoft: '#1c2631',
   gain: '#4cb386',
   loss: '#e07a72',
   warning: '#e3a24a',
-  c: ['#7aa7cf', '#5fb3c6', '#4cb386', '#e3a24a', '#9db4cc', '#e07a72', '#bfa987', '#969ca6'],
-  bandAlpha: { tail: 0.08, outer: 0.16, inner: 0.41 },
+  c: ['#7aa7cf', '#5fb3c6', '#4cb386', '#e3a24a', '#9db4cc', '#e07a72', '#bfa987', '#a39e96'],
+  bandAlpha: { tail: 0.08, outer: 0.16, inner: 0.38 },
   pathAlpha: 0.18,
   histAlpha: { bar: 0.75, below: 0.75, above: 0.8 },
   fontSans: '"IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif',
@@ -274,25 +274,66 @@ export function plotBaseLayout(tokens: ThemeTokens = readThemeTokens()) {
 }
 
 /**
- * Increments whenever the `data-theme` attribute on <html> changes. Put the returned
- * number in a render effect's deps so charts recolour on theme toggle.
+ * Increments whenever the `data-theme` or `data-palette` attribute on <html> changes. Put the returned
+ * number in a render effect's deps so charts recolour on theme or palette change.
  */
 export function useThemeVersion(): number {
   const [version, setVersion] = useState(0)
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return
     const obs = new MutationObserver(() => setVersion((v) => v + 1))
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] })
     return () => obs.disconnect()
   }, [])
   return version
 }
 
-/** Theme tokens that refresh when the theme toggles (use in render; plain `readThemeTokens()` is fine inside builders). */
+/** Theme tokens that refresh when the theme or palette changes (use in render; plain `readThemeTokens()` is fine inside builders). */
 export function useThemeTokens(): FullTokens {
   const v = useThemeVersion()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => readThemeTokens(), [v])
+}
+
+let fillGradientOverride: boolean | null = null
+
+/** Test hook: force `supportsFillGradient()` on or off (null restores detection). */
+export function setFillGradientSupport(v: boolean | null): void {
+  fillGradientOverride = v
+}
+
+/** Whether the bundled Plotly can draw `fillgradient` on filled scatter traces (true from Plotly 2.31; ours is 4.x). */
+export function supportsFillGradient(): boolean {
+  if (fillGradientOverride !== null) return fillGradientOverride
+  try {
+    const g = globalThis as { Plotly?: { PlotSchema?: { get?: () => { traces?: { scatter?: { attributes?: Record<string, unknown> } } } } } }
+    const attrs = g.Plotly?.PlotSchema?.get?.()?.traces?.scatter?.attributes
+    if (attrs) return 'fillgradient' in attrs
+  } catch {
+    /* fall through: the bundled build supports it */
+  }
+  return true
+}
+
+export interface BandFill {
+  fillcolor: string
+  fillgradient?: { type: 'vertical'; colorscale: [number, string][] }
+}
+
+/**
+ * Fill of a fan band at the given level. The flat colour is the accent at the level alpha (design-system 5.3). Where
+ * Plotly supports it, a vertical `fillgradient` adds depth: the band is at full alpha at the top edge and 70% of it at
+ * the bottom edge, so it never exceeds the alpha the contrast tests measure. The gradient is a Plotly attribute, not CSS.
+ */
+export function bandFill(tokens: ThemeTokens, level: 'tail' | 'outer' | 'inner'): BandFill {
+  const t = fullTokens(tokens)
+  const a = t.bandAlpha[level]
+  const flat = withAlpha(t.accent, a)
+  if (!supportsFillGradient()) return { fillcolor: flat }
+  return {
+    fillcolor: flat,
+    fillgradient: { type: 'vertical', colorscale: [[0, withAlpha(t.accent, a * 0.7)], [1, withAlpha(t.accent, a)]] },
+  }
 }
 
 function luminance(c: string): number {

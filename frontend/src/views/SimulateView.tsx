@@ -190,7 +190,7 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
           </span>
         }
       >
-        {({ height }) => <SimChart {...fan} runId={r.run_id} mode={viewMode} height={height} stale={stale} />}
+        {({ height }) => <SimChart {...fan} runId={r.run_id} mode={viewMode === "hist" ? "fan" : viewMode} height={height} stale={stale} />}
       </ChartCard>
 
       <StatGrid>

@@ -150,9 +150,9 @@ test('the bar lists exactly Home, Gallery and the four menu groups, and the acti
   expect(screen.getByTestId('nav-pill').closest('button')).toHaveTextContent('Predict')
 })
 
-test('the bar carries the ticker picker, the palette button, the theme switch and the help button', () => {
+test('the bar carries the command field, the palette button, the theme switch and the help button', () => {
   render(<TopBar {...props} />)
-  expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
+  expect(screen.getByLabelText('Search symbol')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Search commands' }))
   expect(props.onPalette).toHaveBeenCalled()
   expect(screen.getByRole('button', { name: 'Toggle theme' })).toBeInTheDocument()

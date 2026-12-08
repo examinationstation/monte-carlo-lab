@@ -29,7 +29,15 @@ export interface SimFormState {
 }
 
 /** Main chart mode: the percentile fan or the individual display paths. */
-export type ViewMode = 'fan' | 'paths'
+export type ViewMode = 'fan' | 'paths' | 'hist'
+
+/** A price bin of the outcome histogram: [lo, hi), or [lo, hi] when it is the last bin. */
+export interface SelectedRange {
+  lo: number
+  hi: number
+  bin: number
+  last: boolean
+}
 
 /**
  * UI only state of the simulator. It lives in this store so the view survives a switch of page, but it is NEVER read by
@@ -43,6 +51,10 @@ export interface SimUiState {
   outcomeTarget: number | null
   /** Re run 400 ms after the last committed change (never for background sized runs). */
   autoUpdate: boolean
+  /** Histogram bin chosen by the user; highlights the display paths that end in it. Cleared on a new run. */
+  selectedRange: SelectedRange | null
+  /** Overlay the scenario chosen in the scenario store on the fan. */
+  compareOn: boolean
 }
 
 export type CopulaFamily = NonNullable<SimRequest['copula_family']>
@@ -54,6 +66,13 @@ export interface SimActions {
   setPercentile: (v: number) => void
   setOutcomeTarget: (v: number | null) => void
   setAutoUpdate: (v: boolean) => void
+  setSelectedRange: (r: SelectedRange | null) => void
+  setCompareOn: (v: boolean) => void
+  /**
+   * Back to the plain inputs: clears overrides, target and stop; horizon 252, n_paths 10000, antithetic and qmc off.
+   * Keeps symbol, engine, source, dates, copula settings and seed.
+   */
+  resetInputs: () => void
   addCopulaSymbol: (v: string) => void
   removeCopulaSymbol: (v: string) => void
   setCopulaFamily: (v: CopulaFamily) => void
@@ -76,7 +95,7 @@ export interface SimActions {
   toRequest: () => SimRequest
 }
 
-export const initialUiState: SimUiState = { viewMode: 'fan', percentile: 50, outcomeTarget: null, autoUpdate: true }
+export const initialUiState: SimUiState = { viewMode: 'fan', percentile: 50, outcomeTarget: null, autoUpdate: true, selectedRange: null, compareOn: false }
 
 export const initialSimState: SimFormState & SimUiState = {
   ...initialUiState,
@@ -104,6 +123,10 @@ export const useSimStore = create<SimFormState & SimUiState & SimActions>()((set
   setPercentile: (percentile) => set({ percentile }),
   setOutcomeTarget: (outcomeTarget) => set({ outcomeTarget }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
+  setSelectedRange: (selectedRange) => set({ selectedRange }),
+  setCompareOn: (compareOn) => set({ compareOn }),
+  resetInputs: () =>
+    set({ overrides: {}, target: null, stop: null, horizon: 252, n_paths: 10000, antithetic: false, qmc: false }),
   addCopulaSymbol: (v) => {
     const sym = v.trim().toUpperCase()
     const { copulaSymbols, symbol } = get()

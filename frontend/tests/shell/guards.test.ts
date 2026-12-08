@@ -34,10 +34,13 @@ function hits(files: SrcFile[], re: RegExp): string[] {
   return out
 }
 
-/** theme.css without its two token blocks (:root dark and light), and plotTheme.ts without its FALLBACK object. */
+/** theme.css without its token blocks (the two base blocks and the :root[data-palette="..."] palette blocks), and plotTheme.ts without its FALLBACK object. */
 function outsideTokenBlocks(f: SrcFile): string {
   if (f.rel === 'theme.css') {
-    return f.code.replace(/:root,\s*:root\[data-theme="dark"\]\s*\{[\s\S]*?\n\}/, '').replace(/:root\[data-theme="light"\]\s*\{[\s\S]*?\n\}/, '')
+    return f.code
+      .replace(/:root,\s*:root\[data-theme="dark"\]\s*\{[\s\S]*?\n\}/, '')
+      .replace(/:root\[data-theme="light"\]\s*\{[\s\S]*?\n\}/, '')
+      .replace(/:root\[data-palette="[a-z]+"\][^{]*\{[\s\S]*?\n\}/g, '')
   }
   if (f.rel === 'charts/plotTheme.ts') return f.code.replace(/const FALLBACK[\s\S]*?\n\}/, '')
   return f.code
@@ -69,6 +72,18 @@ describe('source guards', () => {
 
   test('no gradient anywhere', () => {
     expect(hits(FILES, /(?:linear|radial|conic)-gradient|gradient\(/i)).toEqual([])
+  })
+
+  test('fillgradient (Plotly band fills) appears only in charts/sim/fanFigure.ts and its helper charts/plotTheme.ts', () => {
+    const files = FILES.filter((f) => /fillgradient/.test(f.code)).map((f) => f.rel)
+    for (const rel of files) expect(['charts/sim/fanFigure.ts', 'charts/plotTheme.ts'], rel).toContain(rel)
+    expect(files).toContain('charts/plotTheme.ts') // bandFill() builds it
+    expect(files.some((r) => r.endsWith('.css'))).toBe(false)
+  })
+
+  test('the page texture (an SVG noise data URI) lives in the theme.css token blocks only', () => {
+    expect(FILES.filter((f) => /feTurbulence/.test(f.code)).map((f) => f.rel)).toEqual(['theme.css'])
+    expect(outsideTokenBlocks(FILES.find((f) => f.rel === 'theme.css')!)).not.toMatch(/feTurbulence/)
   })
 
   test('no purple, violet, indigo or cyan in code, class names or tokens', () => {

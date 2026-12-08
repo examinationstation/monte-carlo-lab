@@ -1,4 +1,4 @@
-# Omega Lab design system (Wave 13, "Plain Ledger")
+# Omega Lab design system (Wave 13 "Plain Ledger", amended in Wave 14: warmer ground, depth, richer motion, candidate palettes)
 
 The single source for how the lab looks and moves. A neutral research instrument: quiet greys, one muted slate blue accent, semantic gain/loss/warning colours, IBM Plex type, thin borders, short calm motion. No purple, no decorative gradients, no glow, no glass, no 3D, no tilt or magnetic effects.
 
@@ -10,23 +10,27 @@ Research inputs: `docs/design-research.md` (Geist role steps, Linear neutral the
 
 ## 1. Colour tokens
 
-Every colour is a CSS custom property in `theme.css`. Dark stays the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`. Components and charts never contain hex, `rgb()` or named colours; they use a token, a Tailwind alias of a token, or `withAlpha(token, a)` in chart code. The only hex allowed outside `theme.css` is the `FALLBACK` object in `plotTheme.ts` (jsdom/SSR), which mirrors the dark values here.
+Every colour is a CSS custom property in `theme.css`. Dark stays the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`. **Wave 14:** three candidate palettes exist (see 1.9); the tables in 1.1 to 1.6 give the values of the default palette `ledger` (the refined Wave 13 palette). `linen` and `harbor` live in `:root[data-palette="..."]` blocks that define exactly the same tokens. Components and charts never contain hex, `rgb()` or named colours; they use a token, a Tailwind alias of a token, or `withAlpha(token, a)` in chart code. The only hex allowed outside `theme.css` is the `FALLBACK` object in `plotTheme.ts` (jsdom/SSR), which mirrors the dark values here.
 
 ### 1.1 Neutrals (surfaces, borders, text)
 
 | Token | Role | Light | Dark |
 |---|---|---|---|
-| `--bg` | page ground | `#F7F7F8` | `#0E0F11` |
-| `--surface` | cards, panels, inputs, popovers | `#FFFFFF` | `#16181B` |
-| `--surface-2` | hover, inset, table header, selected row, segmented track, skeleton | `#F1F2F4` | `#1D2024` |
-| `--border` | card and divider hairline (decorative, no contrast need) | `#E2E4E8` | `#2A2E33` |
-| `--border-strong` | hover border, crosshair, start reference line, table rule | `#C9CDD3` | `#3A3F46` |
-| `--control-border` | input, select, slider track, checkbox outline (UI boundary, 3:1) | `#858B94` | `#6E757F` |
-| `--text-3` | muted: captions, axis ticks, units, help, placeholders | `#5E6570` | `#969CA6` |
-| `--text-2` | secondary: labels, table body, descriptions | `#454B54` | `#BAC0C8` |
-| `--text-1` | primary: headings, values, body | `#16181D` | `#ECEDEF` |
+| `--bg` | page ground (also carries the paper texture, 1.6) | `#F6F5F2` | `#121110` |
+| `--surface` | cards, panels, inputs, popovers | `#FFFFFF` | `#1A1917` |
+| `--surface-raised` | KPI cards and the hero chart panel (Wave 14) | `#FFFFFF` | `#201F1C` |
+| `--surface-2` | hover, inset, table header, selected row, segmented track, skeleton | `#EFEEEA` | `#242320` |
+| `--border` | divider hairline, table rows (decorative, no contrast need) | `#E0DED9` | `#33312E` |
+| `--border-soft` | card border, about half the contrast of `--border` (Wave 14) | `#ECEAE6` | `#282724` |
+| `--border-strong` | hover border, crosshair, start reference line, table rule | `#C8C5BE` | `#45423E` |
+| `--control-border` | input, select, slider track, checkbox outline (UI boundary, 3:1) | `#86827B` | `#7D7972` |
+| `--text-3` | muted: captions, axis ticks, units, help, placeholders | `#5F5B55` | `#A39E96` |
+| `--text-2` | secondary: labels, table body, descriptions | `#46433E` | `#C6C1B9` |
+| `--text-1` | primary: headings, values, body | `#1A1917` | `#F1EFEA` |
 
-Popovers use `--surface` and differ from cards only by `--shadow-pop`, not by colour. (The legacy `--elevated` alias was removed in 13c.)
+The neutrals are a touch warm (red at least equal to blue in every neutral), which is the Wave 14 refinement of the Wave 13 cool greys.
+
+Popovers use `--surface` and differ from cards only by `--shadow-3`, not by colour. (The legacy `--elevated` alias was removed in 13c.)
 
 ### 1.2 Accent (primary action, focus, selection)
 
@@ -34,8 +38,8 @@ Popovers use `--surface` and differ from cards only by `--shadow-pop`, not by co
 |---|---|---|---|
 | `--accent` | primary button fill, focus ring, selected tab marker, link text, slider thumb and filled track | `#2F5F8A` | `#7AA7CF` |
 | `--accent-hover` | primary button hover and pressed | `#264E72` | `#94BADB` |
-| `--on-accent` | text and icons on `--accent` | `#FFFFFF` | `#0E0F11` |
-| `--accent-soft` | selected row or option background, active nav pill | `#E8EFF6` | `#1B2733` |
+| `--on-accent` | text and icons on `--accent` | `#FFFFFF` | `#121110` |
+| `--accent-soft` | selected row or option background, active nav pill | `#E8EFF6` | `#1C2631` |
 | `--focus-ring` | `= var(--accent)` | | |
 
 Accent is never a page, card or header background and never a decoration. In charts it is the data hue of the percentile fan and the main series (owner rule: median may be grey or accent; we use accent).
@@ -47,9 +51,9 @@ Accent is never a page, card or header background and never a decoration. In cha
 | `--gain` | positive return, P(up), gain bars | `#1F7A4D` | `#4CB386` |
 | `--loss` | negative return, VaR/CVaR, loss bars, inline field errors | `#B23B3B` | `#E07A72` |
 | `--warning` | probability of ruin, stop touch, risk notices, SAMPLE badge | `#9A5800` | `#E3A24A` |
-| `--gain-soft` | gain chip background | `#E6F2EC` | `#15271F` |
-| `--loss-soft` | loss chip and error banner background | `#F8E9E9` | `#2C1A19` |
-| `--warning-soft` | warning chip and notice background | `#FAF0E1` | `#2A2115` |
+| `--gain-soft` | gain chip background | `#E6F2EC` | `#16271F` |
+| `--loss-soft` | loss chip and error banner background | `#F8E9E9` | `#2D1B19` |
+| `--warning-soft` | warning chip and notice background | `#FAF0E1` | `#2B2215` |
 
 Colour is never the only signal: values carry a sign (`+`, `−`), risk carries a warning icon, gain/loss chips carry an arrow icon. The legacy names (`--up`, `--down`, `--warn`, `--info`, `--text-dim`, `--elevated`) were removed in Wave 13c; use the tokens above.
 
@@ -66,7 +70,7 @@ Index meanings stay stable (c3 good, c4 caution, c5 neutral blue, c6 bad). No pu
 | `--c5` | grey blue | `#5C7A99` | `#9DB4CC` |
 | `--c6` | red (= loss) | `#B23B3B` | `#E07A72` |
 | `--c7` | sand brown | `#7D6B4F` | `#BFA987` |
-| `--c8` | slate grey (= text-3) | `#5E6570` | `#969CA6` |
+| `--c8` | warm grey (= text-3) | `#5F5B55` | `#A39E96` |
 
 With more than four series, also vary dash (`solid`, `dot`, `dash`, `longdash`) so lines differ without colour.
 
@@ -76,31 +80,39 @@ With more than four series, also vary dash (`solid`, `dot`, `dash`, `longdash`) 
 |---|---|---|---|
 | `--band-tail-alpha` | `0.06` | `0.08` | p1 to p99 band (optional, off by default) |
 | `--band-outer-alpha` | `0.12` | `0.16` | p5 to p25 and p75 to p95 regions |
-| `--band-inner-alpha` | `0.33` | `0.41` | p25 to p75 region (equals outer stacked with 0.24 / 0.30) |
+| `--band-inner-alpha` | `0.33` | `0.38` | p25 to p75 region (dark lowered from 0.41 in Wave 14 so the median keeps 3:1 on the raised surface) |
 | `--path-alpha` | `0.14` | `0.18` | individual paths, colour `--text-2` (many overlapping paths, not single marks; the median carries the 3:1 requirement) |
 | `--hist-bar-alpha` | `0.75` | `0.75` | histogram bars, colour `--text-3` |
 | `--hist-below-alpha` | `0.75` | `0.75` | bars at or below start, colour `--loss` |
 | `--hist-above-alpha` | `0.80` | `0.80` | bars at or above target, colour `--gain` |
 | `--grid` | `= var(--border)` | | horizontal gridlines |
 
-All bands use the hue `--accent`. Median p50 is a 2 px solid `--accent` line. Resolved band colours: light outer `#E6ECF1`, inner `#BACAD8`; dark outer `#262F38`, inner `#3F5365`.
+All bands use the hue `--accent`. Median p50 is a 2 px solid `--accent` line. Where Plotly supports it (`supportsFillGradient()`), `bandFill(tokens, level)` in `charts/sim/fanFigure.ts` adds a vertical `fillgradient` from 70% of the band alpha to the full alpha, so a band never exceeds the alpha the contrast tests measure. This Plotly attribute is the only gradient in the product (the CSS gradient ban stands).
 
-### 1.6 Elevation, scrim
+### 1.6 Depth (Wave 14), scrim, texture
 
-| Token | Light | Dark |
-|---|---|---|
-| `--shadow-pop` (menus, popovers, tooltips, dialogs only) | `0 4px 12px rgb(22 24 29 / 0.08), 0 1px 2px rgb(22 24 29 / 0.06)` | `0 4px 16px rgb(0 0 0 / 0.40), 0 1px 2px rgb(0 0 0 / 0.30)` |
-| `--scrim` (dialog backdrop) | `rgb(22 24 29 / 0.40)` | `rgb(0 0 0 / 0.60)` |
+Dark shadows are darker and tighter, light shadows softer and wider. No glass, no blur backdrop, no glow, no neon.
 
-Cards and panels have no shadow: 1 px `--border` only.
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--shadow-1` | `0 1px 1px rgb(26 25 23 / 0.05), 0 2px 8px rgb(26 25 23 / 0.06)` | `0 1px 1px rgb(0 0 0 / 0.40), 0 2px 8px rgb(0 0 0 / 0.28)` | resting card (contact shadow plus soft ambient shadow) |
+| `--shadow-2` | `0 1px 2px rgb(26 25 23 / 0.06), 0 6px 18px rgb(26 25 23 / 0.09)` | `0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.38)` | hover or raised |
+| `--shadow-3` | `0 2px 6px rgb(26 25 23 / 0.08), 0 14px 32px rgb(26 25 23 / 0.14)` | `0 2px 4px rgb(0 0 0 / 0.40), 0 12px 28px rgb(0 0 0 / 0.50)` | popovers, dialogs, sticky bars |
+| `--shadow-pop` | `var(--shadow-3)` | `var(--shadow-3)` | alias kept for existing callers |
+| `--scrim` (dialog backdrop) | `rgb(26 25 23 / 0.40)` | `rgb(0 0 0 / 0.60)` | |
+| `--border-soft`, `--surface-raised` | see 1.1 | | card border; KPI cards and the hero chart panel |
+| `--surface-texture` | SVG `feTurbulence` noise data URI, black grain | the same, white grain | `background-image` on `body` and `.texture` only; `none` under `forced-colors` |
+| `--texture-opacity` | `0.04` | `0.04` | the opacity baked into the URI; never raise it above 0.04 |
+
+Elevation by role: `.card` is `--surface`, 1 px `--border-soft`, `--shadow-1`; `.card-raised` is `--surface-raised` and `--shadow-2`; `.card-interactive` and `.hover-lift` rise 1 px to `--shadow-2` on hover (fine pointers only); floating layers (menus, popovers, tooltips, dialogs, toasts, the sticky summary) take `--shadow-3`. The texture is noise, not a gradient.
 
 ### 1.7 Removed tokens
 
-`--accent-1`, `--accent-2`, `--accent-3`, `--btn-from`, `--btn-to`, `--on-btn`, `--grad`, `--btn-grad`, `--mesh-a`, `--mesh-b`, `--sheen`, `--glow`, `--glass*`, `--screen-bg`, `--panel`, `--panel-border`, `--wash*`, `--shadow-1`, `--shadow-2`. Wave 13a keeps `--accent-1` and `--panel*` as aliases of the new tokens so not yet migrated views compile; Wave 13c deletes them and the Tailwind names `cyan` and `violet`.
+`--accent-1`, `--accent-2`, `--accent-3`, `--btn-from`, `--btn-to`, `--on-btn`, `--grad`, `--btn-grad`, `--mesh-a`, `--mesh-b`, `--sheen`, `--glow`, `--glass*`, `--screen-bg`, `--panel`, `--panel-border`, `--wash*`. (Wave 14 reintroduces `--shadow-1` and `--shadow-2` with new values; see 1.6.) Wave 13a keeps `--accent-1` and `--panel*` as aliases of the new tokens so not yet migrated views compile; Wave 13c deletes them and the Tailwind names `cyan` and `violet`.
 
 ### 1.8 Measured contrast (WCAG 2.x relative luminance)
 
-Computed with `backend\.venv\Scripts\python.exe` (script in the Wave 13 planner scratchpad; formula as in `plotTheme.contrastRatio`). Requirement: 4.5:1 body text, 3:1 large text, UI boundaries and chart marks.
+Computed with the formula of `plotTheme.contrastRatio`. Requirement: 4.5:1 body text, 3:1 large text, UI boundaries and chart marks. The table gives the Wave 13 measurements of the colours that did not change (semantic and categorical tokens, accent); for the Wave 14 neutrals (text-1 on bg 16.11 light and 16.41 dark, text-2 on surface 9.85 and 9.81, text-3 on bg 6.19 and 7.09, text-3 on surface-2 5.81 and 5.90, control-border on surface 3.82 and 4.06) and for every palette, `tests/shell/tokens.test.ts` is the authority: it asserts every pair here, plus the same text pairs on `--surface-raised`, in every palette and theme.
 
 | Pair | Light | Dark | Need |
 |---|---|---|---|
@@ -130,6 +142,18 @@ Computed with `backend\.venv\Scripts\python.exe` (script in the Wave 13 planner 
 | text-1 on inner band (labels over the fan) | 10.59 | 6.80 | 4.5 |
 
 `--border` (1.27 / 1.30) and `--border-strong` (1.60 / 1.68) are decorative separators only; any boundary a user must see to operate a control uses `--control-border`. `tests/shell/tokens.test.ts` asserts every pair above in both themes.
+
+### 1.9 Palettes (Wave 14, temporary candidates)
+
+`lib/palette.ts` switches the palette with `data-palette` on `<html>`; selection order is `?palette=<id>` in the query string, then in the hash query, then localStorage `omega-palette`, then `ledger`. The override persists, and the attribute is absent for `ledger`. `useThemeVersion()` observes `data-palette` as well as `data-theme`, so charts recolour on either change.
+
+| Palette | Character | Dark accent | Light accent | Neutrals (dark bg, light bg) |
+|---|---|---|---|---|
+| `ledger` | the refined Wave 13 palette, in the two base blocks (the default) | `#7AA7CF` | `#2F5F8A` | `#121110`, `#F6F5F2` |
+| `linen` | warm stone neutrals, deep slate blue accent | `#8BA6D1` | `#2C4C78` | `#151412`, `#F3F0EA` |
+| `harbor` | warm sand neutrals, deep sea teal accent | `#5AAEC6` | `#1A6679` | `#16140F`, `#F5F0E4` |
+
+Rules for every palette: the accent hue stays at least 30 degrees from gain, loss and warning; those three and the band, path and histogram tokens keep their hue families (only lightness moves to keep AA); no purple, violet or indigo; `--c1` is the accent, `--c3` gain, `--c4` warning, `--c6` loss, `--c8` text-3 (harbor makes `--c2` slate blue so it differs from its teal accent). Every palette block defines exactly the same tokens as the base block, and `tests/shell/tokens.test.ts` measures every pair of 1.8 in every palette and theme. The palette blocks are removed when the winner is folded into the base blocks (task `w14-palette-prune`).
 
 ---
 
@@ -171,24 +195,36 @@ Tailwind 4 `@theme` resets `--text-*: initial` and defines only these six, so `t
 - **Use:** control inner padding 8 to 12; card padding 16 (24 on the main chart card at desktop); gap between cards 16; between page sections 24 (32 at desktop); between label and control 4; between fields 12.
 - **Control heights:** 32 px (sm), 36 px (md, default), 40 px (lg, primary action on the simulator).
 - **Radius:** `--radius-sm` 4 px (badges, chips, tooltip, skeleton), `--radius` 6 px (buttons, inputs, selects, segmented control, menu items), `--radius-lg` 8 px (cards, panels, dialogs, menus). No pill shapes except the slider thumb (circle) and status dots. No cut corners.
-- **Borders:** 1 px. Cards `--border`; hover on interactive cards `--border-strong`; inputs `--control-border`; dividers `--border`. Never 2 px borders except the focus ring.
-- **Elevation:** flat. Only floating layers (menus, popovers, tooltips, dialogs, toasts) take `--shadow-pop`.
+- **Borders:** 1 px. Cards `--border-soft` (Wave 14); hover on interactive cards `--border`; table rows and dividers `--border`; inputs `--control-border`; dividers `--border`. Never 2 px borders except the focus ring.
+- **Elevation (Wave 14):** `--shadow-1` rests on cards and tables, `--shadow-2` on raised and hovered cards, `--shadow-3` on floating layers (menus, popovers, tooltips, dialogs, toasts, the sticky summary). See 1.6.
+- **Display type (Wave 14):** the six sizes stay. Two CSS classes add display sizes outside the Tailwind scale: `.type-kpi` (32/40, weight 600, tabular) for KPI values and `.type-display` (40/48, 32/40 below 768 px, weight 600, letter spacing -0.01em) for the Welcome headline.
+- **Layout classes (Wave 14):** `.chart-bleed` (below 768 px: negative inline margin of `--page-pad`, no radius, edge to edge) and `.sticky-summary` (below 768 px: sticky to the bottom, `--surface`, `--shadow-3`).
 
 ---
 
 ## 4. Motion
 
+Wave 14 raises the scale (the JS mirror is `components/motion/tokens.ts`; a test checks it matches `theme.css`).
+
 | Token | Value | Use |
 |---|---|---|
-| `--dur-fast` | 150 ms | hover, press, focus, colour changes, chip toggles |
-| `--dur-base` | 200 ms | menus, tooltips, tabs indicator, dialog in/out, view fade, chart swap fade |
-| `--dur-slow` | 300 ms | stat count up, path draw in, histogram bar grow, progress bar width |
-| `--ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | everything entering or changing value |
+| `--dur-fast` | 150 ms | hover, press, focus ring, colour and shadow steps, chip toggle |
+| `--dur-base` | 220 ms | menus, tooltips, tab indicator, dialog in and out, view fade, chart view swap, skeleton to content |
+| `--dur-slow` | 320 ms | card and section reveal, stagger items, band morph between runs, histogram bar grow |
+| `--dur-draw` | 400 ms | path and band draw in, count up of numbers. Nothing runs longer than this. |
+| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | entering, value changes (default) |
 | `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | exits |
+| `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | morphs between two states (fan morph, view swap) |
+| `--ease-spring` | `cubic-bezier(0.34, 1.12, 0.64, 1)` | press release and chip select only (overshoot at most 2%) |
+| `--stagger` | 40 ms | step between staggered items; at most 6 items stagger, the rest appear with the 6th |
 
-- Nothing bouncy: no springs, no overshoot, no scale above 1.0, no parallax, no pointer following. Press feedback is a colour step only (no translate). Card hover is a border colour change only.
-- View change: 200 ms opacity fade of the main area (View Transitions where available); the top bar never moves.
-- `prefers-reduced-motion: reduce`: all durations become 0, draw in and count up are skipped (final value shown), view transitions are skipped, `scroll-behavior: auto`. `useReducedMotion()` gates JS animation; CSS uses one `@media (prefers-reduced-motion: reduce)` block in `theme.css`.
+- Durations are 150 to 400 ms only. Use ease-out or the spring. Nothing bounces, loops (except the skeleton shimmer), parallaxes or follows the pointer.
+- **Hover:** `.card-interactive` and `.hover-lift` rise 1 px (`translateY(-1px)`) and step from `--shadow-1` to `--shadow-2` (fine pointers only). **Press:** `.pressable` scales to 0.98 on `:active` and releases with `--ease-spring`. Inputs get a border and focus ring transition only.
+- **Load:** `.reveal-item` fades in from opacity 0 and `translateY(8px)` over `--dur-slow`, after `--reveal-delay` (the JS kit sets it, one `--stagger` step per item). It is a CSS animation with a `backwards` fill, so it plays once when the item mounts, never on re-render, and leaves no transform behind.
+- **Skeleton:** `.skeleton` alternates its `background-color` between `--surface-2` and `--border` (no gradient); it is a static block under reduced motion.
+- **Run choreography, morph and view swap:** as in `docs/plans/ui_wave14_brief.md` (skeleton fan, draw in, count up after `--dur-slow`, verdict last; bands and median tween when the step count matches; Fan to Paths cross-fades inside one figure, Histogram swaps the card body).
+- View change: `--dur-base` opacity fade of the main area (View Transitions where available); the top bar never moves.
+- **Reduced motion:** the single `@media (prefers-reduced-motion: reduce)` block in `theme.css` and `html[data-motion="off"]` both set every `--dur-*` and `--stagger` to 0 ms, disable animations and transitions, and remove the hover and press transforms. `useMotionPrefs()` gates JS animation (draw in, morph, count up, stagger, view transitions): final states show immediately and the UI is fully usable. `scroll-behavior` becomes `auto`.
 
 ---
 

@@ -31,3 +31,8 @@ export { ApiHealth } from './ApiHealth'
 export {
   Reveal, RevealGroup, Section, SectionScope, useSections, Advanced, type SectionProps, type AdvancedProps,
 } from './motion'
+export {
+  MOTION, EASE, easeCss, useMotionPrefs, setMotionInTest, motionEnabledNow, CountUp, type CountUpProps, useAnimatedNumber, type AnimatedNumberOptions,
+  Stagger, StaggerItem, type StaggerProps, type StaggerItemProps, SkeletonFan, SkeletonStat, SkeletonText, type SkeletonFanProps, type SkeletonStatProps,
+  type SkeletonTextProps, ViewSwap, type ViewSwapProps, withViewTransition, type ViewTransitionOptions, usePressable,
+} from './motion'
