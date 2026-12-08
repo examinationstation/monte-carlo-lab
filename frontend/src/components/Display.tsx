@@ -1,5 +1,5 @@
 import { ChevronDown, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Icon } from './icons'
 import { FOCUS } from './styles'
 
@@ -30,5 +30,52 @@ export function WarningList({ warnings, defaultOpen }: { warnings: readonly stri
         </ul>
       )}
     </section>
+  )
+}
+
+export type StatusKind = 'ok' | 'warn' | 'idle' | 'err'
+
+const STATUS_WORD: Record<StatusKind, string> = { ok: 'OK', warn: 'Warning', idle: 'Idle', err: 'Error' }
+
+/**
+ * A small status dot (theme.css `.status-dot` with an ok, warn, idle or err variant). Colour is never the only signal:
+ * pass `showLabel` to show the word next to the dot, otherwise it is exposed to assistive tech as screen reader text.
+ */
+export function StatusDot({ status = 'idle', label, showLabel = false, className = '' }: {
+  status?: StatusKind
+  /** Text for the state (default: OK, Warning, Idle, Error). */
+  label?: string
+  /** Render the label next to the dot. */
+  showLabel?: boolean
+  className?: string
+}) {
+  const text = label ?? STATUS_WORD[status]
+  return (
+    <span data-testid="status-dot" data-status={status} className={`inline-flex items-center gap-1.5 ${className}`}>
+      <span aria-hidden="true" className={`status-dot ${status}`} />
+      {showLabel ? <span className="text-xs text-ink-2">{text}</span> : <span className="sr-only">{text}</span>}
+    </span>
+  )
+}
+
+export interface MetricTripletItem {
+  label: string
+  /** Already formatted text or a node. null / undefined renders an em dash, never a made up number. */
+  value: ReactNode
+  hint?: ReactNode
+}
+
+/** Two to four metrics side by side, an eyebrow label over a value, separated by hairline vertical rules (theme.css `.metric-triplet`). */
+export function MetricTriplet({ items, className = '', testId = 'metric-triplet' }: { items: readonly MetricTripletItem[]; className?: string; testId?: string }) {
+  return (
+    <dl data-testid={testId} className={`metric-triplet m-0 ${className}`}>
+      {items.map((m) => (
+        <div key={m.label} className="min-w-0">
+          <dt className="eyebrow">{m.label}</dt>
+          <dd className="num m-0 mt-1 text-base text-ink">{m.value ?? '\u2014'}</dd>
+          {m.hint != null && <p className="m-0 mt-0.5 text-xs text-muted">{m.hint}</p>}
+        </div>
+      ))}
+    </dl>
   )
 }

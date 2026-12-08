@@ -10,8 +10,8 @@ const pub = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..
 const read = (f) => fs.readFileSync(path.join(pub, f), 'utf8')
 const jobs = [
   { svg: 'og-image.svg', out: 'og-image.png', w: 1200, h: 630, scheme: 'dark' },
-  { svg: 'favicon.svg', out: 'apple-touch-icon.png', w: 180, h: 180, scheme: 'light' },
-  { svg: 'favicon.svg', out: 'favicon-32.png', w: 32, h: 32, scheme: 'light' },
+  { svg: 'favicon.svg', out: 'apple-touch-icon.png', w: 180, h: 180, scheme: 'dark' },
+  { svg: 'favicon.svg', out: 'favicon-32.png', w: 32, h: 32, scheme: 'dark' },
 ]
 const browser = await chromium.launch({ channel: 'msedge' })
 const written = []

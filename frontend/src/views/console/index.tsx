@@ -54,8 +54,6 @@ const STEP_TONE: Record<StepState, string> = {
   blocked: 'bg-loss-soft text-loss',
   todo: 'bg-surface-2 text-ink-2',
 }
-/** A gate longer than this is cut in the table; the row's tooltip keeps the whole status and gate. */
-const GATE_CHARS = 64
 const STEP_LABEL: Record<StepState, string> = { done: 'Done', active: 'In progress', blocked: 'Blocked', todo: 'Planned' }
 
 /** The verdict word: from the report's own "Verdict" line when it has one, else the stored verdict text. Whole words only. */
@@ -142,7 +140,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <Section id="overview" title="Overview" icon={ListChecks} reveal={false}>
-      <StatGrid min={170}>
+      <StatGrid cols={3}>
         <StatCard
           label="Waves done"
           value={`${progress.done} / ${progress.total}`}
@@ -154,14 +152,12 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
           label="Decisions"
           value={<span data-testid="decisions-count">{info.decisions}</span>}
           icon={ClipboardCheck}
-          tone="accent"
           help="Entries recorded in the decision log."
         />
         <StatCard
           label="Reports"
           value={info.reports.length}
           icon={ShieldCheck}
-          tone="accent"
           help="Reports written by the independent verifier."
         />
       </StatGrid>
@@ -194,14 +190,14 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                   </tr>
                 </thead>
                 <tbody>
-                  {info.waves.map((w) => {
+                  {info.waves.filter((w) => !isLogRow(w.wave)).map((w) => {
                     const st = waveState(w.status)
                     const gate = doc(w.gate)
                     return (
                       <tr
                         key={w.wave}
-                        className={`border-t border-line ${isLogRow(w.wave) ? 'text-ink-2' : ''}`}
-                        data-testid={isLogRow(w.wave) ? 'log-row' : 'wave-row'}
+                        className="border-t border-line"
+                        data-testid="wave-row"
                         title={`${doc(w.status)}${gate ? `. ${gate}` : ''}`}
                       >
                         <td className="p-2 font-medium">{doc(w.wave)}</td>
@@ -211,7 +207,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                             {STEP_LABEL[st]}
                           </span>
                         </td>
-                        <td className="p-2 text-muted">{gate.length > GATE_CHARS ? `${gate.slice(0, GATE_CHARS).trimEnd()}…` : gate}</td>
+                        <td className="p-2 text-muted">{gate}</td>
                       </tr>
                     )
                   })}

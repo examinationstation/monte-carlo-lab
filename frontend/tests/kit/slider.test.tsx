@@ -235,3 +235,10 @@ test('the info button and range chips follow the label and the 32 px rule', () =
   expect(screen.getByRole('button', { name: 'About Horizon' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '1Y' }).className).toContain('h-8')
 })
+
+test('Enter in the number field is consumed, but Ctrl+Enter and Meta+Enter are left alone for the global run shortcut', () => {
+  render(<Harness />)
+  expect(fireEvent.keyDown(field(), { key: 'Enter' })).toBe(false)
+  expect(fireEvent.keyDown(field(), { key: 'Enter', ctrlKey: true })).toBe(true)
+  expect(fireEvent.keyDown(field(), { key: 'Enter', metaKey: true })).toBe(true)
+})

@@ -7,14 +7,14 @@ import {
 
 const t = fullTokens({ mode: 'dark' } as never)
 
-test('readThemeTokens falls back to the harbor dark tokens when no CSS is loaded', () => {
+test('readThemeTokens falls back to the Observatory dark tokens when no CSS is loaded', () => {
   const r = readThemeTokens()
-  expect(r.bg).toBe('#16140f')
-  expect(r.accent).toBe('#64b0e0')
-  expect(r.text).toBe('#f5f1e6')
+  expect(r.bg).toBe('#0f0e0c')
+  expect(r.accent).toBe('#b8995f')
+  expect(r.text).toBe('#f1ece2')
   expect(r.grid).toBe(r.border)
   expect(r.c).toHaveLength(8)
-  expect(r.bandAlpha).toEqual({ tail: 0.13, outer: 0.26, inner: 0.38 })
+  expect(r.bandAlpha).toEqual({ tail: 0.12, outer: 0.22, inner: 0.3 })
   expect(r.fontSans).toContain('IBM Plex Sans')
   expect(r.fontMono).toContain('IBM Plex Mono')
 })
@@ -53,9 +53,9 @@ test('fanColors: one hue (the accent) at stepped alpha, as rgba strings', () => 
     const p = parseColor(f[k])!
     expect(p.slice(0, 3)).toEqual(a.slice(0, 3))
   }
-  expect(parseColor(f.tail)![3]).toBeCloseTo(0.13, 3)
-  expect(parseColor(f.outer)![3]).toBeCloseTo(0.26, 3)
-  expect(parseColor(f.inner)![3]).toBeCloseTo(0.38, 3)
+  expect(parseColor(f.tail)![3]).toBeCloseTo(0.12, 3)
+  expect(parseColor(f.outer)![3]).toBeCloseTo(0.22, 3)
+  expect(parseColor(f.inner)![3]).toBeCloseTo(0.3, 3)
   expect(parseColor(f.median)![3]).toBe(1)
   expect(parseColor(f.path)![3]).toBeCloseTo(0.18, 3)
   expect(Object.keys(f).sort()).toEqual(['history', 'inner', 'mean', 'median', 'outer', 'path', 'pathHover', 'start', 'stop', 'tail', 'target'].sort())
@@ -113,7 +113,7 @@ test('bandFill returns the flat fill only when fillgradient is unsupported', () 
   expect(supportsFillGradient()).toBe(false)
   const f = bandFill(t, 'outer')
   expect(f.fillgradient).toBeUndefined()
-  expect(parseColor(f.fillcolor)![3]).toBeCloseTo(0.26, 3)
+  expect(parseColor(f.fillcolor)![3]).toBeCloseTo(0.22, 3)
   setFillGradientSupport(true)
   expect(bandFill(t, 'outer').fillgradient).toBeDefined()
 })

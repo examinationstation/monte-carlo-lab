@@ -46,7 +46,7 @@ export function Segmented<T extends string>({
 }) {
   const { refs, onKey, tabIndex } = useRoving(options, value, onChange)
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md bg-surface-2 p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-md border border-line bg-transparent p-0.5">
       {options.map((o, i) => {
         const on = o.value === value
         return (
@@ -62,7 +62,7 @@ export function Segmented<T extends string>({
             tabIndex={tabIndex(i)}
             className={`inline-flex cursor-pointer items-center gap-1 rounded-sm border px-3 font-medium disabled:cursor-not-allowed disabled:opacity-45 ${PRESS} ${TOUCH_HIT} ${FOCUS} ${
               size === 'sm' ? 'h-7 text-xs' : 'h-8 text-sm'
-            } ${on ? 'border-line-strong bg-surface text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}
+            } ${on ? 'border-transparent bg-surface-2 text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKey(e, i)}
           >
@@ -185,7 +185,7 @@ export function SelectField({ label, help, hint, error, className, children, ...
     <Field label={label} help={help} hint={hint} error={error} className={className}>
       {(p) => (
         <span className="relative block min-w-0">
-          <select {...p} {...sel} className="field w-full appearance-none pr-8">
+          <select {...p} {...sel} className="field w-full cursor-pointer appearance-none pr-8">
             {children}
           </select>
           <Icon icon={ChevronDown} size={16} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted" />
@@ -241,7 +241,7 @@ export function Switch({
   )
 }
 
-/** Labelled numeric input (right aligned, tabular). `value` null = empty. Shows a validation message when out of range. */
+/** Labelled numeric input (right aligned, tabular, capped at 10rem wide: D12). `value` null = empty. Shows a validation message when out of range. */
 export function NumberField({
   label,
   value,
@@ -279,7 +279,7 @@ export function NumberField({
   return (
     <Field label={label} help={help} hint={hint} error={message || null} htmlFor={id}>
       {(p) => (
-        <span className="relative block min-w-0">
+        <span className="relative block min-w-0 max-w-40">
           <input
             {...p}
             type="number"

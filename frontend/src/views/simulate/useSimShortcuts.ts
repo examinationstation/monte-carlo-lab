@@ -1,6 +1,7 @@
 import { toast } from '../../components'
 import { MAX_CELLS, MULTI_ASSET_ENGINE, useSimStore, type ViewMode } from '../../state/simStore'
 import { useShortcut } from '../../state/shortcuts'
+import { pathsInvalid } from './pathsGuard'
 
 const ORDER: ViewMode[] = ['fan', 'paths', 'hist']
 
@@ -12,6 +13,7 @@ export function nextView(v: ViewMode): ViewMode {
 /** True when the form's inputs may be run right now (the same rules as the Run button, minus the running state). */
 export function inputsRunnable(): boolean {
   const s = useSimStore.getState()
+  if (pathsInvalid()) return false
   const multi = s.engine === MULTI_ASSET_ENGINE
   const cells = s.n_paths * s.horizon * (multi ? 1 + s.copulaSymbols.length : 1)
   if (cells > MAX_CELLS) return false

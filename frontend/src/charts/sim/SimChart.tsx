@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { ChartTooltip, FOCUS, useReducedMotion } from '../../components'
+import { ChartTooltip, FOCUS } from '../../components'
 import { IS_TEST } from '../../components/hooks'
 import { MOTION, useMotionPrefs } from '../../components/motion'
 import type { SelectedRange } from '../../state/simStore'
@@ -62,8 +62,7 @@ const clampStep = (s: number, n: number) => Math.max(0, Math.min(n - 1, s))
  */
 export function SimChart(props: SimChartProps) {
   const { futureDates, quantiles, paths, S0, historyDates, historyClose, target, stop, runId, mode, height, stale = false, compare = null, selectedRange = null, compact = false, onZoomChange } = props
-  const reduced = useReducedMotion()
-  const { enabled: motionOn } = useMotionPrefs()
+  const { enabled: motionOn, reduced } = useMotionPrefs()
   const themeVersion = useThemeVersion()
   const hasData = futureDates.length > 0 && Object.values(quantiles).some((v) => v.length > 0)
   const ms = useMemo(() => datesToMs(futureDates), [futureDates])
@@ -121,7 +120,9 @@ export function SimChart(props: SimChartProps) {
 
   // Draw in: the plot is revealed from left to right over --dur-draw. Skipped under reduced motion, in tests, for
   // very large figures and for a morph (same step count). `revealedFor` is the run whose draw in has finished.
-  const animate = !reduced && !heavy && !morphRun && (!IS_TEST || drawInEnabledInTest())
+  // motionOn already includes reduced motion and html[data-motion=off]; tests opt in to the draw in separately.
+  const drawInOk = IS_TEST ? drawInEnabledInTest() && !reduced : motionOn
+  const animate = drawInOk && !heavy && !morphRun
   const [revealedFor, setRevealedFor] = useState<string | null>(null)
   const revealed = !animate || revealedFor === runId
   useEffect(() => {
@@ -137,8 +138,17 @@ export function SimChart(props: SimChartProps) {
   }, [runId, animate])
 
   // One tween at a time (morph or cross fade); the latest wins and unmount stops it.
+  // The morph and the view swap fade keep separate slots: a fade must never cancel a running morph, whose end (done) would
+  // then never fire and the fan would keep drawing the previous run's bands.
   const stopTween = useRef<(() => void) | null>(null)
-  useEffect(() => () => stopTween.current?.(), [])
+  const stopFade = useRef<(() => void) | null>(null)
+  useEffect(
+    () => () => {
+      stopTween.current?.()
+      stopFade.current?.()
+    },
+    [],
+  )
 
   // Morph: once the old bands are on screen, tween the band and median traces (y only) to the new run, and fade the
   // new paths in. At the end the figure is redrawn once with the real data.
@@ -196,9 +206,9 @@ export function SimChart(props: SimChartProps) {
     const g = geometry
     const idx = mode === 'paths' ? (g.pathTrace >= 0 ? [g.pathTrace] : []) : [...g.bandTraces.map((b) => b.trace), g.medianTrace]
     if (idx.length === 0) return
-    stopTween.current?.()
+    stopFade.current?.()
     void Promise.resolve(P.restyle?.(el, { opacity: 0 }, idx)).catch(() => undefined)
-    stopTween.current = runTween(MOTION.base, 'out', (e) => {
+    stopFade.current = runTween(MOTION.base, 'out', (e) => {
       void Promise.resolve(P.restyle?.(el, { opacity: e }, idx)).catch(() => undefined)
     })
   }, [mode, drawCount, geometry, heavy, motionOn, ref])

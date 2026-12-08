@@ -52,8 +52,8 @@ test('the top bar has no sidebar: Home and Gallery links, four group dropdowns, 
   render(<App />)
   const nav = screen.getByRole('navigation', { name: 'Views' })
   expect(document.getElementById('app-sidebar')).toBeNull()
-  expect(within(nav).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Home', 'Gallery'])
-  expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  expect(within(nav).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Dashboard', 'Gallery'])
+  expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
   for (const g of ['Simulate', 'Predict', 'Strategy', 'Workspace']) {
     const b = within(nav).getByRole('button', { name: g })
     expect(b).toHaveAttribute('aria-expanded', 'false')

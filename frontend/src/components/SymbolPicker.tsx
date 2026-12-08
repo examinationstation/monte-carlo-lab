@@ -118,6 +118,7 @@ export function SymbolPicker({
               e.preventDefault()
               setActive((a) => (a <= 0 ? hits.length - 1 : a - 1))
             } else if (e.key === 'Enter') {
+              if (e.ctrlKey || e.metaKey) return // let the global Ctrl+Enter run shortcut through
               e.preventDefault()
               commit(showList && active >= 0 ? hits[active].symbol : text)
             } else if (e.key === 'Escape') {
@@ -317,7 +318,7 @@ export function CommandField({
         spellCheck={false}
         placeholder="Symbol or command"
         value={text}
-        className="field num h-11 w-40 pl-9 pr-14 font-medium min-[1100px]:w-56 min-[1280px]:w-64"
+        className="field num h-11 w-40 rounded-full pl-10 pr-14 font-medium min-[1100px]:w-56 min-[1280px]:w-72"
         onChange={(e) => {
           setDraft(e.target.value.toUpperCase())
           setOpen(true)
@@ -339,6 +340,7 @@ export function CommandField({
             e.preventDefault()
             setActive((a) => (a <= 0 ? options.length - 1 : a - 1))
           } else if (e.key === 'Enter') {
+            if (e.ctrlKey || e.metaKey) return // let the global Ctrl+Enter run shortcut through
             e.preventDefault()
             if (active >= 0 && options[active]) choose(options[active])
             else commit(text)

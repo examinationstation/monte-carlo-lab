@@ -44,7 +44,7 @@ function draw(canvas: HTMLCanvasElement, f: Frame, yMin: number, yMax: number, c
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, w, h)
   const pad = PAD
-  const x = (i: number) => pad + (i / STEPS) * (w - 2 * pad)
+  const x = (i: number) => pad + (i / STEPS) * (w - pad)
   // Log scale: equal percentage moves take equal height, so the fan fills the frame symmetrically.
   const lo = Math.log(yMin)
   const span = Math.log(yMax) - lo
@@ -189,7 +189,7 @@ export function FanIllustration() {
   const yPos = (v: number) => (Math.log(Math.min(Y_MAX, Math.max(Y_MIN, v))) - Math.log(Y_MIN)) / (Math.log(Y_MAX) - Math.log(Y_MIN))
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
-    const frac = (e.clientX - rect.left - PAD) / Math.max(1, rect.width - 2 * PAD)
+    const frac = (e.clientX - rect.left - PAD) / Math.max(1, rect.width - PAD)
     setHover({ step: Math.round(Math.min(1, Math.max(0, frac)) * STEPS), kbd: false })
   }
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -229,14 +229,14 @@ export function FanIllustration() {
               aria-hidden="true"
               data-testid="intro-crosshair"
               className="pointer-events-none absolute bottom-2 top-2 w-px bg-ink-2"
-              style={{ left: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${k})` }}
+              style={{ left: `calc(${PAD}px + (100% - ${PAD}px) * ${k})` }}
             />
             {[readout.p05, readout.p50, readout.p95].map((v, i) => (
               <span
                 key={i}
                 aria-hidden="true"
                 className="pointer-events-none absolute h-2 w-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-accent"
-                style={{ left: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${k})`, bottom: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${yPos(v)})` }}
+                style={{ left: `calc(${PAD}px + (100% - ${PAD}px) * ${k})`, bottom: `calc(${PAD}px + (100% - ${2 * PAD}px) * ${yPos(v)})` }}
               />
             ))}
             <div

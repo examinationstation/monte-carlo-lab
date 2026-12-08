@@ -28,6 +28,12 @@ export const PATHS_BAND_SCALE = 0.4
 /** More than this many paths are drawn with WebGL. */
 export const GL_PATH_THRESHOLD = 50
 
+/** The Paths view draws at most this many paths: more only turns into haze (design review D2) and costs a long draw. Reads and selections use every path. */
+export const PATHS_DRAWN_MAX = 200
+
+/** Points per path in the Paths view cloud: thin 1 px lines at low ink lose nothing visible below one point per two pixels, and halving them halves the WebGL upload. */
+export const PATHS_CLOUD_POINTS = 126
+
 export interface FanInput {
   futureDates: string[]
   /** Price quantiles per step, keys "p01" ... "p99". */
@@ -335,15 +341,17 @@ export function buildFanFigure(input: FanInput, o: { webgl: boolean; tokens: The
 
   const glType = (count: number) => (o.webgl && count > GL_PATH_THRESHOLD ? 'scattergl' : 'scatter')
   if (showPaths) {
-    const { x, y } = pathsXY(ms, input.paths)
+    const drawn = input.paths.length > PATHS_DRAWN_MAX ? input.paths.slice(0, PATHS_DRAWN_MAX) : input.paths
+    const { x, y } = pathsXY(ms, drawn, PATHS_CLOUD_POINTS)
     data.push({
-      type: glType(input.paths.length),
+      type: glType(drawn.length),
       mode: 'lines',
       name: 'paths',
       x,
       y,
       connectgaps: false,
-      line: { color: dimmed ? withAlpha(t.textDim, t.pathAlpha * 0.35) : fc.path, width: 1 },
+      // Paths are drawn in the accent family at low ink so the median (drawn after them, thicker) stays clearly on top.
+      line: { color: dimmed ? withAlpha(t.textDim, t.pathAlpha * 0.35) : withAlpha(t.accent, Math.min(t.pathAlpha, 0.14)), width: 1 },
       hoverinfo: 'none',
       showlegend: false,
     })
@@ -353,7 +361,7 @@ export function buildFanFigure(input: FanInput, o: { webgl: boolean; tokens: The
     data.push({ type: o.webgl ? 'scattergl' : 'scatter', mode: 'lines', name: 'selected', x, y, connectgaps: false, line: { color: fc.pathHover, width: 1.5 }, hoverinfo: 'none', showlegend: false })
   }
 
-  if (has('p50')) data.push({ ...edge('p50', q.p50), line: { color: fc.median, width: 2, shape: 'linear' } })
+  if (has('p50')) data.push({ ...edge('p50', q.p50), line: { color: fc.median, width: o.mode === 'paths' ? 3 : 2, shape: 'linear' } })
 
   const hist = historyTail(input, n - 1)
   if (hist) data.push({ type: 'scatter', mode: 'lines', name: 'history', x: hist.x, y: hist.y, line: { color: fc.history, width: 1.5, shape: 'linear' }, hoverinfo: 'none', showlegend: false })
@@ -364,7 +372,7 @@ export function buildFanFigure(input: FanInput, o: { webgl: boolean; tokens: The
   if (cmp && cmp.futureDates.length > 0) {
     const cms = datesToMs(cmp.futureDates)
     const color = categorical(t, 1)
-    const legend = `${cmp.label}${cmp.scaled ? " (scaled to today's start price)" : ''}`
+    const legend = `${cmp.label}${cmp.isSample ? ' (SAMPLE)' : ''}${cmp.scaled ? " (scaled to today's start price)" : ''}`
     const cline = (name: string, y: number[], dash: string, width: number, showlegend: boolean) => {
       compareTraces.push(data.length)
       data.push({ type: 'scatter', mode: 'lines', name, legendgroup: 'compare', x: cms, y, line: { color, width, dash, shape: 'linear' }, hoverinfo: 'none', showlegend })

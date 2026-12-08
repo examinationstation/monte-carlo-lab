@@ -4,7 +4,6 @@ import { fullTokens } from '../../src/charts/plotTheme'
 import { fixture } from '../sim/helpers'
 
 const TOKENS = fullTokens({} as never)
-const finiteAll = (xs: ArrayLike<number>) => Array.from(xs).every((v) => Number.isNaN(v) || Number.isFinite(v))
 
 function input(over: Partial<FanInput> & { steps?: number; S0?: number } = {}): FanInput {
   const steps = over.steps ?? 5

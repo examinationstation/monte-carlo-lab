@@ -1,6 +1,6 @@
-# Omega Lab design system (Wave 13 "Plain Ledger", amended in Wave 14: harbor palette, depth, richer motion)
+# Omega Lab design system (Observatory, Wave 14e; earlier: Wave 13 "Plain Ledger", Wave 14 "harbor")
 
-The single source for how the lab looks and moves. A neutral research instrument: quiet warm neutrals, one muted slate blue accent, semantic gain/loss/warning colours, IBM Plex type, thin borders, short calm motion. No purple, no decorative gradients, no glow, no glass, no 3D, no tilt or magnetic effects.
+The single source for how the lab looks and moves. A research instrument in the language of `docs/design-ref/observatory-reference.jpg`: dark first, a warm near-black ground, panels one step lighter and separated by 1 px hairlines, one muted bronze accent, warm grey text steps, light-weight editorial display type, tiny tracked eyebrows. Semantic gain/loss/warning colours, IBM Plex type, short calm motion. No purple, no decorative gradients (the one exception is the `--spark-fill` token under telemetry sparklines), no glow, no glass, no 3D. Direction: `docs/plans/ui_wave14e_observatory.md`.
 
 Implementation home: `frontend/src/theme.css` (tokens, `@theme` aliases, base classes), `frontend/src/charts/plotTheme.ts` (chart theme), `frontend/src/lib/format.ts` (numbers), `frontend/src/components/**` (kit). Builder contracts: `docs/plans/ui_wave13_brief.md`.
 
@@ -10,7 +10,7 @@ Research inputs: `docs/design-research.md` (Geist role steps, Linear neutral the
 
 ## 1. Colour tokens
 
-Every colour is a CSS custom property in `theme.css`. Dark stays the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`. **Wave 14:** one palette, "harbor" (see 1.9), won a blind test of three candidates; the tables in 1.1 to 1.6 give its values. Components and charts never contain hex, `rgb()` or named colours; they use a token, a Tailwind alias of a token, or `withAlpha(token, a)` in chart code. The only hex allowed outside `theme.css` is the `FALLBACK` object in `plotTheme.ts` (jsdom/SSR), which mirrors the dark values here.
+Every colour is a CSS custom property in `theme.css`. Dark stays the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`. **Wave 14e:** one palette, "Observatory" (see 1.10), replaced harbor; the hex values in the tables of 1.1 to 1.8 are harbor history, `theme.css` and 1.10 hold the current ones. Components and charts never contain hex, `rgb()` or named colours; they use a token, a Tailwind alias of a token, or `withAlpha(token, a)` in chart code. The only hex allowed outside `theme.css` is the `FALLBACK` object in `plotTheme.ts` (jsdom/SSR), which mirrors the dark values here.
 
 ### 1.1 Neutrals (surfaces, borders, text)
 
@@ -143,7 +143,7 @@ Computed with the formula of `plotTheme.contrastRatio`. Requirement: 4.5:1 body 
 
 `--border` (1.27 / 1.30) and `--border-strong` (1.60 / 1.68) are decorative separators only; any boundary a user must see to operate a control uses `--control-border`. `tests/shell/tokens.test.ts` asserts every pair above in both themes.
 
-### 1.9 Palette: harbor (Wave 14)
+### 1.9 Palette: harbor (Wave 14, superseded by 1.10; history)
 
 Harbor won a blind test (4 personas, 130 of 160 points against 118 and 113; see `docs/DECISIONS.md`, "Wave 14 palette") and is the only palette: its values are the two base blocks of `theme.css`. There is no palette switch (`lib/palette.ts` and `data-palette` were removed). `useThemeVersion()` observes `data-theme` only.
 
@@ -156,6 +156,35 @@ Three tweaks requested by the reviewers, applied in the final values:
 | Light canvas less yellow | `--bg` `#F5F0E4` (saturation 0.07 and warmer surfaces `#FCF9F1`, `#ECE6D7`) | `--bg` `#F4F0E8`, surfaces `#FBF9F4`, `#FFFEFB`, `#EBE7DC`, borders `#DCD6C8`, `#E8E3D8`, `#C5BEAE` |
 
 Rules: the accent hue stays at least 30 degrees from loss and warning and at least 40 degrees from gain; gain, loss, warning and the band, path and histogram tokens keep their hue families; no purple, violet or indigo; `--c1` is the accent, `--c3` gain, `--c4` warning, `--c6` loss, `--c8` text-3, and `--c2` is the former teal accent so it differs from the blue one. `tests/shell/tokens.test.ts` measures every pair of 1.8 in light and dark.
+
+### 1.10 Palette: Observatory (Wave 14e, current)
+
+| Token | Dark | Light |
+|---|---|---|
+| `--bg` / `--surface` / `--surface-raised` / `--surface-2` | `#0F0E0C` / `#151412` / `#1B1A17` / `#222019` | `#F3EEE3` / `#FAF7F0` / `#FFFDF8` / `#EBE5D8` |
+| `--border` / `--border-soft` / `--border-strong` / `--control-border` | `#2E2B26` / `#211F1B` / `#433F38` / `#7D776B` | `#D9D1C0` / `#E6DFD0` / `#C1B7A2` / `#857B66` |
+| `--text-1` / `--text-2` / `--text-3` | `#F1ECE2` / `#C4BDB0` / `#9A9387` | `#1C1812` / `#463F33` / `#5F5748` |
+| `--accent` / `--accent-hover` / `--on-accent` / `--accent-soft` | `#B8995F` / `#CDB078` / `#17130B` / `#2A2418` | `#7D5A1C` / `#624511` / `#FFFFFF` / `#EFE4CC` |
+| `--gain` / `--loss` / `--warning` | `#4CB86E` / `#E5646E` / `#E6B43C` | `#1B7A45` / `#B5303C` / `#8F5A00` |
+| `--band-tail/outer/inner-alpha` | 0.12 / 0.22 / 0.30 | 0.07 / 0.14 / 0.30 |
+
+Rules: bronze hue 30 to 45 degrees; gain and loss stay at least 40 degrees from the accent (warning is amber and may sit next to bronze; it is told apart by its label or icon, never by colour alone); all pairs of 1.8 keep their AA targets in both themes (`tests/shell/tokens.test.ts` is the authority). Categorical: `--c1` accent, `--c2` muted teal, `--c3` gain, `--c4` warning, `--c5` grey blue, `--c6` loss, `--c7` sand, `--c8` text-3. Extra tokens: `--radius-frame` (20 px outer frame), `--spark-fill` (the sparkline gradient), `--status-ok/warn/idle/err`.
+
+Classes (theme.css, `@layer components`):
+
+| Class | Use |
+|---|---|
+| `.eyebrow` | 11 px uppercase, 0.12em tracking, `--text-3`, above values and sections |
+| `.type-display` | 40/48 (32/40 mobile), weight 300, tracking -0.025em; a `<span class="dim">` inside is `--text-3` |
+| `.panel`, `.panel-grid` | flat surface panels; the grid draws shared 1 px hairlines with `gap: 1px` over a `--border` ground, an outer border and `--radius-frame` |
+| `.title-glyph` | small bronze bar glyph before a panel title |
+| `.status-dot` + `.ok` `.warn` `.idle` `.err` | 8 px dot, colour from `--status-*` |
+| `.chip-outline` | small uppercase outlined chip |
+| `.search-pill` | rounded top bar search trigger |
+| `.metric-triplet` | label over value columns with hairline vertical separators |
+| `.spark-fill` | `background-image: var(--spark-fill)` under a sparkline |
+
+Accessibility base CSS: under `forced-colors: active`, `[aria-checked="true"]`, `[aria-selected="true"]`, `[aria-pressed="true"]` and switches repaint with `Highlight` (A2). Under `pointer: coarse`, `.field`, selects, number, text and range inputs, `About` InfoTip buttons, radios, tabs, switches, menu items and `summary` get a 44 px minimum (A5).
 
 ---
 

@@ -4,7 +4,9 @@ const COLUMNS = ['p05', 'p25', 'p50', 'p75', 'p95'] as const
 
 function cell(v: unknown): string {
   if (v === null || v === undefined) return ''
-  const t = String(v)
+  let t = String(v)
+  // A text value that starts like a spreadsheet formula would run there: a leading apostrophe makes it plain text.
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = `'${t}`
   return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
 }
 

@@ -1,9 +1,9 @@
 import { ChevronDown, Grid3x3, Link2, Network, TriangleAlert, Waves } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { OutcomeHistogram, SimChart, asHist, pathsEndingIn, percentilePrice, rangeFromBin, rangeShare } from '../charts/sim'
 import { fanXRange } from '../charts'
 import { chart } from './chartLookup'
-import { ChartCard, EmptyState, ErrorState, Icon, MOTION, Notice, Segmented, SkeletonFan, SkeletonStat, StatCard, StatGrid, useIsMobile, useMediaQuery, useMotionPrefs } from '../components'
+import { Button, ChartCard, EmptyState, ErrorState, Icon, MOTION, Notice, Segmented, SkeletonFan, SkeletonStat, StatCard, StatGrid, useIsMobile, useMediaQuery, useMotionPrefs } from '../components'
 import type { SimResult } from '../api/client'
 import { fmtInt, fmtPct, fmtPrice, fmtProb } from '../lib/format'
 import { compareOverlay, useScenarioStore } from '../state/scenarios'
@@ -22,6 +22,12 @@ export function regimeHistory(reg: Record<string, unknown>, dates: string[], clo
   const a = alignHistory(info, dates, close)
   return { historyDates: a.dates, historyClose: a.close, historyStates: a.states }
 }
+
+const VolFan = chart('VolFan')
+const RegimeChart = chart('RegimeChart')
+const AssetFans = chart('AssetFans')
+const CorrelationHeatmap = chart('CorrelationHeatmap')
+const DiagnosticsTable = chart('DiagnosticsTable')
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
@@ -55,7 +61,7 @@ function Verdict({ text }: { text: string }) {
     <p
       data-testid="verdict"
       aria-live="polite"
-      className="text-lg text-ink min-[640px]:text-xl"
+      className="max-w-[70ch] text-lg font-light leading-snug tracking-tight text-ink"
       style={{ opacity: shown || !enabled ? 1 : 0, transition: 'opacity var(--dur-base) var(--ease-out)' }}
     >
       {text}
@@ -63,18 +69,31 @@ function Verdict({ text }: { text: string }) {
   )
 }
 
-/** "12 of 300 shown paths end between $700 and $725 (4.1% of all paths)". Polite live region; nothing while no bar is chosen. */
+/**
+ * "12 of 300 shown paths end between $700 and $725 (4.1% of all paths)" with a Clear selection chip. The line has a fixed
+ * height whether or not a bar is chosen, so choosing one never moves the page. Polite live region; empty while no bar is chosen.
+ */
 function SelectionStatus({ r }: { r: SimResult }) {
   const sel = useSimStore((s) => s.selectedRange)
+  const setSelectedRange = useSimStore((s) => s.setSelectedRange)
   const hist = asHist(r.terminal_hist)
-  if (!sel || !hist) return null
   const shown = r.display_paths ?? []
-  const n = pathsEndingIn(shown, sel).length
-  const dp = sel.hi - sel.lo >= 5 ? 0 : 2
+  const active = !!sel && !!hist
+  const n = active ? pathsEndingIn(shown, sel).length : 0
+  const dp = active && sel.hi - sel.lo >= 5 ? 0 : 2
   return (
-    <p data-testid="selection-status" aria-live="polite" role="status" className="num text-sm text-ink-2">
-      {fmtInt(n)} of {fmtInt(shown.length)} shown paths end between {fmtPrice(sel.lo, { dp })} and {fmtPrice(sel.hi, { dp })} ({fmtPct(rangeShare(hist, sel))} of all paths)
-    </p>
+    <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
+      {active && (
+        <>
+          <p data-testid="selection-status" aria-live="polite" role="status" className="num min-w-0 text-sm text-ink-2">
+            {fmtInt(n)} of {fmtInt(shown.length)} shown paths end between {fmtPrice(sel.lo, { dp })} and {fmtPrice(sel.hi, { dp })} ({fmtPct(rangeShare(hist, sel))} of all paths)
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => setSelectedRange(null)}>
+            Clear selection
+          </Button>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -95,6 +114,7 @@ function MainHistogram({ r, height }: { r: SimResult; height: number }) {
       percentileValue={percentilePrice(r.quantiles, hist, percentile)}
       height={height}
       variant="main"
+      showClear={false}
       testId="outcome-histogram-main"
       selectedBin={selectedRange?.bin ?? null}
       onSelectBin={(bin) => setSelectedRange(bin == null || !hist ? null : rangeFromBin(hist, bin))}
@@ -157,7 +177,8 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
   const compareId = useScenarioStore((s) => s.compareId)
   const chartH = mobile ? 320 : tablet ? 320 : 420
   // A new run clears the chosen price range (its bins belong to the old histogram); so does Escape.
-  useEffect(() => {
+  // Before paint, so the old range never shows for one frame on the new run's paths.
+  useLayoutEffect(() => {
     setSelectedRange(null)
   }, [r.run_id, setSelectedRange])
   const hasSelection = selectedRange != null
@@ -190,11 +211,6 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
     [r.run_id],
   )
   const warnings = [...new Set([...(r.data.warnings ?? []), ...(r.warnings ?? [])])]
-  const VolFan = chart('VolFan')
-  const RegimeChart = chart('RegimeChart')
-  const AssetFans = chart('AssetFans')
-  const CorrelationHeatmap = chart('CorrelationHeatmap')
-  const DiagnosticsTable = chart('DiagnosticsTable')
   // Optional panel props, memoised on run_id like the fan.
   const extra = useMemo(() => {
     const has = (o: Record<string, unknown> | null | undefined) => !!o && Object.keys(o).length > 0
@@ -306,7 +322,7 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
             )
           }
         </ChartCard>
-        {xl && viewMode !== 'hist' && <CompactOutcome r={r} height={260} />}
+        {xl && viewMode !== 'hist' && <CompactOutcome r={r} height={260} showClear={false} />}
       </div>
 
       <SelectionStatus r={r} />
@@ -376,10 +392,10 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
         )}
       </StatGrid>
 
-      {!xl && viewMode !== 'hist' && <CompactOutcome r={r} height={mobile ? 200 : 240} />}
+      {!xl && viewMode !== 'hist' && <CompactOutcome r={r} height={mobile ? 200 : 240} showClear={false} />}
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <OutcomePanel r={r} height={mobile ? 220 : 280} />
+        <OutcomePanel r={r} height={mobile ? 220 : 280} showClear={false} />
         <PercentileTable r={r} />
       </div>
 

@@ -25,8 +25,8 @@ const motion = vars(/:root/) // the plain :root block: motion and layout tokens 
 type Tokens = Record<string, string>
 interface Variant { palette: string; theme: 'dark' | 'light'; tokens: Tokens; block: Tokens }
 const VARIANTS: Variant[] = [
-  { palette: 'harbor', theme: 'dark', tokens: dark, block: dark },
-  { palette: 'harbor', theme: 'light', tokens: light, block: lightBlock },
+  { palette: 'observatory', theme: 'dark', tokens: dark, block: dark },
+  { palette: 'observatory', theme: 'light', tokens: light, block: lightBlock },
 ]
 
 /** Resolve var(--x) and flatten any alpha over `over`. */
@@ -173,16 +173,14 @@ for (const { palette, theme: name, tokens: theme } of VARIANTS) {
     }
   })
 
-  test(`${tag}: the accent hue stays clearly apart from gain, loss and warning`, () => {
+  test(`${tag}: the bronze accent hue stays at least 40 degrees from gain and loss (warning is amber and may sit near it)`, () => {
     const a = hue(theme, '--accent')
-    for (const n of ['--loss', '--warning']) {
-      expect(hueGap(a, hue(theme, n)), `${tag} accent vs ${n}`).toBeGreaterThanOrEqual(30)
+    for (const n of ['--gain', '--loss']) {
+      expect(hueGap(a, hue(theme, n)), `${tag} accent vs ${n}`).toBeGreaterThanOrEqual(40)
     }
-    // the accent (sea blue) and the gain (pure green) must read as different meanings
-    expect(hueGap(a, hue(theme, '--gain')), `${tag} accent vs gain`).toBeGreaterThanOrEqual(40)
-    // the accent is a sea blue: hue between 170 and 235
-    expect(a).toBeGreaterThanOrEqual(170)
-    expect(a).toBeLessThanOrEqual(235)
+    // the accent is a muted bronze: hue between 30 and 45
+    expect(a).toBeGreaterThanOrEqual(30)
+    expect(a).toBeLessThanOrEqual(45)
   })
 
   test(`${tag}: gain, loss and warning keep their hue families`, () => {
@@ -249,35 +247,22 @@ test('the light cream canvas is warm but not yellow: hue 35 to 45 degrees, satur
   expect(sat).toBeLessThan(0.12)
 })
 
-test('harbor values: warm sand neutrals, a sea blue accent apart from a pure green gain', () => {
-  expect(dark['--bg']).toBe('#16140f')
-  expect(dark['--surface']).toBe('#1f1d17')
-  expect(dark['--surface-raised']).toBe('#26241d')
-  expect(dark['--surface-2']).toBe('#2b2921')
-  expect(dark['--border']).toBe('#3b382e')
-  expect(dark['--text-1']).toBe('#f5f1e6')
-  expect(dark['--accent']).toBe('#64b0e0')
-  expect(dark['--accent-hover']).toBe('#86c2e8')
+test('Observatory values: warm near-black neutrals with a bronze accent, warm ivory light', () => {
+  expect(dark['--bg']).toBe('#0f0e0c')
+  expect(dark['--surface']).toBe('#151412')
+  expect(dark['--surface-raised']).toBe('#1b1a17')
+  expect(dark['--border']).toBe('#2e2b26')
+  expect(dark['--text-1']).toBe('#f1ece2')
+  expect(dark['--accent']).toBe('#b8995f')
   expect(dark['--gain']).toBe('#4cb86e')
-  expect(dark['--loss']).toBe('#e07a72')
-  expect(dark['--warning']).toBe('#e3a24a')
-  expect(light['--bg']).toBe('#f4f0e8')
-  expect(light['--surface']).toBe('#fbf9f4')
-  expect(light['--surface-raised']).toBe('#fffefb')
-  expect(light['--surface-2']).toBe('#ebe7dc')
-  expect(light['--border']).toBe('#dcd6c8')
-  expect(light['--text-1']).toBe('#1f1b13')
-  expect(light['--accent']).toBe('#1c6a96')
-  expect(light['--accent-hover']).toBe('#155378')
-  expect(light['--gain']).toBe('#1b7a45')
-  expect(light['--loss']).toBe('#b23b3b')
-  expect(light['--warning']).toBe('#9a5800')
-  expect(dark['--band-tail-alpha']).toBe('0.13')
-  expect(dark['--band-outer-alpha']).toBe('0.26')
-  expect(dark['--band-inner-alpha']).toBe('0.38')
-  expect(light['--band-inner-alpha']).toBe('0.33')
-  expect(dark['--shadow-3']).toMatch(/rgb\(0 0 0 \/ 0\.5\)/)
-  expect(light['--shadow-3']).toMatch(/rgb\(31 27 19 \/ 0\.14\)/)
+  expect(dark['--loss']).toBe('#e5646e')
+  expect(dark['--warning']).toBe('#e6b43c')
+  expect(light['--bg']).toBe('#f3eee3')
+  expect(light['--surface']).toBe('#faf7f0')
+  expect(light['--text-1']).toBe('#1c1812')
+  expect(light['--accent']).toBe('#7d5a1c')
+  expect(light['--loss']).toBe('#b5303c')
+  expect(light['--warning']).toBe('#8f5a00')
 })
 
 test('the outer fan bands are clearly visible in dark: the outer band differs from the surface by at least 1.25:1', () => {
@@ -309,7 +294,7 @@ function outsideTokens(text: string): string {
 }
 
 test('flat: no gradient, blur, glow, glass, mesh or clip path in the stylesheet; the texture and colour literals live in token blocks only', () => {
-  expect(css).not.toMatch(/linear-gradient|radial-gradient|conic-gradient|repeating-linear-gradient/)
+  expect(outsideTokens(css)).not.toMatch(/linear-gradient|radial-gradient|conic-gradient|repeating-linear-gradient/) // only the --spark-fill token
   expect(css).not.toMatch(/backdrop-filter|-webkit-backdrop-filter/)
   expect(css).not.toMatch(/clip-path|skewX/)
   expect(css).not.toMatch(/--glow|--sheen|--mesh-a:\s*rgb|--screen-bg|--wash/)
@@ -339,9 +324,9 @@ test('type scale: the default Tailwind sizes are reset and exactly six remain (1
   expect(sizes).toEqual([['xs', 12], ['sm', 14], ['base', 16], ['lg', 20], ['xl', 28], ['2xl', 40]])
 })
 
-test('display type classes: .type-kpi is 32/40 at 600, .type-display is 40/48 (32/40 below 768 px) at 600', () => {
-  expect(css).toMatch(/\.type-kpi\s*\{[^}]*font-size: 2rem;[^}]*line-height: 2\.5rem;[^}]*font-weight: 600;[^}]*tabular-nums/)
-  expect(css).toMatch(/\.type-display\s*\{[^}]*font-size: 2\.5rem;[^}]*line-height: 3rem;[^}]*font-weight: 600;[^}]*letter-spacing: -0\.01em/)
+test('display type classes: .type-kpi is 32/40 at 300, .type-display is 40/48 (32/40 below 768 px) at 300', () => {
+  expect(css).toMatch(/\.type-kpi\s*\{[^}]*font-size: 2rem;[^}]*line-height: 2\.5rem;[^}]*font-weight: 300;[^}]*tabular-nums/)
+  expect(css).toMatch(/\.type-display\s*\{[^}]*font-size: 2\.5rem;[^}]*line-height: 3rem;[^}]*font-weight: 300;[^}]*letter-spacing: -0\.025em/)
   expect(css).toMatch(/@media \(max-width: 767px\)\s*\{\s*\.type-display\s*\{[^}]*font-size: 2rem;[^}]*line-height: 2\.5rem/)
 })
 
@@ -410,4 +395,22 @@ test('hover and press motion is limited to the lift (translateY(-1px)) and the p
   }
   expect(moves.length).toBeGreaterThan(0)
   expect(css).toMatch(/@media \(hover: hover\)\s*\{[\s\S]*?translateY\(-1px\)/)
+})
+
+test('Observatory: the dark ground is a warm near-black (luminance under 0.01), panels one step lighter, and the new class names exist', () => {
+  const lum = (n: string) => contrastRatio(color(dark, n), '#000000')
+  expect(lum("--bg")).toBeLessThan(1.3)
+  expect(lum('--surface')).toBeGreaterThan(lum('--bg'))
+  for (const c of ['.eyebrow', '.panel', '.panel-grid', '.status-dot', '.chip-outline', '.title-glyph', '.search-pill', '.metric-triplet', '.type-display']) {
+    expect(css, c).toContain(c)
+  }
+  for (const v of ['ok', 'warn', 'idle', 'err']) expect(css).toContain(`.status-dot.${v}`)
+  expect(css).toMatch(/--spark-fill:\s*linear-gradient/)
+  expect(css).toMatch(/\.type-display \{[^}]*font-weight: 300/)
+})
+
+test('A2 and A5: forced colours mark selected states, and coarse pointers get 44 px minimums', () => {
+  expect(css).toMatch(/forced-colors: active[\s\S]*\[aria-checked="true"][\s\S]*Highlight/)
+  for (const a of ['aria-selected="true"', 'aria-pressed="true"', 'role="switch"']) expect(css).toContain(a)
+  expect(css).toMatch(/pointer: coarse[\s\S]*input\[type="range"][\s\S]*min-height: 44px/)
 })

@@ -239,15 +239,12 @@ export function shareUrl(): string {
   return `${window.location.origin}${window.location.pathname}#/simulate${q ? `?${q}` : ''}`
 }
 
-/** history.replaceState with the current query. Never fires hashchange; no-op off #/simulate. Keeps a `palette` key. */
+/** history.replaceState with the current query. Never fires hashchange; no-op off #/simulate. */
 export function replaceSimQuery(): void {
   const hash = window.location.hash
   const path = hash.split('?')[0]
   if (path !== '#/simulate' && path !== '#simulate') return
-  const palette = new URLSearchParams(simQueryFromHash(hash)).get('palette')
-  const parts = [currentQuery()]
-  if (palette) parts.push(`palette=${encodeURIComponent(palette)}`)
-  const q = parts.filter(Boolean).join('&')
+  const q = currentQuery()
   const next = `${window.location.pathname}${window.location.search}#/simulate${q ? `?${q}` : ''}`
   const cur = `${window.location.pathname}${window.location.search}${hash}`
   if (next !== cur) window.history.replaceState(window.history.state, '', next)

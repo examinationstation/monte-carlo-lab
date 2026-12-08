@@ -16,9 +16,11 @@ export function horizonWords(days: number, periodsPerYear = 252): string {
 
 /** "In 77 of 100", "Fewer than 1 in 100" or "More than 99 in 100": the share of paths that end higher, as a count out of 100. */
 export function outOfHundred(pUp: number): { lead: string; few: boolean; many: boolean } {
-  if (pUp < 0.005) return { lead: 'Fewer than 1 in 100', few: true, many: false }
-  if (pUp > 0.995) return { lead: 'More than 99 in 100', few: false, many: true }
-  return { lead: `In ${Math.round(pUp * 100)} of 100`, few: false, many: false }
+  // Thresholds are on the ROUNDED count, so "In 0 of 100" and "In 100 of 100" can never be printed.
+  const k = Math.round(pUp * 100)
+  if (k <= 0) return { lead: 'Fewer than 1 in 100', few: true, many: false }
+  if (k >= 100) return { lead: 'More than 99 in 100', few: false, many: true }
+  return { lead: `In ${k} of 100`, few: false, many: false }
 }
 
 /**

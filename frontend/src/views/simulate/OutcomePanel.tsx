@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import type { SimResult } from '../../api/client'
-import { Card } from '../../components'
+import { ChevronDown } from 'lucide-react'
+import { Card, Icon } from '../../components'
 import { OutcomeHistogram, PERCENTILE_CHOICES, asHist, percentilePrice, probAtOrBelowStart, probBelow } from '../../charts/sim'
 import { rangeFromBin } from '../../charts/sim/selection'
 import type { Hist } from '../../charts/distribution/histMath'
@@ -29,7 +30,7 @@ function useSelectedBin(r: SimResult, hist: Hist | null): { selectedBin: number 
 }
 
 /** Outcome histogram of the final prices, its percentile select, the compare price and the two probabilities beside it. */
-export function OutcomePanel({ r, height }: { r: SimResult; height: number }) {
+export function OutcomePanel({ r, height, showClear = true }: { r: SimResult; height: number; showClear?: boolean }) {
   const percentile = useSimStore((s) => s.percentile)
   const setPercentile = useSimStore((s) => s.setPercentile)
   const outcomeTarget = useSimStore((s) => s.outcomeTarget)
@@ -51,11 +52,14 @@ export function OutcomePanel({ r, height }: { r: SimResult; height: number }) {
       <div className="mb-3 flex flex-wrap items-end gap-4">
         <div className="grid gap-1">
           <label htmlFor={selectId} className="text-xs font-medium text-ink-2">Percentile</label>
-          <select id={selectId} data-testid="percentile-select" className="field" value={percentile} onChange={(e) => setPercentile(Number(e.target.value))}>
-            {options.map((p) => (
-              <option key={p} value={p}>{cap(fmtPercentile(p))}</option>
-            ))}
-          </select>
+          <span className="relative block min-w-0">
+            <select id={selectId} data-testid="percentile-select" className="field w-full appearance-none pr-8" value={percentile} onChange={(e) => setPercentile(Number(e.target.value))}>
+              {options.map((p) => (
+                <option key={p} value={p}>{cap(fmtPercentile(p))}</option>
+              ))}
+            </select>
+            <Icon icon={ChevronDown} size={16} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-muted" />
+          </span>
         </div>
         <div className="grid gap-1">
           <label htmlFor={targetId} className="text-xs font-medium text-ink-2">Price to compare</label>
@@ -65,6 +69,7 @@ export function OutcomePanel({ r, height }: { r: SimResult; height: number }) {
             type="number"
             min={0}
             step="any"
+            placeholder="e.g. 800"
             className="field num w-32"
             value={outcomeTarget ?? reqTarget ?? ''}
             onChange={(e) => {
@@ -83,6 +88,7 @@ export function OutcomePanel({ r, height }: { r: SimResult; height: number }) {
         height={height}
         selectedBin={selectedBin}
         onSelectBin={onSelectBin}
+        showClear={showClear}
       />
       <dl className="mt-3 grid gap-2 text-sm">
         <div className="flex items-baseline justify-between gap-3">
@@ -101,7 +107,7 @@ export function OutcomePanel({ r, height }: { r: SimResult; height: number }) {
 }
 
 /** Compact histogram for the wide layout, beside the fan: the same selection, and the 5th, median and 95th end prices. */
-export function CompactOutcome({ r, height }: { r: SimResult; height: number }) {
+export function CompactOutcome({ r, height, showClear = true }: { r: SimResult; height: number; showClear?: boolean }) {
   const outcomeTarget = useSimStore((s) => s.outcomeTarget)
   const hist = useMemo(() => asHist(r.terminal_hist), [r.terminal_hist])
   const { selectedBin, onSelectBin } = useSelectedBin(r, hist)
@@ -110,7 +116,7 @@ export function CompactOutcome({ r, height }: { r: SimResult; height: number }) 
   const target = outcomeTarget ?? reqTarget
   const ends = [5, 50, 95].map((p) => ({ p, v: percentilePrice(r.quantiles, hist, p) }))
   return (
-    <Card title="Final prices" subtitle="Share of paths by the price they end at" level={3} testId="hist-compact" className="h-full">
+    <Card title="Outcome spread" subtitle="Where the 5th, median and 95th paths end" level={3} testId="hist-compact" className="h-full">
       <OutcomeHistogram
         hist={hist}
         S0={S0}
@@ -122,6 +128,7 @@ export function CompactOutcome({ r, height }: { r: SimResult; height: number }) 
         testId="outcome-histogram-compact"
         selectedBin={selectedBin}
         onSelectBin={onSelectBin}
+        showClear={showClear}
       />
       <dl className="mt-2 grid gap-1 text-sm">
         {ends.map(({ p, v }) => (

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { applySimQuery, replaceSimQuery, simQueryFromHash } from '../../state/urlState'
+import { applySimQuery, encodeSimQuery, replaceSimQuery, simQueryFromHash } from '../../state/urlState'
+import { inputsRunnable } from './useSimShortcuts'
 import { useSimStore } from '../../state/simStore'
 import type { SimRun } from '../useSimulate'
 
@@ -46,10 +47,29 @@ export function useUrlSync(sim: SimRun): { rejected: string[]; applied: number; 
     replaceSimQuery()
   }, [])
 
+  // The run is started from a timer that the cleanup cancels: React StrictMode runs this effect twice in development, and
+  // the first pass's run would otherwise be aborted by the view's own cleanup and never restarted.
   useEffect(() => {
     if (!wantRun.current) return
-    wantRun.current = false
-    runRef.current()
+    const id = setTimeout(() => {
+      wantRun.current = false
+      if (inputsRunnable()) runRef.current()
+    }, 0)
+    return () => clearTimeout(id)
+  }, [])
+
+  // A share link pasted into the address bar while this view is open: apply it (and run it when it says run=1).
+  useEffect(() => {
+    const onHash = () => {
+      const q = simQueryFromHash()
+      if (!q || q === encodeSimQuery(useSimStore.getState())) return
+      const res = applySimQuery(q)
+      setState((st) => ({ rejected: res.rejected, applied: res.applied ? st.applied + 1 : st.applied }))
+      replaceSimQuery()
+      if (res.run) setTimeout(() => { if (inputsRunnable()) runRef.current() }, 0)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
   useEffect(() => {

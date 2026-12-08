@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const HOME_OWN_WORDS = 57 // page header, one button, a tour link, three Start here cards, the Research only chip and the loading cards
+const HOME_OWN_WORDS = 190 // the dashboard is denser than the old Home: headline, hero, metrics, watchlist, featured study, explore, distribution, telemetry (loading state)
 
 /** Words in text nodes that are not CSS, tooltip bodies or hidden. */
 function visibleWords(root: HTMLElement): number {

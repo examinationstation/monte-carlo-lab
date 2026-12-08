@@ -87,14 +87,14 @@ test('every top bar control carries a 44 px hit area class and the mobile palett
   expect(header.querySelector('[class*="[&_button]:min-h-11"]')).not.toBeNull()
   expect(header.querySelector('[class*="[&_button]:min-w-11"]')).not.toBeNull()
   expect(screen.getByRole('button', { name: 'Search commands' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Home' }).className).toContain('h-11')
+  expect(screen.getByRole('link', { name: 'Dashboard' }).className).toContain('h-11')
 })
 
-test('the wordmark is the mark plus "Omega Lab" at text-base', () => {
+test('the wordmark is the mark plus "Omega Lab" in a light tracked style', () => {
   render(<TopBar {...props} />)
   const word = screen.getAllByText('Omega Lab')[0]
-  expect(word.className).toContain('text-base')
-  expect(word.className).toContain('font-semibold')
+  expect(word.className).toContain('font-light')
+  expect(word.className).toContain('tracking-')
   expect(screen.getAllByTestId('brand-mark')[0]).toHaveAttribute('aria-hidden', 'true')
 })
 
@@ -145,4 +145,24 @@ test('index.html carries the description, Open Graph, Twitter, theme colour and 
   const og = readFileSync(resolve(__dirname, '../../public/og-image.svg'), 'utf8')
   expect(og).toContain('Simulate thousands')
   expect(og).not.toMatch(/\$|%|<text[^>]*>\s*\d/) // no prices or statistics
+})
+
+test('Ctrl/Meta+Enter in the command field is not swallowed (the global run shortcut needs it), plain Enter still is', () => {
+  const onSymbol = vi.fn()
+  render(<TopBar {...props} onSymbol={onSymbol} />)
+  const input = screen.getByRole('combobox', { name: 'Search symbol' })
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: 'aapl' } })
+  expect(fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })).toBe(true) // not default-prevented
+  expect(fireEvent.keyDown(input, { key: 'Enter', metaKey: true })).toBe(true)
+  expect(onSymbol).not.toHaveBeenCalled()
+  expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false)
+  expect(onSymbol).toHaveBeenCalledWith('AAPL')
+})
+
+test('the brand home link is at least 44 px wide and tall by class', () => {
+  render(<TopBar {...props} />)
+  const link = screen.getByRole('link', { name: /home$/ })
+  expect(link.className).toContain('min-w-11')
+  expect(link.className).toContain('min-h-11')
 })

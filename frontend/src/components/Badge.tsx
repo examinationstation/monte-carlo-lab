@@ -47,9 +47,13 @@ export function SampleBadge({ className = '' }: { className?: string }) {
 /** The "Research only" chip every page header carries (the title attribute holds the full notice; the footer repeats it on every page). */
 export function AdviceChip() {
   return (
-    <Badge tone="neutral" icon={Info} wrap title="Research and education only. Not investment advice. This lab never places trades.">
+    <span
+      title="Research and education only. Not investment advice. This lab never places trades."
+      className="chip-outline inline-flex max-w-full items-center gap-1"
+    >
+      <Icon icon={Info} size={12} />
       Research only
-    </Badge>
+    </span>
   )
 }
 

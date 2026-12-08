@@ -45,10 +45,10 @@ export interface TopBarProps {
 
 /** The accent soft pill drawn behind the active top level item (no sliding, no spring). */
 function ActivePill() {
-  return <span aria-hidden="true" data-testid="nav-pill" className="absolute inset-0 -z-10 rounded-md bg-accent-soft" />
+  return <span aria-hidden="true" data-testid="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-accent-soft" />
 }
 
-const NAV_ITEM = `relative isolate inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border-0 bg-transparent px-3 text-sm font-medium text-ink-2 no-underline ${MOTION} hover:text-ink data-[active=true]:text-accent ${FOCUS}`
+const NAV_ITEM = `relative isolate inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-sm font-normal text-ink-2 no-underline ${MOTION} hover:text-ink data-[active=true]:text-accent ${FOCUS}`
 
 /** One card of a mega menu (and of the mobile sheet): icon, full name, one line question, shortcut. */
 function ViewCard({ id, current, onGo, compact = false }: { id: ViewId; current: ViewId; onGo: () => void; compact?: boolean }) {
@@ -210,7 +210,7 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
       className="view-enter fixed inset-0 z-[65] flex flex-col overflow-y-auto bg-bg"
     >
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-0 border-b border-solid border-line px-4">
-        <a href="#/home" onClick={onClose} aria-label="Omega Monte Carlo Lab, home" className="no-underline">
+        <a href="#/home" onClick={onClose} aria-label="Omega Monte Carlo Lab, home" className="inline-flex min-h-11 min-w-11 items-center no-underline">
           <Brand />
         </a>
         <IconButton ref={closeBtn} icon={X} label="Close menu" tooltip={false} onClick={onClose} />
@@ -429,9 +429,9 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
   )
 
   return (
-    <div className="sticky top-0 z-40 border-0 border-b border-solid border-line bg-bg shadow-(--shadow-1)">
-      <header ref={headerRef} data-testid="top-bar" className={`mx-auto flex h-14 ${PAGE_MAX} items-center gap-2 px-3 sm:px-4`}>
-        <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className={`mr-2 inline-flex min-h-11 shrink-0 items-center rounded-sm no-underline ${FOCUS}`}>
+    <div className="sticky top-0 z-40 border-0 border-b border-solid border-line bg-bg">
+      <header ref={headerRef} data-testid="top-bar" className={`mx-auto flex h-14 ${PAGE_MAX} items-center gap-2 px-3 sm:px-5`}>
+        <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className={`mr-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full no-underline ${FOCUS}`}>
           <span className="hidden min-[640px]:inline">
             <Brand />
           </span>
@@ -441,7 +441,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
         </a>
         {!narrow && (
           <nav aria-label="Views" className="flex shrink-0 items-center gap-0.5">
-            {link('home', 'Home')}
+            {link('home', VIEW_BY_ID.home.label)}
             {MENU_GROUPS.map((g) => {
               const on = open === g
               return (
@@ -471,7 +471,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             {link('gallery', 'Gallery')}
           </nav>
         )}
-        <div className="ml-auto flex min-w-0 items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11 [&_a]:min-h-11">
+        <div className="ml-auto flex min-w-0 items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:rounded-full [&_a]:min-h-11 [&_a]:min-w-11">
           <CommandField value={symbol} onChange={onSymbol} commands={commands} onPalette={onPalette} />
           {indicator && (
             <span

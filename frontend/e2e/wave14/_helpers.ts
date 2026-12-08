@@ -9,14 +9,14 @@ export { openAdvanced, setField, backendReady } from '../screens/_helpers'
  * screens/_helpers.ts with reasons) plus a POST log of /api/simulate request bodies.
  */
 export const test = base.extend<{ posts: Record<string, any>[] }>({
-  posts: async ({ page }, use) => {
+  posts: async ({ page }, provide) => {
     const bodies: Record<string, any>[] = []
     page.on('request', (r) => {
       if (r.method() === 'POST' && /\/api\/simulate(\?|$)/.test(r.url())) {
         try { bodies.push(r.postDataJSON()) } catch { bodies.push({}) }
       }
     })
-    await use(bodies)
+    await provide(bodies)
   },
 })
 export { allowed }

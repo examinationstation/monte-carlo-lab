@@ -14,6 +14,8 @@ export interface Scenario {
   horizon: number
   nPaths: number
   seed: number
+  /** True when the run used SAMPLE data. Older saved items default to false. */
+  isSample?: boolean
   S0: number
   futureDates: string[]
   quantiles: { p05: number[]; p25: number[]; p50: number[]; p75: number[]; p95: number[] }
@@ -24,6 +26,7 @@ export interface Scenario {
 
 export interface CompareOverlay {
   label: string
+  isSample?: boolean
   futureDates: string[]
   p05: number[]
   p50: number[]
@@ -131,7 +134,8 @@ export const useScenarioStore = create<ScenarioState>()((set, get) => {
         engine: r.engine,
         horizon: r.horizon_days,
         nPaths: r.n_paths,
-        seed: r.request?.seed ?? 0,
+        seed: r.seed,
+        isSample: r.data.is_sample === true,
         S0: r.S0,
         futureDates: [...r.future_dates],
         quantiles: { p05: [...q.p05], p25: [...q.p25], p50: [...q.p50], p75: [...q.p75], p95: [...q.p95] },
@@ -165,6 +169,7 @@ export function compareOverlay(sc: Scenario, current: { S0: number; symbol: stri
   const m = (a: number[]) => (same ? [...a] : a.map((v) => v * k))
   return {
     label: sc.label,
+    isSample: sc.isSample === true,
     futureDates: [...sc.futureDates],
     p05: m(sc.quantiles.p05),
     p50: m(sc.quantiles.p50),

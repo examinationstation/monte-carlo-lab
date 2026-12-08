@@ -58,9 +58,13 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
   const autoUpdate = useSimStore((s) => s.autoUpdate)
   const [stale, setStale] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lastSent = useRef<string | null>(null)
+  // The request of the run in flight, and of the last run that finished well (an error or a cancel leaves it alone).
+  const inFlight = useRef<string | null>(null)
+  const lastDone = useRef<string | null>(null)
   const liveTimer = useRef(false)
   const latest = useRef({ sim, hasResult, auto: autoUpdate && !SNAPSHOT })
+  // The scheduler itself, so a waiting live run can re-arm without the callback reading its own declaration.
+  const again = useRef<(ms: number) => void>(() => undefined)
   useEffect(() => {
     latest.current = { sim, hasResult, auto: autoUpdate && !SNAPSHOT }
   })
@@ -70,18 +74,25 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
     timer.current = null
     liveTimer.current = false
   }
-  const schedule = useCallback((ms: number) => {
+  const schedule = useCallback((ms: number, live = false) => {
     clear()
+    liveTimer.current = live
     timer.current = setTimeout(() => {
       timer.current = null
       liveTimer.current = false
+      // A live run never aborts the live run before it: while one is in flight the next waits its turn, so a long drag
+      // shows a result about as often as the server answers (and not only when the pointer pauses).
+      if (live && latest.current.sim.status === 'pending') {
+        again.current(ms)
+        return
+      }
       if (!mayAutoRun()) {
         setStale(true)
         return
       }
       const cur = latest.current.sim
       // The inputs equal the request already sent and answered (a drag that ended where it began): nothing to send.
-      if (cur.status !== 'pending' && lastSent.current !== null && lastSent.current === requestKey()) {
+      if (cur.status !== 'pending' && lastDone.current !== null && lastDone.current === requestKey()) {
         setStale(false)
         return
       }
@@ -90,6 +101,9 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
       cur.run()
     }, ms)
   }, [])
+  useEffect(() => {
+    again.current = (ms) => schedule(ms, true)
+  }, [schedule])
   const onCommit = useCallback(() => {
     if (!latest.current.hasResult) return
     clear()
@@ -107,8 +121,8 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
       if (liveTimer.current) clear()
       return false
     }
-    schedule(LIVE_UPDATE_MS)
-    liveTimer.current = true
+    // Throttle, not debounce: a timer already waiting keeps its turn, so a drag that never pauses still sends runs.
+    if (!liveTimer.current) schedule(LIVE_UPDATE_MS, true)
     return true
   }, [schedule])
 
@@ -121,7 +135,9 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
   useEffect(() => {
     if (sim.status === 'pending') {
       clear()
-      lastSent.current = requestKey()
+      inFlight.current = requestKey()
+    } else if (sim.status === 'success') {
+      lastDone.current = inFlight.current
     }
   }, [sim.status])
   useEffect(() => clear, [])

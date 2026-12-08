@@ -51,7 +51,7 @@ function deltaText(delta: number, fmt?: (n: number) => string): string {
 }
 
 /**
- * A metric card: label, big tabular value (counting up to its number), optional meaning line, delta (a line or a muted
+ * A metric card: eyebrow label, big tabular value (counting up to its number), optional meaning line, delta (a line or a muted
  * chip), hint, a context line after a divider, and a help tip. Flat surface with the card depth, no glow.
  */
 export function StatCard({
@@ -62,7 +62,7 @@ export function StatCard({
   const numeric = typeof value === 'number' && Number.isFinite(value) ? value : null
   const missing = value == null || (typeof value === 'number' && !Number.isFinite(value))
   const toText = format ?? String
-  const valueClass = `num min-w-0 [overflow-wrap:break-word] ${size === 'lg' ? 'type-kpi' : 'text-lg font-semibold'} ${missing ? 'text-muted' : TONE_TEXT[tone]}`
+  const valueClass = `num min-w-0 [overflow-wrap:break-word] ${size === 'lg' ? 'type-kpi' : 'text-lg font-light'} ${missing ? 'text-muted' : TONE_TEXT[tone]}`
   const hasDelta = typeof delta === 'number' && Number.isFinite(delta)
   const deltaTone = !hasDelta ? 'text-muted' : delta > 0 ? 'text-gain' : delta < 0 ? 'text-loss' : 'text-muted'
 
@@ -74,7 +74,7 @@ export function StatCard({
 
   return (
     <div data-testid={testId} data-tone={tone} title={nativeTitle ? help : undefined} className="card flex min-h-24 min-w-0 flex-col gap-1">
-      <div className="flex items-center gap-1 text-xs font-medium text-ink-2">
+      <div className="eyebrow flex items-center gap-1">
         {icon && <Icon icon={icon} size={14} className="shrink-0 text-muted" />}
         <span className="min-w-0">{label}</span>
         {help && <InfoTip text={help} label={`About ${label}`} />}

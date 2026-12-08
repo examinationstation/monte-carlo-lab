@@ -64,13 +64,13 @@ export function clearToasts() {
 
 const ICON = { gain: CircleCheck, loss: TriangleAlert, warning: TriangleAlert, accent: Info, neutral: Info } as const
 
-/** Mount once (App does). Toasts appear bottom centre, in a live region, through a portal. */
+/** Mount once (App does). Toasts appear bottom centre, clear of content, in a live region, through a portal. */
 export function ToastHost() {
   const list = useSyncExternalStore(subscribe, snapshot, snapshot)
   useEffect(() => () => clearToasts(), [])
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div aria-live="polite" role="status" data-testid="toast-host" className="pointer-events-none fixed bottom-4 right-4 z-[95] flex flex-col items-end gap-2">
+    <div aria-live="polite" role="status" data-testid="toast-host" className="pointer-events-none fixed inset-x-0 bottom-4 z-[95] flex flex-col items-center gap-2 px-4">
       {list.map((t) => (
         <div
           key={t.id}

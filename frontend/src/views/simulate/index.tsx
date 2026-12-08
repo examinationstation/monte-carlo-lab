@@ -77,7 +77,7 @@ function SimulateBody({ sim }: { sim: SimRun }) {
           </div>
         </div>
       </div>
-      {mobile && last && (
+      {mobile && last && tabNow === 'inputs' && (
         <ResultSummary
           r={last}
           onShow={() => {

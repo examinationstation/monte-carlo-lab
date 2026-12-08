@@ -5,14 +5,12 @@ import {
   MOTION,
   SkeletonFan,
   SkeletonStat,
-  SkeletonText,
   Stagger,
   StaggerItem,
   ViewSwap,
   setMotionInTest,
   usePressable,
   useMotionPrefs,
-  withViewTransition,
 } from '../../src/components'
 import { MISSING } from '../../src/lib/words'
 
@@ -190,14 +188,6 @@ describe('skeletons', () => {
     rerender(<SkeletonStat count={2} />)
     expect(screen.getByTestId('skeleton-stat').children).toHaveLength(2)
   })
-
-  test('SkeletonText shortens the last line', () => {
-    render(<SkeletonText lines={3} width="80%" />)
-    const lines = Array.from(screen.getByTestId('skeleton-text').children) as HTMLElement[]
-    expect(lines).toHaveLength(3)
-    expect(lines[0].style.width).toBe('80%')
-    expect(lines[2].style.width).toBe('60%')
-  })
 })
 
 // ---------- ViewSwap ----------
@@ -253,54 +243,6 @@ describe('ViewSwap', () => {
     )
     expect(container.querySelector<HTMLElement>('[data-view-key="paths"]')!.style.minHeight).toBe('')
     expect(screen.getByText('two')).toBeInTheDocument()
-  })
-})
-
-// ---------- withViewTransition ----------
-
-describe('withViewTransition', () => {
-  test('falls back to a plain update when the API is missing', () => {
-    setMotionInTest(true)
-    const update = vi.fn()
-    withViewTransition(update)
-    expect(update).toHaveBeenCalledTimes(1)
-  })
-
-  test('runs the plain update in tests (motion off) even when the API exists', () => {
-    const start = vi.fn()
-    ;(document as unknown as { startViewTransition?: unknown }).startViewTransition = start
-    const update = vi.fn()
-    withViewTransition(update)
-    expect(update).toHaveBeenCalledTimes(1)
-    expect(start).not.toHaveBeenCalled()
-  })
-
-  test('starts a transition with motion on and clears the marker when it finishes', async () => {
-    setMotionInTest(true)
-    const start = vi.fn((cb: () => void) => {
-      cb()
-      return { finished: Promise.resolve(), ready: Promise.resolve() }
-    })
-    ;(document as unknown as { startViewTransition?: unknown }).startViewTransition = start
-    const update = vi.fn()
-    withViewTransition(update, { name: 'swap' })
-    expect(start).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledTimes(1)
-    await act(async () => {
-      await Promise.resolve()
-    })
-    expect(document.documentElement.hasAttribute('data-vt')).toBe(false)
-  })
-
-  test('reduced motion never starts a transition', () => {
-    setMotionInTest(true)
-    media(REDUCED)
-    const start = vi.fn()
-    ;(document as unknown as { startViewTransition?: unknown }).startViewTransition = start
-    const update = vi.fn()
-    withViewTransition(update)
-    expect(start).not.toHaveBeenCalled()
-    expect(update).toHaveBeenCalledTimes(1)
   })
 })
 

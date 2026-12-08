@@ -20,6 +20,8 @@ export interface OutcomeHistogramProps {
   /** A bar is clicked, or a bin is picked with Enter or Space. null clears the selection (Escape, Clear selection). */
   onSelectBin?: (bin: number | null) => void
   testId?: string
+  /** Show the Clear selection button under the chart (default true). The simulator puts it in its own fixed status line instead. */
+  showClear?: boolean
 }
 
 /** A bin under the pointer or the keyboard, with its tooltip anchor in plot box pixels. */
@@ -30,6 +32,11 @@ interface Tip {
 }
 
 const KEY_LABEL = 'Histogram of final prices. Use the arrow keys to pick a price range, Enter to select.'
+const KEY_LABELS: Record<HistVariant, string> = {
+  panel: KEY_LABEL,
+  main: 'Histogram of final prices, full view. Use the arrow keys to pick a price range, Enter to select.',
+  compact: 'Outcome spread, final prices summary. Use the arrow keys to pick a price range, Enter to select.',
+}
 
 /** The width given to a bin with no width (sigma 0), as in histFigure. */
 const tinyStep = (edge: number) => Math.max(Math.abs(edge) * 0.01, 0.5)
@@ -40,7 +47,7 @@ const tinyStep = (edge: number) => Math.max(Math.abs(edge) * 0.01, 0.5)
  * Hovering never redraws the figure: the figure depends on the data, the variant and the selection only.
  */
 export function OutcomeHistogram({
-  hist, S0, target, percentile, percentileValue, height, variant = 'panel', selectedBin = null, onSelectBin, testId = 'outcome-histogram',
+  hist, S0, target, percentile, percentileValue, height, variant = 'panel', selectedBin = null, onSelectBin, testId = 'outcome-histogram', showClear = true,
 }: OutcomeHistogramProps) {
   const themeVersion = useThemeVersion()
   const { enabled } = useMotionPrefs()
@@ -147,6 +154,8 @@ export function OutcomeHistogram({
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget || n === 0) return
+    // Ctrl or Meta with Enter is the run shortcut: let it reach the shortcut handler.
+    if (e.ctrlKey || e.metaKey) return
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
       const next = Math.min(n - 1, Math.max(0, activeBin + (e.key === 'ArrowRight' ? 1 : -1)))
@@ -185,7 +194,7 @@ export function OutcomeHistogram({
         ref={box}
         data-testid={testId}
         role="group"
-        aria-label={KEY_LABEL}
+        aria-label={KEY_LABELS[variant]}
         tabIndex={0}
         className={`relative min-w-0 rounded-sm ${FOCUS}`}
         style={{ height }}
@@ -199,16 +208,18 @@ export function OutcomeHistogram({
         <div ref={ref} aria-hidden="true" style={{ width: '100%', height }} />
         <ChartTooltip x={shown?.x ?? 0} y={shown?.y ?? 0} header={info?.header ?? ''} rows={info?.rows ?? []} visible={info != null} containerRef={box} />
       </div>
-      <div className="flex h-8 items-center justify-end gap-3">
-        <span role="status" aria-live="polite" className="sr-only">
-          {selectedLo != null && selectedHi != null ? `Selected final prices from ${selectedLo} to ${selectedHi}.` : ''}
-        </span>
-        {sel != null && (
-          <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => onSelectBin?.(null)}>
-            Clear selection
-          </button>
-        )}
-      </div>
+      <span role="status" aria-live="polite" className="sr-only">
+        {selectedLo != null && selectedHi != null ? `Selected final prices from ${selectedLo} to ${selectedHi}.` : ''}
+      </span>
+      {showClear && (
+        <div className="flex h-8 items-center justify-end gap-3">
+          {sel != null && (
+            <button type="button" className={buttonClass('ghost', 'sm')} onClick={() => onSelectBin?.(null)}>
+              Clear selection
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

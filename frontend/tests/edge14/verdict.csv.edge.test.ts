@@ -23,6 +23,11 @@ describe('verdict', () => {
     expect(outOfHundred(0.004).few).toBe(true)
     expect(outOfHundred(0.996).many).toBe(true)
     expect(outOfHundred(0.5).lead).toBe('In 50 of 100')
+    // The thresholds follow the rounded count: never "In 100 of 100" or "In 0 of 100".
+    expect(outOfHundred(0.995).many).toBe(true)
+    expect(outOfHundred(0.9949).lead).toBe('In 99 of 100')
+    expect(outOfHundred(0.005).lead).toBe('In 1 of 100')
+    expect(outOfHundred(0.0049).few).toBe(true)
   })
 
   test('missing quantile keys and NaN stats still give a readable sentence with no NaN', () => {

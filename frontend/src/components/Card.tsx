@@ -23,8 +23,8 @@ export interface CardProps {
 }
 
 /**
- * The one container of the app: surface, 1 px border, 8 px radius, 16 px padding, flat.
- * Header: title (`text-base` 600), optional subtitle, actions at the right.
+ * The one container of the app: surface, 1 px hairline border, 16 px padding.
+ * Header: title (`text-base` 500) behind the bronze `.title-glyph` bar, optional subtitle, actions at the right.
  */
 export function Card({
   title, subtitle, actions, children, interactive = false, testId, as = 'section', level = 2, titleExtras, ariaLabel, onSubmit, className = '', style, fullscreen = false,
@@ -51,7 +51,12 @@ export function Card({
       <div key="head" className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-48">
           <div className="flex min-w-0 items-center gap-1">
-            {title != null && <H className="text-base font-semibold text-ink">{title}</H>}
+            {title != null && (
+              <H className="m-0 min-w-0 truncate whitespace-nowrap text-base font-medium text-ink">
+                <span aria-hidden="true" className="title-glyph" />
+                {title}
+              </H>
+            )}
             {titleExtras}
           </div>
           {subtitle != null && <p className="mt-1 text-xs text-muted">{subtitle}</p>}

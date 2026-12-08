@@ -231,7 +231,7 @@ export function SliderField({
             onChange={(e) => onFieldChange(e.target.value, fieldStepKey.current)}
             onKeyDown={(e) => {
               fieldStepKey.current = e.key === 'ArrowUp' || e.key === 'ArrowDown'
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
                 e.preventDefault()
                 finishField('enter')
               }

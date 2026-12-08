@@ -19,13 +19,13 @@ describe('verdictText', () => {
     expect(verdictText(r)).toBe('In 77 of 100 simulated paths SPY ends higher after 1 year. Median end price $824.99; 9 in 10 paths end between $600.12 and $1,050.40.')
   })
 
-  test('p_up 0, 0.004, 0.996 and 1 use the open ended wording; 0.005 and 0.995 are counts', () => {
+  test('p_up 0, 0.004, 0.996 and 1 use the open ended wording; 0.005 is a count, and 0.995 rounds to 100 so it is open ended', () => {
     expect(verdictText(withUp(0))).toContain('Fewer than 1 in 100 simulated paths end higher for SPY')
     expect(verdictText(withUp(0.004))).toContain('Fewer than 1 in 100')
     expect(verdictText(withUp(0.996))).toContain('More than 99 in 100 simulated paths end higher for SPY')
     expect(verdictText(withUp(1))).toContain('More than 99 in 100')
     expect(verdictText(withUp(0.005))).toContain('In 1 of 100')
-    expect(verdictText(withUp(0.995))).toContain('In 100 of 100')
+    expect(verdictText(withUp(0.995))).toContain('More than 99 in 100')
     expect(outOfHundred(0.5678).lead).toBe('In 57 of 100')
   })
 

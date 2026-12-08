@@ -82,6 +82,8 @@ export function buildHistFigure(h: Hist, o: HistOpts): HistFigure {
   const w = new Array<number>(n)
   const y = new Array<number>(n)
   const colors = new Array<string>(n)
+  const lineColors = new Array<string>(n)
+  const lineWidths = new Array<number>(n)
   // Dimmed bars keep their hue family (loss, gain, neutral) at a quarter opacity.
   const dimmed = {
     bar: withAlpha(t.text3, 0.25),
@@ -97,8 +99,11 @@ export function buildHistFigure(h: Hist, o: HistOpts): HistFigure {
     y[i] = counts[i] / total
     const right = a + width
     const base = o.S0 != null && right <= o.S0 ? hc.below : o.target != null && a >= o.target ? hc.above : hc.bar
+    lineColors[i] = i === sel ? hc.percentile : t.surface
+    lineWidths[i] = i === sel ? 2 : 1
     if (sel == null) colors[i] = base
-    else if (i === sel) colors[i] = hc.percentile
+    // The chosen bar is a lighter tint with an accent outline, so it does not compete with the solid percentile line.
+    else if (i === sel) colors[i] = withAlpha(t.accent, 0.5)
     else colors[i] = base === hc.below ? dimmed.below : base === hc.above ? dimmed.above : dimmed.bar
   }
 
@@ -176,7 +181,7 @@ export function buildHistFigure(h: Hist, o: HistOpts): HistFigure {
       x,
       y,
       width: w,
-      marker: { color: colors, line: { color: t.surface, width: 1 } },
+      marker: { color: colors, line: { color: lineColors, width: lineWidths } },
       hoverinfo: 'none',
       showlegend: false,
     },

@@ -12,11 +12,11 @@ afterEach(() => {
 
 // ---------- first visit gate ----------
 
-test('empty hash with no intro flag goes to the intro; `#/` too', () => {
+test('empty hash with no intro flag opens the dashboard (home); `#/` too', () => {
   window.localStorage.removeItem(INTRO_SEEN_KEY)
-  expect(parseHash('')).toBe('intro')
-  expect(parseHash('#')).toBe('intro')
-  expect(parseHash('#/')).toBe('intro')
+  expect(parseHash('')).toBe('home')
+  expect(parseHash('#')).toBe('home')
+  expect(parseHash('#/')).toBe('home')
 })
 
 test('empty hash with the flag goes to Home', () => {

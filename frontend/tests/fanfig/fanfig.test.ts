@@ -53,7 +53,8 @@ describe('trace index geometry', () => {
     expect(nums(sel.y).filter(Number.isNaN)).toHaveLength(1)
     expect(nums(sel.y).slice(0, 121)).toEqual(f.paths[1]) // values are the response values, unchanged
     expect(fig.data[fig.geometry.pathTrace].line.color).toBe(withAlpha(tokens.textDim, tokens.pathAlpha * 0.35))
-    expect(plain.data[plain.geometry.pathTrace].line.color).toBe(fanColors(tokens).path)
+    // Paths are drawn in the accent family at low ink (at most 0.14 alpha) so the median stays on top.
+    expect(plain.data[plain.geometry.pathTrace].line.color).toBe(withAlpha(tokens.accent, Math.min(tokens.pathAlpha, 0.14)))
   })
 
   test('selected also shows in Fan mode; out of range indices are ignored', () => {

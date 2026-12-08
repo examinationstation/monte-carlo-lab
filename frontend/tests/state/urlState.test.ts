@@ -211,7 +211,7 @@ describe('hash helpers', () => {
     expect(shareUrl()).toBe(`${window.location.origin}${window.location.pathname}#/simulate?h=21`)
   })
 
-  test('replaceSimQuery writes the hash without hashchange, drops run, keeps palette', async () => {
+  test('replaceSimQuery writes the hash without hashchange, drops run and no longer keeps a palette key', async () => {
     window.location.hash = '#/simulate?run=1&palette=linen'
     await new Promise((r) => setTimeout(r, 30))
     let fired = 0
@@ -220,11 +220,11 @@ describe('hash helpers', () => {
     useSimStore.getState().setHorizon(21)
     replaceSimQuery()
     await new Promise((r) => setTimeout(r, 30))
-    expect(window.location.hash).toBe('#/simulate?h=21&palette=linen')
+    expect(window.location.hash).toBe('#/simulate?h=21')
     useSimStore.getState().reset()
     replaceSimQuery()
     await new Promise((r) => setTimeout(r, 30))
-    expect(window.location.hash).toBe('#/simulate?palette=linen')
+    expect(window.location.hash).toBe('#/simulate')
     expect(fired).toBe(0)
     window.removeEventListener('hashchange', h)
   })

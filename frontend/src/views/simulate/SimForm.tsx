@@ -11,6 +11,7 @@ import {
 import { engineLabel, useEngines } from '../useEngines'
 import { engineMeta } from './engineMeta'
 import { HORIZON_MARKS, hasAdvancedInputs, isFitted, nToPos, posToN, round1 } from './params'
+import { pathsMessage, setPathsInvalid } from './pathsGuard'
 import { PresetRow } from './PresetRow'
 import { mayLiveRun } from './useAutoUpdate'
 import { useFittedParams } from './useFit'
@@ -231,7 +232,14 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
   const tooBig = cells > MAX_CELLS
   const dupSymbol = multi && s.copulaSymbols.includes(s.symbol.trim().toUpperCase())
   const needsSymbols = multi && s.copulaSymbols.length < 1
-  const canRun = !running && !tooBig && !needsSymbols && !dupSymbol
+  // The paths box: a typed number outside 1,000 to 100,000 shows a message and blocks every run until it is fixed.
+  const [pathsNote, setPathsNote] = useState<{ text: string; blocking: boolean } | null>(null)
+  const pathsBlocking = pathsNote?.blocking === true
+  useEffect(() => {
+    setPathsInvalid(pathsBlocking)
+    return () => setPathsInvalid(false)
+  }, [pathsBlocking])
+  const canRun = !running && !tooBig && !needsSymbols && !dupSymbol && !pathsBlocking
   const [draft, setDraft] = useState('')
   // Without a catalogue (loading / backend down) only gbm is offered.
   const options: { name: string; available: boolean; description?: string }[] =
@@ -434,7 +442,25 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
               }}
               onCommit={commit}
             />
+            <div
+              onChangeCapture={(e) => {
+                const t = e.target as HTMLInputElement
+                if (t.type !== 'number') return
+                const msg = pathsMessage(t.value, N_PATHS_MIN, N_PATHS_MAX)
+                setPathsNote(msg ? { text: msg, blocking: true } : null)
+              }}
+              onKeyDownCapture={(e) => {
+                if (e.key !== 'Enter' || (e.target as HTMLInputElement).type !== 'number') return
+                // Enter applies the nearest allowed value; the message stays until the next edit, so the change is not silent.
+                setPathsNote((n) => (n ? { text: `${n.text.replace(/\.$/, '')}, so the nearest allowed value was used.`, blocking: false } : n))
+              }}
+              onBlurCapture={(e) => {
+                if ((e.target as HTMLInputElement).type !== 'number') return
+                setPathsNote((n) => (n && n.blocking ? { text: `${n.text.replace(/\.$/, '')}, so the nearest allowed value was used.`, blocking: false } : n))
+              }}
+            >
             <SliderField
+              error={pathsNote?.text}
               label="Number of paths"
               id="cb-npaths"
               testId="slider-paths"
@@ -452,6 +478,7 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
               }}
               onCommit={commit}
             />
+            </div>
           </div>
         </section>
 

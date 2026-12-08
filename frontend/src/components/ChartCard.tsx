@@ -137,7 +137,7 @@ export function ChartCard({
       ariaLabel={ariaLabel ?? title}
       testId={testId}
       fullscreen={full}
-      className={`${full ? 'fixed inset-2 z-[60] m-0 flex flex-col overflow-auto' : 'h-full'} ${bleed && !full ? 'chart-bleed' : ''}`}
+      className={`card-chart ${full ? 'fixed inset-2 z-[60] m-0 flex flex-col overflow-auto' : 'h-full'} ${bleed && !full ? 'chart-bleed' : ''}`}
       style={full ? { height: 'calc(100% - 16px)' } : undefined}
     >
       {summary && (

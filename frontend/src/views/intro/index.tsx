@@ -38,7 +38,8 @@ export default function IntroView() {
   return (
     <Stagger testId="intro-view" className="mx-auto grid w-full max-w-[1100px] min-w-0 gap-10 pb-12 pt-2">
       <section aria-label="Welcome" className="grid min-w-0 max-w-[820px] gap-4">
-        <h1 className="type-display m-0">A calm way to see what might happen</h1>
+        <p className="eyebrow m-0">Welcome</p>
+        <h1 className="type-display m-0">A calm way to see <span className="dim">what might happen</span></h1>
         <p className="m-0 text-lg text-ink-2">Simulate thousands of price paths, check predictions honestly, and test strategies.</p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <ButtonLink href="#/simulate?run=1" variant="primary" data-testid="hero-cta">

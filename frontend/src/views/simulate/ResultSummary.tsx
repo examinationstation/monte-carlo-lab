@@ -13,7 +13,6 @@ export function ResultSummary({ r, onShow }: { r: SimResult; onShow: () => void 
       <button
         type="button"
         onClick={onShow}
-        aria-label="Show results"
         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 border-0 bg-transparent px-1 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <span className="min-w-0">
@@ -24,6 +23,7 @@ export function ResultSummary({ r, onShow }: { r: SimResult; onShow: () => void 
           <span className="block text-xs text-ink-2">Chance of a gain</span>
           <span className="num block font-semibold">{fmtProb(r.stats.p_up)}</span>
         </span>
+        <span className="sr-only">, show results</span>
       </button>
     </div>
   )

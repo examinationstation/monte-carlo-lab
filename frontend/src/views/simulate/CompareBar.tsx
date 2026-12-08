@@ -1,7 +1,7 @@
 import { ChevronDown, Download, Link2, Save } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { SimResult } from '../../api/client'
-import { Button, Chip, Icon, POPOVER, FOCUS, Switch, toast } from '../../components'
+import { Button, Chip, Icon, POPOVER, FOCUS, SampleBadge, Switch, toast } from '../../components'
 import { loadPlotly } from '../../charts'
 import { engineName } from '../../lib/words'
 import { fmtInt } from '../../lib/format'
@@ -37,7 +37,10 @@ function ExportMenu({ result }: { result?: SimResult }) {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        root.current?.querySelector('button')?.focus()
+      }
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -46,18 +49,17 @@ function ExportMenu({ result }: { result?: SimResult }) {
       document.removeEventListener('keydown', onKey)
     }
   }, [open])
-  const item = `flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left text-sm text-ink hover:bg-surface-2 ${FOCUS}`
+  const item = `flex min-h-9 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left text-sm text-ink hover:bg-surface-2 ${FOCUS}`
   return (
     <div ref={root} data-testid="export-menu" className="relative">
-      <Button size="sm" icon={Download} aria-label="Export" title="Export" aria-haspopup="menu" aria-expanded={open} disabled={!result} onClick={() => setOpen(!open)}>
+      <Button size="sm" icon={Download} aria-label="Export" title="Export" aria-expanded={open} aria-controls="export-options" disabled={!result} onClick={() => setOpen(!open)}>
         <span className="max-[639px]:hidden">Export</span>
         <Icon icon={ChevronDown} size={14} className="text-muted max-[639px]:hidden" />
       </Button>
       {open && result && (
-        <div role="menu" aria-label="Export" className={`${POPOVER} absolute right-0 z-30 mt-1 grid w-56 gap-0.5 p-1`}>
+        <div id="export-options" role="group" aria-label="Export options" className={`${POPOVER} absolute right-0 z-30 mt-1 grid w-56 gap-0.5 p-1`}>
           <button
             type="button"
-            role="menuitem"
             className={item}
             onClick={() => {
               setOpen(false)
@@ -69,7 +71,6 @@ function ExportMenu({ result }: { result?: SimResult }) {
           </button>
           <button
             type="button"
-            role="menuitem"
             className={item}
             onClick={() => {
               setOpen(false)
@@ -132,6 +133,7 @@ export function CompareBar({ result }: { result?: SimResult }) {
                   title={`${it.symbol}, ${engineName(it.engine)}, ${fmtInt(it.horizon)} days, ${fmtInt(it.nPaths)} paths`}
                 >
                   {it.label}
+                  {it.isSample && <SampleBadge />}
                 </Chip>
               </li>
             ))}

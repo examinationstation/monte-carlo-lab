@@ -1,17 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
-  <style>
-    .bg { fill: #f6f5f2 }
-    .main { stroke: #2f5f8a }
-    .ink { stroke: #1b1d21; fill: #1b1d21 }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #121110 }
-      .main { stroke: #7aa7cf }
-      .ink { stroke: #ecedef; fill: #ecedef }
-    }
-  </style>
-  <rect class="bg" width="32" height="32" rx="7"/>
-  <path class="ink" d="M7 24 C14 24 19 23 25 18" fill="none" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
-  <path class="ink" d="M7 24 C13 23 16 13 20 7" fill="none" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
-  <path class="main" d="M7 24 C13 24 15 17 25 9" fill="none" stroke-width="2.6" stroke-linecap="round"/>
-  <circle class="ink" cx="7" cy="24" r="2.6" stroke="none"/>
+  <rect width="32" height="32" rx="8" fill="#16140f"/>
+  <path d="M16 4 C16.9 12 20 15.1 28 16 C20 16.9 16.9 20 16 28 C15.1 20 12 16.9 4 16 C12 15.1 15.1 12 16 4 Z" fill="#c9a36a"/>
+  <circle cx="16" cy="16" r="2" fill="#16140f" opacity="0.55"/>
 </svg>

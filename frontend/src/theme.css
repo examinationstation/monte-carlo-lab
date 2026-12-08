@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. The "harbor" palette (Wave 14, winner of the blind palette test): warm cream and sand neutrals, a sea blue accent, a pure green gain, depth
- * (two layer shadows, a soft border, a raised surface, a faint paper texture on the page) and a richer motion scale. Semantic gain / loss / warning
- * colours, IBM Plex type. No gradients, glow, glass or 3D.
+ * Design tokens. The "Observatory" palette (Wave 14e, from docs/design-ref/observatory-reference.jpg): a warm near-black ground, panels one step lighter
+ * with hairline borders, one muted bronze accent, warm grey text steps; light is a warm ivory with a darker bronze. Gain / loss / warning stay semantic.
+ * The only gradient is the --spark-fill token (telemetry sparkline). No glow, glass or 3D. (History: harbor, the Wave 14 blind-test winner, came first.)
  *
  * Dark is the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`.
  * Colour literals live only inside these token blocks.
@@ -13,47 +13,47 @@
   color-scheme: dark;
 
   /* Neutrals */
-  --bg: #16140f;
-  --surface: #1f1d17;
-  --surface-raised: #26241d;
-  --surface-2: #2b2921;
-  --border: #3b382e;
-  --border-soft: #2e2c24;
-  --border-strong: #4d4a3e;
-  --control-border: #86806f;
-  --text-3: #aea792;
-  --text-2: #d0c9b5;
-  --text-1: #f5f1e6;
+  --bg: #0f0e0c;
+  --surface: #151412;
+  --surface-raised: #1b1a17;
+  --surface-2: #222019;
+  --border: #2e2b26;
+  --border-soft: #211f1b;
+  --border-strong: #433f38;
+  --control-border: #7d776b;
+  --text-3: #9a9387;
+  --text-2: #c4bdb0;
+  --text-1: #f1ece2;
 
   /* Accent */
-  --accent: #64b0e0;
-  --accent-hover: #86c2e8;
-  --on-accent: #16140f;
-  --accent-soft: #1a2733;
+  --accent: #b8995f;
+  --accent-hover: #cdb078;
+  --on-accent: #17130b;
+  --accent-soft: #2a2418;
   --focus-ring: var(--accent);
 
   /* Semantic */
   --gain: #4cb86e;
-  --loss: #e07a72;
-  --warning: #e3a24a;
-  --gain-soft: #17281d;
-  --loss-soft: #2e1b18;
-  --warning-soft: #2c2314;
+  --loss: #e5646e;
+  --warning: #e6b43c;
+  --gain-soft: #14231a;
+  --loss-soft: #2a1719;
+  --warning-soft: #2a2212;
 
   /* Categorical */
-  --c1: #64b0e0;
-  --c2: #5fb3c6;
+  --c1: #b8995f;
+  --c2: #7fa6a8;
   --c3: #4cb86e;
-  --c4: #e3a24a;
-  --c5: #9db4cc;
-  --c6: #e07a72;
-  --c7: #c4ad84;
-  --c8: #aea792;
+  --c4: #e6b43c;
+  --c5: #a3b1bf;
+  --c6: #e5646e;
+  --c7: #c9b99b;
+  --c8: #9a9387;
 
   /* Chart data */
-  --band-tail-alpha: 0.13;
-  --band-outer-alpha: 0.26;
-  --band-inner-alpha: 0.38;
+  --band-tail-alpha: 0.12;
+  --band-outer-alpha: 0.22;
+  --band-inner-alpha: 0.30;
   --path-alpha: 0.18;
   --hist-bar-alpha: 0.75;
   --hist-below-alpha: 0.75;
@@ -66,6 +66,14 @@
   --shadow-pop: var(--shadow-3);
   --scrim: rgb(0 0 0 / 0.6);
 
+  /* Observatory: frame radius, telemetry sparkline fill (a token, used by .spark-fill) and the status dot colours. */
+  --radius-frame: 20px;
+  --spark-fill: linear-gradient(to bottom, rgb(184 153 95 / 0.32), rgb(184 153 95 / 0));
+  --status-ok: var(--gain);
+  --status-warn: var(--warning);
+  --status-idle: var(--text-3);
+  --status-err: var(--loss);
+
   /* Surface texture: SVG noise (not a gradient), opacity baked in at --texture-opacity, used on body only. */
   --texture-opacity: 0.04;
   --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
@@ -74,42 +82,42 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f4f0e8;
-  --surface: #fbf9f4;
-  --surface-raised: #fffefb;
-  --surface-2: #ebe7dc;
-  --border: #dcd6c8;
-  --border-soft: #e8e3d8;
-  --border-strong: #c5beae;
-  --control-border: #8a8068;
-  --text-3: #62594a;
-  --text-2: #4a4337;
-  --text-1: #1f1b13;
+  --bg: #f3eee3;
+  --surface: #faf7f0;
+  --surface-raised: #fffdf8;
+  --surface-2: #ebe5d8;
+  --border: #d9d1c0;
+  --border-soft: #e6dfd0;
+  --border-strong: #c1b7a2;
+  --control-border: #857b66;
+  --text-3: #5f5748;
+  --text-2: #463f33;
+  --text-1: #1c1812;
 
-  --accent: #1c6a96;
-  --accent-hover: #155378;
+  --accent: #7d5a1c;
+  --accent-hover: #624511;
   --on-accent: #ffffff;
-  --accent-soft: #e0ecf4;
+  --accent-soft: #efe4cc;
 
   --gain: #1b7a45;
-  --loss: #b23b3b;
-  --warning: #9a5800;
-  --gain-soft: #e4f0e6;
-  --loss-soft: #f7e7e4;
-  --warning-soft: #f8eedb;
+  --loss: #b5303c;
+  --warning: #8f5a00;
+  --gain-soft: #e2efe3;
+  --loss-soft: #f6e4e5;
+  --warning-soft: #f6ecd3;
 
-  --c1: #1c6a96;
-  --c2: #1a6679;
+  --c1: #7d5a1c;
+  --c2: #3f6b6e;
   --c3: #1b7a45;
-  --c4: #9a5800;
-  --c5: #5c7a99;
-  --c6: #b23b3b;
+  --c4: #8f5a00;
+  --c5: #5a6d82;
+  --c6: #b5303c;
   --c7: #7d6b4f;
-  --c8: #62594a;
+  --c8: #5f5748;
 
-  --band-tail-alpha: 0.06;
-  --band-outer-alpha: 0.12;
-  --band-inner-alpha: 0.33;
+  --band-tail-alpha: 0.07;
+  --band-outer-alpha: 0.14;
+  --band-inner-alpha: 0.30;
   --path-alpha: 0.14;
 
   /* Light shadows are softer and wider. */
@@ -117,6 +125,7 @@
   --shadow-2: 0 1px 2px rgb(31 27 19 / 0.06), 0 6px 18px rgb(31 27 19 / 0.09);
   --shadow-3: 0 2px 6px rgb(31 27 19 / 0.08), 0 14px 32px rgb(31 27 19 / 0.14);
   --scrim: rgb(31 27 19 / 0.4);
+  --spark-fill: linear-gradient(to bottom, rgb(125 90 28 / 0.26), rgb(125 90 28 / 0));
 
   --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
 }
@@ -165,6 +174,7 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-xl: 12px;
   --radius: 6px;
 }
 
@@ -212,12 +222,15 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--font-sans);
-  font-weight: 600;
+@layer base {
+  /* Base layer so utilities and .type-display (components layer) can override the weight; an unlayered rule would always win. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
 }
 td,
 th,
@@ -264,6 +277,12 @@ input,
     background: var(--surface);
     box-shadow: var(--shadow-1);
     color: var(--text-1);
+  }
+  /* Chart panels sit on the darker ground, flat, so the plot reads like the reference's full-bleed telemetry panels. */
+  .card-chart {
+    background: var(--bg);
+    box-shadow: none;
+    border-color: var(--border);
   }
   /* KPI cards and the hero chart panel. */
   .card-raised {
@@ -315,6 +334,29 @@ input,
     .touch-hit.size-10 {
       min-width: 44px;
     }
+    /* A5: form controls, sliders, chips and info buttons reach 44 px on touch without per-component classes. */
+    .field,
+    select.field,
+    input[type="number"],
+    input[type="text"],
+    input[type="search"],
+    input[type="range"],
+    button[aria-label^="About"],
+    [role="radio"],
+    [role="tab"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="menuitemradio"],
+    [role="menuitemcheckbox"],
+    .chip-outline.touch-hit,
+    summary {
+      min-height: 44px;
+    }
+    button[aria-label^="About"],
+    [role="radio"],
+    [role="switch"] {
+      min-width: 44px;
+    }
   }
 
   /* ---------- Page entrance: staggered sections ---------- */
@@ -328,20 +370,147 @@ input,
   .type-kpi {
     font-size: 2rem;
     line-height: 2.5rem;
-    font-weight: 600;
+    font-weight: 300;
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums lining-nums;
   }
   .type-display {
     font-size: 2.5rem;
     line-height: 3rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-weight: 300;
+    letter-spacing: -0.025em;
   }
   @media (max-width: 767px) {
     .type-display {
       font-size: 2rem;
       line-height: 2.5rem;
     }
+  }
+
+  /* ---------- Observatory language ---------- */
+  .eyebrow {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+  }
+  .type-display .dim,
+  .dim-word {
+    color: var(--text-3);
+  }
+  /* A panel: a flat surface with no border of its own; .panel-grid draws the shared hairlines around and between panels. */
+  .panel {
+    position: relative;
+    min-width: 0;
+    padding: 20px;
+    background: var(--surface);
+    color: var(--text-1);
+  }
+  .panel-grid {
+    display: grid;
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-frame);
+    background: var(--border); /* the 1 px gaps show this colour: shared hairlines */
+  }
+  .panel-grid > .panel {
+    border-radius: 0;
+  }
+  .title-glyph {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 12px;
+    margin-inline-end: 8px;
+    vertical-align: middle;
+  }
+  .title-glyph::before,
+  .title-glyph::after {
+    content: "";
+    display: block;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+  }
+  .title-glyph::after {
+    width: 70%;
+  }
+  .status-dot {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--status-idle);
+  }
+  .status-dot.ok {
+    background: var(--status-ok);
+  }
+  .status-dot.warn {
+    background: var(--status-warn);
+  }
+  .status-dot.idle {
+    background: var(--status-idle);
+  }
+  .status-dot.err {
+    background: var(--status-err);
+  }
+  .chip-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .search-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--text-3);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+  .search-pill:hover {
+    border-color: var(--text-3);
+    color: var(--text-2);
+  }
+  .metric-triplet {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  .metric-triplet > * {
+    min-width: 0;
+    padding-inline: 16px;
+    border-inline-start: 1px solid var(--border);
+  }
+  .metric-triplet > :first-child {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  /* Telemetry sparkline fill: put it on an element under the line. */
+  .spark-fill {
+    background-image: var(--spark-fill);
   }
 
   /* ---------- Mobile layout helpers ---------- */
@@ -351,6 +520,10 @@ input,
       margin-inline: calc(var(--page-pad) * -1);
       border-radius: 0;
       border-inline-width: 0;
+    }
+    /* Anchors and focus scrolls stop above the sticky mobile summary bar. */
+    html {
+      scroll-padding-bottom: 96px;
     }
     .sticky-summary {
       position: sticky;
@@ -623,5 +796,30 @@ html[data-motion="off"] {
   body,
   .texture {
     background-image: none;
+  }
+  .spark-fill {
+    background-image: none;
+  }
+  /* A2: selected states must stay distinguishable when the system palette replaces our fills. */
+  [aria-checked="true"],
+  [aria-selected="true"],
+  [aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  [role="switch"] {
+    border: 1px solid ButtonText;
+  }
+  [role="switch"][aria-checked="true"] {
+    background: Highlight;
+  }
+  .status-dot {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+  }
+  .panel-grid {
+    background: ButtonText;
   }
 }

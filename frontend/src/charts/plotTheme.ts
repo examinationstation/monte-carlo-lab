@@ -6,9 +6,9 @@ export interface ThemeTokens {
   text: string
   /** text-2: secondary text */
   textDim: string
-  /** accent: slate blue */
+  /** accent: muted bronze (Observatory) */
   accent: string
-  /** c1..c8 categorical palette: the accent, a second hue (teal or slate blue), green, amber, grey blue, red, sand, slate grey. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
+  /** c1..c8 categorical palette: the bronze accent, a muted teal, green, amber, grey blue, red, sand, warm grey. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
   c: string[]
   /** horizontal gridlines (= border) */
   grid: string
@@ -38,26 +38,26 @@ export interface ThemeTokens {
 /** ThemeTokens with every optional field present. */
 export type FullTokens = Required<ThemeTokens>
 
-// Fallbacks only used when a CSS variable is missing (e.g. tests / SSR). They mirror the dark tokens of docs/design-system.md.
+// Fallbacks only used when a CSS variable is missing (e.g. tests / SSR). They mirror the Observatory dark tokens of docs/design-system.md.
 /** Fully transparent (the one colour literal outside the fallbacks; it is not a colour choice). */
 const CLEAR = 'rgba(0,0,0,0)'
 
 const FALLBACK: Omit<FullTokens, 'mode' | 'grid'> = {
-  bg: '#16140f',
-  surface: '#1f1d17',
-  surface2: '#2b2921',
-  border: '#3b382e',
-  borderStrong: '#4d4a3e',
-  text: '#f5f1e6',
-  textDim: '#d0c9b5',
-  text3: '#aea792',
-  accent: '#64b0e0',
-  accentSoft: '#1a2733',
+  bg: '#0f0e0c',
+  surface: '#151412',
+  surface2: '#222019',
+  border: '#2e2b26',
+  borderStrong: '#433f38',
+  text: '#f1ece2',
+  textDim: '#c4bdb0',
+  text3: '#9a9387',
+  accent: '#b8995f',
+  accentSoft: '#2a2418',
   gain: '#4cb86e',
-  loss: '#e07a72',
-  warning: '#e3a24a',
-  c: ['#64b0e0', '#5fb3c6', '#4cb86e', '#e3a24a', '#9db4cc', '#e07a72', '#c4ad84', '#aea792'],
-  bandAlpha: { tail: 0.13, outer: 0.26, inner: 0.38 },
+  loss: '#e5646e',
+  warning: '#e6b43c',
+  c: ['#b8995f', '#7fa6a8', '#4cb86e', '#e6b43c', '#a3b1bf', '#e5646e', '#c9b99b', '#9a9387'],
+  bandAlpha: { tail: 0.12, outer: 0.22, inner: 0.3 },
   pathAlpha: 0.18,
   histAlpha: { bar: 0.75, below: 0.75, above: 0.8 },
   fontSans: '"IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif',
@@ -173,7 +173,7 @@ export function sequentialScale(tokens: ThemeTokens = readThemeTokens()): [numbe
   return [[0, t.surface2], [0.5, lerpColor(t.surface2, t.accent, 0.5)], [1, t.accent]]
 }
 
-/** Diverging scale through a neutral: low is loss red, the middle surface-2, high the accent blue (readable for red green colour blindness). */
+/** Diverging scale through a neutral: low is loss red, the middle surface-2, high the bronze accent (readable for red green colour blindness). */
 export function divergingScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
   const t = fullTokens(tokens)
   return [[0, t.loss], [0.5, t.surface2], [1, t.accent]]

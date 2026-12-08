@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Keyboard, Moon, Sun, Tag, TriangleAlert } from 'lucide-react'
 import { PAGE_MAX } from './components/styles'
-import { ApiHealth, CommandPalette, GLOBAL_SYMBOL_ID, Notice, POPULAR_SYMBOLS, ShortcutHelp, ToastHost, TopBar, buttonClass, type PaletteItem } from './components'
+import { ApiHealth, CommandPalette, GLOBAL_SYMBOL_ID, Notice, POPULAR_SYMBOLS, ShortcutHelp, Skeleton, ToastHost, TopBar, buttonClass, type PaletteItem } from './components'
 import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
 import { useSimStore } from './state/simStore'
@@ -19,6 +19,16 @@ function isTyping(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null
   if (!el || !el.tagName) return false
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+}
+
+/** Route level fallback so the shell never shows a blank page while a chunk loads: a title bar and a panel grid of skeletons. */
+function RouteSkeleton() {
+  return (
+    <div data-testid="route-skeleton" className="grid gap-px overflow-hidden rounded-xl border border-solid border-line bg-line min-[900px]:grid-cols-3" aria-busy="true">
+      <div className="bg-bg p-5"><Skeleton lines={4} height={28} label="Loading view" /></div>
+      <div className="bg-bg p-5 min-[900px]:col-span-2"><Skeleton lines={5} height={36} label="Loading chart" /></div>
+    </div>
+  )
 }
 
 function Shell() {
@@ -112,7 +122,7 @@ function Shell() {
   return (
     <div className="flex min-h-screen flex-col">
       <ToastHost />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div data-testid="app-frame" className="mx-auto flex w-full min-w-0 max-w-[1520px] flex-1 flex-col min-[1200px]:my-4 min-[1200px]:overflow-clip min-[1200px]:rounded-[28px] min-[1200px]:border min-[1200px]:border-solid min-[1200px]:border-line min-[1200px]:bg-bg">
         <button
           type="button"
           className={`${buttonClass('secondary', 'md')} sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90]`}
@@ -143,11 +153,13 @@ function Shell() {
             </Notice>
           )}
           <SimContext.Provider value={sim}>
-            <ViewHost id={view} />
+            <Suspense fallback={<RouteSkeleton />}>
+              <ViewHost id={view} />
+            </Suspense>
           </SimContext.Provider>
         </main>
-        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-0 border-t border-solid border-line px-4 py-3 text-center text-xs text-muted">
-          <span>Research and education tool. Not investment advice.</span>
+        <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-0 border-t border-solid border-line px-4 py-3 text-xs text-muted sm:px-6 max-sm:justify-center max-sm:text-center">
+          <span className="uppercase tracking-widest">Research and education tool. Not investment advice.</span>
           <ApiHealth onChange={setApiOk} />
         </footer>
       </div>

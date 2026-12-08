@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
-/** Source-wide guards of the Plain Ledger design system (docs/design-system.md): they fail when old habits creep back. */
+/** Source-wide guards of the Observatory design system (docs/design-system.md): they fail when old habits creep back. */
 const SRC = join(__dirname, '..', '..', 'src')
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -74,8 +74,10 @@ describe('source guards', () => {
     expect(outsideTokenBlocks(plot)).not.toMatch(/#[0-9a-fA-F]{6}/)
   })
 
-  test('no gradient anywhere', () => {
-    expect(hits(FILES, /(?:linear|radial|conic)-gradient|gradient\(/i)).toEqual([])
+  test('no gradient anywhere except the --spark-fill token in the theme.css token blocks', () => {
+    const found: string[] = []
+    for (const f of FILES) for (const m of outsideTokenBlocks(f).matchAll(/(?:linear|radial|conic)-gradient|(?<![A-Za-z])gradient\(/gi)) found.push(`${f.rel}: ${m[0]}`)
+    expect(found).toEqual([])
   })
 
   test('fillgradient (Plotly band fills) appears only in charts/sim/fanFigure.ts and its helper charts/plotTheme.ts', () => {

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { buildFanFigure, datesToMs, drawIndices } from '../../src/charts/sim'
+import { PATHS_CLOUD_POINTS, PATHS_DRAWN_MAX } from '../../src/charts/sim/fanFigure'
 import { readThemeTokens } from '../../src/charts/plotTheme'
 
 /** 500 display paths by 2,521 steps (a 10 year horizon): about 1.26 million points. */
@@ -34,7 +35,9 @@ test('building the Paths figure for 500 paths by 2521 steps takes under 50 ms an
     const fig = buildFanFigure(input, { webgl: true, tokens, mode: 'paths', ms })
     const dt = performance.now() - t0
     // keep the work observable so it cannot be optimised away
-    expect(fig.data[fig.geometry.pathTrace].x).toHaveLength(PATHS * drawIndices(STEPS).length + PATHS - 1)
+    // The cloud draws at most PATHS_DRAWN_MAX paths of PATHS_CLOUD_POINTS points each.
+    const drawn = Math.min(PATHS, PATHS_DRAWN_MAX)
+    expect(fig.data[fig.geometry.pathTrace].x).toHaveLength(drawn * drawIndices(STEPS, PATHS_CLOUD_POINTS).length + drawn - 1)
     return dt
   }
   run() // warm up
