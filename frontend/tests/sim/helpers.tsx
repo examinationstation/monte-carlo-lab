@@ -1,3 +1,4 @@
+import { fireEvent, screen } from '@testing-library/react'
 import type { SimResult } from '../../src/api/client'
 
 export interface FixtureOpts {
@@ -69,4 +70,10 @@ export const BASELINE_BODY = {
   n_paths: 10000,
   qmc: false,
   seed: 42,
+}
+
+/** Opens the form's Advanced block (engine, drift and volatility, seed, dates ...) when it is closed. */
+export function openAdvanced() {
+  const b = screen.getByRole('button', { name: /^Advanced/ })
+  if (b.getAttribute('aria-expanded') !== 'true') fireEvent.click(b)
 }

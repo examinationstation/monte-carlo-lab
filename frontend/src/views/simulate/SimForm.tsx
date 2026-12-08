@@ -10,7 +10,9 @@ import {
 } from '../../state/simStore'
 import { engineLabel, useEngines } from '../useEngines'
 import { engineMeta } from './engineMeta'
-import { HORIZON_MARKS, isFitted, nToPos, posToN, round1 } from './params'
+import { HORIZON_MARKS, hasAdvancedInputs, isFitted, nToPos, posToN, round1 } from './params'
+import { PresetRow } from './PresetRow'
+import { mayLiveRun } from './useAutoUpdate'
 import { useFittedParams } from './useFit'
 
 const ENGINES: EngineName[] = [
@@ -212,10 +214,14 @@ export interface SimFormProps {
   stale?: boolean
   /** Extra fields for the Advanced disclosure (the engine parameters). */
   extra?: ReactNode
+  /** Called on every change of a slider drag; true when the live path is active (the live value is then written to the store). */
+  onLive?: () => boolean
+  /** Changes when something outside the form (the address) set inputs: the Advanced block opens if one of its fields is no longer the default. */
+  advancedSignal?: number
 }
 
 /** The simulator's inputs panel (design-system 8.1). Element ids (`cb-*`) are stable for tests and e2e. */
-export function SimForm({ onRun, running, result, onCommit, stale = false, extra }: SimFormProps) {
+export function SimForm({ onRun, running, result, onCommit, stale = false, extra, onLive, advancedSignal = 0 }: SimFormProps) {
   const s = useSimStore()
   const engines = useEngines()
   const info = engines.find((e) => e.name === s.engine)
@@ -236,23 +242,32 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
   const engineTip = `${engineLabel(s.engine)}: ${meta.plain || plainWords(info?.description)}${info ? ` Antithetic draws: ${antiOk ? 'supported' : 'not supported'}. Quasi Monte Carlo: ${qmcOk ? 'supported' : 'not supported'}.` : ''}`
   const commit = () => onCommit?.()
 
-  // Ctrl+Enter runs from anywhere, but never while pending or over the size limit.
-  const runRef = useRef(onRun)
-  const canRunRef = useRef(canRun)
+  // Live updates only follow a pointer drag of a slider (typing in a number field or a key step uses the commit path).
+  const dragging = useRef(false)
   useEffect(() => {
-    runRef.current = onRun
-    canRunRef.current = canRun
-  })
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault()
-        if (canRunRef.current) runRef.current()
-      }
+    const up = () => {
+      dragging.current = false
     }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => {
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
   }, [])
+
+  // Advanced block: open from the start when one of its inputs is not the default, and again when a preset or the address sets one.
+  const [initialAdvanced] = useState(() => hasAdvancedInputs(useSimStore.getState()))
+  const [advKey, setAdvKey] = useState(0)
+  const [seenSignal, setSeenSignal] = useState(advancedSignal)
+  const openAdvanced = () => {
+    if (hasAdvancedInputs(useSimStore.getState())) setAdvKey((k) => k + 1)
+  }
+  if (seenSignal !== advancedSignal) {
+    setSeenSignal(advancedSignal)
+    openAdvanced()
+  }
+  const advOpen = initialAdvanced || advKey > 0
 
   // ----- drift and volatility (annual percent on screen, DAILY values in the request) -----
   const { fit, exact, ppy } = useFittedParams(result)
@@ -269,21 +284,30 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
   const volShown = live.sigma ?? (sigmaNow == null ? null : round1(volPct(sigmaNow)))
   const driftBounds = { min: Math.min(-100, Math.floor((driftShown ?? 0) - 50)), max: Math.max(200, Math.ceil((driftShown ?? 0) + 50)) }
   const volBounds = { min: 0, max: Math.max(300, Math.ceil((volShown ?? 0) * 1.5)) }
-  const commitParam = (key: 'mu' | 'sigma', pct: number) => {
-    setLive((l) => ({ ...l, [key]: undefined }))
+  // Writes the value as an override (or clears it when it is the fitted value). Returns true when the store changed.
+  const writeParam = (key: 'mu' | 'sigma', pct: number): boolean => {
     const fitted = key === 'mu' ? fittedMu : fittedSigma
-    if (fitted == null) return
+    if (fitted == null) return false
     const daily = key === 'mu' ? dailyDrift(pct / 100, ppy) : dailyVol(pct / 100, ppy)
     const back = isFitted(daily, fitted, key === 'mu' ? driftPct : volPct)
-    const had = s.overrides[key] !== undefined
+    const cur = useSimStore.getState().overrides[key]
     if (back) {
-      if (!had) return
+      if (cur === undefined) return false
       s.resetOverride(key)
     } else {
-      if (had && s.overrides[key] === daily) return
+      if (cur === daily) return false
       s.setOverride(key, daily)
     }
-    commit()
+    return true
+  }
+  const commitParam = (key: 'mu' | 'sigma', pct: number) => {
+    setLive((l) => ({ ...l, [key]: undefined }))
+    if (writeParam(key, pct)) commit()
+  }
+  // During a drag the value goes through the same write as a commit, but only while live updates are allowed (small runs).
+  const liveParam = (key: 'mu' | 'sigma', pct: number) => {
+    setLive((l) => ({ ...l, [key]: pct }))
+    if (dragging.current && onLive && mayLiveRun() && onLive()) writeParam(key, pct)
   }
   // A drag that ends where it began commits nothing; releasing the pointer drops the unfinished value. Typing is not
   // dropped on key up or blur, so the slider follows the field while the value is typed.
@@ -303,7 +327,7 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
           disabled={fittedMu == null}
           format={(v) => `${fmtNumber(v, { dp: 1 })} percent a year`}
           help={`Average yearly growth of the price. ${exact ? 'Fitted from history.' : 'Value used in the last run.'} Change it to ask what if.`}
-          onChange={(v) => setLive((l) => ({ ...l, mu: v }))}
+          onChange={(v) => liveParam('mu', v)}
           onCommit={(v) => commitParam('mu', v)}
         />
       )}
@@ -319,7 +343,7 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
           disabled={fittedSigma == null}
           format={(v) => `${fmtNumber(v, { dp: 1 })} percent a year`}
           help={`Typical size of the yearly swings of the price. ${exact ? 'Fitted from history.' : 'Value used in the last run.'}`}
-          onChange={(v) => setLive((l) => ({ ...l, sigma: v }))}
+          onChange={(v) => liveParam('sigma', v)}
           onCommit={(v) => commitParam('sigma', v)}
         />
       )}
@@ -352,6 +376,9 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
       <form
         aria-label="Simulation settings"
         className="grid divide-y divide-line [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0"
+        onPointerDown={(e) => {
+          dragging.current = (e.target as HTMLInputElement).type === 'range'
+        }}
         onSubmit={(e) => {
           e.preventDefault()
           if (canRun) onRun()
@@ -371,6 +398,83 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
           </div>
         </section>
 
+        <section aria-label="Outlook" className="min-w-0">
+          <Heading>Outlook</Heading>
+          <PresetRow
+            paramKeys={info?.param_keys}
+            fit={fit}
+            onApplied={() => {
+              openAdvanced()
+              commit()
+            }}
+          />
+          {params && <div className="mt-4">{params}</div>}
+        </section>
+
+        <section aria-label="Scenario" className="min-w-0">
+          <Heading>Time and paths</Heading>
+          <div className="grid gap-4">
+            <SliderField
+              label="Horizon"
+              id="cb-horizon"
+              testId="slider-horizon"
+              unit="days"
+              value={s.horizon}
+              min={1}
+              max={HORIZON_MAX}
+              step={1}
+              sliderMin={21}
+              sliderMax={HORIZON_MAX}
+              marks={HORIZON_MARKS}
+              format={(v) => `${fmtInt(v)} trading days`}
+              help={`How many trading days ahead to simulate (1 to ${fmtInt(HORIZON_MAX)}). About 252 trading days make a year.`}
+              onChange={(v) => {
+                s.setHorizon(v)
+                if (dragging.current) onLive?.()
+              }}
+              onCommit={commit}
+            />
+            <SliderField
+              label="Number of paths"
+              id="cb-npaths"
+              testId="slider-paths"
+              value={s.n_paths}
+              min={N_PATHS_MIN}
+              max={N_PATHS_MAX}
+              step={1000}
+              toPosition={nToPos}
+              fromPosition={posToN}
+              format={(v) => `${fmtInt(v)} paths`}
+              help="How many random price paths to simulate (1,000 to 100,000)."
+              onChange={(v) => {
+                s.setNPaths(v)
+                if (dragging.current) onLive?.()
+              }}
+              onCommit={commit}
+            />
+          </div>
+        </section>
+
+        <section aria-label="Run" className="grid min-w-0 gap-3">
+          {!SNAPSHOT && <Switch label="Auto update" testId="auto-update" checked={s.autoUpdate} onChange={s.setAutoUpdate} />}
+          <Button type="submit" variant="primary" size="lg" icon={Play} loading={running} disabled={!canRun} aria-label={running ? 'Running' : 'Run'} className="w-full">
+            {running ? 'Running' : 'Run simulation'}
+          </Button>
+          {stale && !running && (
+            <p data-testid="stale-chip" role="status" className="w-fit rounded-sm bg-warning-soft px-2 py-1 text-xs font-medium text-warning">
+              Inputs changed, run to update
+            </p>
+          )}
+          {tooBig && (
+            <p role="alert" data-testid="size-hint" className="text-xs text-warning">
+              Paths times horizon{multi ? ' times assets' : ''} is {fmtInt(cells)}, which is over the limit of {fmtInt(MAX_CELLS)}. Reduce the paths or the horizon.
+            </p>
+          )}
+          <p className="text-xs text-muted">Press Ctrl and Enter to run from anywhere.</p>
+        </section>
+
+        <Advanced key={advKey} title="Advanced" hint="Model, seed, dates, source" persistKey={advOpen ? undefined : 'simulate-form'} defaultOpen={advOpen}>
+          <div className="grid min-w-0 gap-4">
         <section aria-label="Model" className="min-w-0">
           <Heading>Model</Heading>
           <div className="grid gap-4">
@@ -431,45 +535,9 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
                 )}
               </div>
             )}
-            {params}
           </div>
         </section>
 
-        <section aria-label="Scenario" className="min-w-0">
-          <Heading>Scenario</Heading>
-          <div className="grid gap-4">
-            <SliderField
-              label="Horizon"
-              id="cb-horizon"
-              testId="slider-horizon"
-              unit="days"
-              value={s.horizon}
-              min={1}
-              max={HORIZON_MAX}
-              step={1}
-              sliderMin={21}
-              sliderMax={HORIZON_MAX}
-              marks={HORIZON_MARKS}
-              format={(v) => `${fmtInt(v)} trading days`}
-              help={`How many trading days ahead to simulate (1 to ${fmtInt(HORIZON_MAX)}). About 252 trading days make a year.`}
-              onChange={s.setHorizon}
-              onCommit={commit}
-            />
-            <SliderField
-              label="Number of paths"
-              id="cb-npaths"
-              testId="slider-paths"
-              value={s.n_paths}
-              min={N_PATHS_MIN}
-              max={N_PATHS_MAX}
-              step={1000}
-              toPosition={nToPos}
-              fromPosition={posToN}
-              format={(v) => `${fmtInt(v)} paths`}
-              help="How many random price paths to simulate (1,000 to 100,000)."
-              onChange={s.setNPaths}
-              onCommit={commit}
-            />
             <Field label="Seed" htmlFor="cb-seed" help="Starting point of the random numbers. The same seed and settings always give the same paths.">
               <div data-testid="seed-field" className="flex gap-2">
                 <input
@@ -502,29 +570,7 @@ export function SimForm({ onRun, running, result, onCommit, stale = false, extra
                 </Button>
               </div>
             </Field>
-          </div>
-        </section>
 
-        <section aria-label="Run" className="grid min-w-0 gap-3">
-          {!SNAPSHOT && <Switch label="Auto update" testId="auto-update" checked={s.autoUpdate} onChange={s.setAutoUpdate} />}
-          <Button type="submit" variant="primary" size="lg" icon={Play} loading={running} disabled={!canRun} aria-label={running ? 'Running' : 'Run'} className="w-full">
-            {running ? 'Running' : 'Run simulation'}
-          </Button>
-          {stale && !running && (
-            <p data-testid="stale-chip" role="status" className="w-fit rounded-sm bg-warning-soft px-2 py-1 text-xs font-medium text-warning">
-              Inputs changed, run to update
-            </p>
-          )}
-          {tooBig && (
-            <p role="alert" data-testid="size-hint" className="text-xs text-warning">
-              Paths times horizon{multi ? ' times assets' : ''} is {fmtInt(cells)}, which is over the limit of {fmtInt(MAX_CELLS)}. Reduce the paths or the horizon.
-            </p>
-          )}
-          <p className="text-xs text-muted">Press Ctrl and Enter to run from anywhere.</p>
-        </section>
-
-        <Advanced persistKey="simulate-form">
-          <div className="grid min-w-0 gap-4">
             <Field label="Start" htmlFor="cb-start" help="First day of history to learn from (optional).">
               <input id="cb-start" type="date" className="field" value={s.start ?? ''} onChange={(e) => s.setStart(e.target.value || null)} />
             </Field>

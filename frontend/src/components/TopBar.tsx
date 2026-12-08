@@ -5,11 +5,10 @@ import { GROUP_INFO, VIEWS, VIEW_BY_ID, viewShortcut, type ViewGroup, type ViewI
 import { prefetchView } from '../views/registry'
 import type { PaletteItem } from './CommandPalette'
 import { Brand } from './Brand'
-import { Button, IconButton, ButtonLink } from './Button'
+import { Button, IconButton } from './Button'
 import { useIsCompactNav } from './hooks'
 import { Icon } from './icons'
 import { FOCUS, KBD, MOTION, PAGE_MAX, POPOVER } from './styles'
-import { Tooltip } from './Tooltip'
 import { CommandField } from './SymbolPicker'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -489,22 +488,6 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             <IconButton icon={Search} label="Search commands" tooltip={false} onClick={onPalette} />
           </span>
           <ThemeToggle />
-          <span className="hidden min-[1280px]:inline-flex">
-            <Tooltip content="Welcome">
-              <ButtonLink
-                href="#/intro"
-                data-testid="welcome-link"
-                aria-label="Welcome"
-                variant="ghost"
-                onPointerEnter={() => prefetchView('intro')}
-                onFocus={() => prefetchView('intro')}
-                aria-current={current === ('intro' as ViewId) ? 'page' : undefined}
-                className={`size-11 p-0 ${active === 'intro' ? 'text-accent' : ''}`}
-              >
-                <Icon icon={Sparkles} size={18} />
-              </ButtonLink>
-            </Tooltip>
-          </span>
           <span className="hidden min-[1100px]:inline-flex">
             <IconButton icon={CircleHelp} label="Keyboard shortcuts" tip="Keyboard shortcuts (?)" onClick={onHelp} />
           </span>

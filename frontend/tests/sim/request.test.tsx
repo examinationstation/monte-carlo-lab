@@ -16,7 +16,7 @@ vi.mock('plotly.js-dist-min', () => {
 import App from '../../src/App'
 import { stableJson } from '../../src/snapshot/replay'
 import { initialSimState, useSimStore } from '../../src/state/simStore'
-import { BASELINE_BODY, ENGINE_LIST, fixture, json } from './helpers'
+import { BASELINE_BODY, ENGINE_LIST, fixture, json, openAdvanced } from './helpers'
 
 /** toRequest() of the default state, copied from ui.requests[0].request_body of docs/verify/wave13-baseline.json. */
 const BASELINE = BASELINE_BODY
@@ -75,6 +75,7 @@ describe('request body is byte identical to Wave 12', () => {
 
   test('mount, focus and blur every field before a run: toRequest() still equals the baseline', async () => {
     render(<App />)
+    openAdvanced()
     await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
     touchEveryField()
     expect(req()).toEqual(BASELINE)
@@ -84,6 +85,7 @@ describe('request body is byte identical to Wave 12', () => {
 
   test('after a run, focusing and blurring every field (sliders included) still gives the baseline', async () => {
     render(<App />)
+    openAdvanced()
     await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
     await waitFor(() => expect(simulateCalls()).toHaveLength(1))
@@ -143,6 +145,7 @@ describe('drift and volatility overrides (request body safety b and c)', () => {
   async function runOnce() {
     useSimStore.getState().setAutoUpdate(false)
     render(<App />)
+    openAdvanced()
     await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))
     await screen.findAllByTestId('stat-card')
@@ -151,10 +154,12 @@ describe('drift and volatility overrides (request body safety b and c)', () => {
 
   test('drift and volatility are disabled until the first result, with a hint', async () => {
     render(<App />)
+    openAdvanced()
     await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
     expect(screen.getByRole('spinbutton', { name: 'Drift' })).toBeDisabled()
     expect(screen.getByRole('slider', { name: 'Volatility' })).toBeDisabled()
-    expect(screen.getByText('Run once to fit the model')).toBeInTheDocument()
+    // the hint shows under the Outlook presets and under the sliders
+    expect(screen.getAllByText('Run once to fit the model').length).toBeGreaterThanOrEqual(1)
   })
 
   test('the fitted values show as annual percent (daily 0.0006 is 15.1 percent, daily 0.01 is 15.9 percent)', async () => {

@@ -47,6 +47,8 @@ const THUMB = [
   '[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-solid [&::-webkit-slider-thumb]:border-accent [&::-webkit-slider-thumb]:bg-surface',
   '[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-solid [&::-moz-range-thumb]:border-accent [&::-moz-range-thumb]:bg-surface',
   'hover:[&::-webkit-slider-thumb]:shadow-[0_0_0_4px_var(--accent-soft)] hover:[&::-moz-range-thumb]:shadow-[0_0_0_4px_var(--accent-soft)]',
+  '[&::-webkit-slider-thumb]:transition-[box-shadow,border-color] [&::-webkit-slider-thumb]:duration-(--dur-fast) [&::-webkit-slider-thumb]:ease-(--ease-out)',
+  '[&::-moz-range-thumb]:transition-[box-shadow,border-color] [&::-moz-range-thumb]:duration-(--dur-fast) [&::-moz-range-thumb]:ease-(--ease-out)',
 ].join(' ')
 
 /**

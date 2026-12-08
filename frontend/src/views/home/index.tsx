@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, ChartColumn, Clock, FlaskConical, Gauge, GitCompare, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
 import { api, isRunStatusBody, type RunSummary, type SimResult } from '../../api/client'
 import {
-  Badge, ButtonLink, Card, EmptyState, ErrorState, Icon, KIND_ICON, PageHeader, SampleBadge, Skeleton, StatGrid, StatCard, STATUS_ICON,
+  Badge, ButtonLink, Card, EmptyState, ErrorState, Icon, KIND_ICON, PageHeader, SampleBadge, Skeleton, Stagger, StatGrid, StatCard, STATUS_ICON,
   type Tone,
 } from '../../components'
 import { fmtPct, fmtPrice, fmtProb } from '../../lib/format'
@@ -55,7 +55,12 @@ function StatStrip({ r }: { r: SimResult }) {
           value={med}
           format={(v) => fmtPrice(v)}
           countUp
-          hint={`Start ${fmtPrice(r.S0)} (${fmtPct(med / r.S0 - 1, { sign: 'always' })})`}
+          hint={
+            <>
+              <span className="block text-sm text-ink-2">Half of the paths end above this.</span>
+              <span className="block">{`Start ${fmtPrice(r.S0)} (${fmtPct(med / r.S0 - 1, { sign: 'always' })})`}</span>
+            </>
+          }
           help={`Half of the simulated paths end above this price after ${r.horizon_days} trading days and half below. It is the middle of the range, not a prediction.`}
         />
         <StatCard
@@ -63,6 +68,7 @@ function StatStrip({ r }: { r: SimResult }) {
           icon={ChartColumn}
           label="Likely range"
           value={lo != null && hi != null ? `${fmtPrice(lo)} to ${fmtPrice(hi)}` : null}
+          hint={<span className="block text-sm text-ink-2">Nine in ten paths end inside it.</span>}
           help="Nine in ten simulated paths end between the 5th and 95th percentile of the end prices; one in ten falls outside it."
         />
         <StatCard
@@ -73,6 +79,7 @@ function StatStrip({ r }: { r: SimResult }) {
           format={(v) => fmtProb(v, { exact: true })}
           countUp
           tone={r.stats.p_up >= 0.5 ? 'gain' : 'loss'}
+          hint={<span className="block text-sm text-ink-2">Paths that finish above the start.</span>}
           help="The share of simulated paths that finish above the starting price. It reflects the model's assumptions, so treat it as a scenario, not a forecast."
         />
       </StatGrid>
@@ -83,7 +90,7 @@ function StatStrip({ r }: { r: SimResult }) {
 function LastRun({ runs }: { runs: ReturnType<typeof useRunList> }) {
   const last = useLastRun(runs.data)
   const go = () => {
-    window.location.hash = '#/simulate'
+    window.location.hash = '#/simulate?run=1'
   }
   if (runs.isPending || (last.isPending && last.fetchStatus !== 'idle')) return <PendingStats />
   if (runs.isError || last.isError) {
@@ -99,7 +106,7 @@ const JOURNEYS: { id: ViewId; icon: typeof TrendingUp; title: string; line: stri
   { id: 'compare', icon: GitCompare, title: 'Compare models', line: 'Side by side' },
 ]
 
-/** Three "Start here" cards: an icon, a two word label and a short line. Only the border changes on hover. */
+/** Three "Start here" cards: an icon, a two word label and a short line. They lift one pixel on hover (`.card-interactive`). */
 function Journeys() {
   return (
     <div role="list" className="grid gap-4 md:grid-cols-3">
@@ -196,12 +203,12 @@ function useRunList() {
 export default function HomeView() {
   const runs = useRunList()
   return (
-    <div className="grid min-w-0 gap-6" data-testid="home-root" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <Stagger testId="home-root" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
         view="home"
         actions={
           <>
-            <ButtonLink href="#/simulate" variant="primary" icon={Waypoints}>Open Path Fan</ButtonLink>
+            <ButtonLink href="#/simulate?run=1" variant="primary" icon={Waypoints}>Run a simulation</ButtonLink>
             <a href="#/intro" data-testid="tour-link" className="inline-flex min-h-8 items-center rounded-md px-2 text-sm text-ink-2 hover:text-accent">New here? Take the tour</a>
           </>
         }
@@ -215,6 +222,6 @@ export default function HomeView() {
         <Journeys />
       </section>
       <RecentRuns runs={runs} />
-    </div>
+    </Stagger>
   )
 }

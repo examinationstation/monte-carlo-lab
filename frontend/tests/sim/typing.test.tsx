@@ -9,7 +9,7 @@ vi.mock('plotly.js-dist-min', () => {
 
 import App from '../../src/App'
 import { initialSimState, useSimStore } from '../../src/state/simStore'
-import { ENGINE_LIST, fixture, json } from './helpers'
+import { ENGINE_LIST, fixture, json, openAdvanced } from './helpers'
 
 beforeEach(() => {
   window.location.hash = '#/simulate'
@@ -28,6 +28,7 @@ afterEach(() => {
 test('typing in the drift field moves the range value before blur', async () => {
   useSimStore.getState().setAutoUpdate(false)
   render(<App />)
+  openAdvanced()
   await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await screen.findAllByTestId('stat-card')

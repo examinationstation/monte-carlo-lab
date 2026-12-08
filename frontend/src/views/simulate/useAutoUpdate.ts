@@ -7,6 +7,12 @@ import { BIG_CELLS, type SimRun } from '../useSimulate'
 /** Quiet time after the last committed change before a re run starts. */
 export const AUTO_UPDATE_MS = 400
 
+/** Quiet time after the last live change (a slider drag) before a re run starts. */
+export const LIVE_UPDATE_MS = 250
+
+/** Live updates only run for requests up to this many cells (10,000 paths by 252 days). Larger runs stay commit only. */
+export const LIVE_CELLS = 2_520_000
+
 /** True when the form's request is small enough to run right away and valid (never a background sized run). */
 export function mayAutoRun(): boolean {
   const s = useSimStore.getState()
@@ -15,6 +21,12 @@ export function mayAutoRun(): boolean {
   const assets = multi ? 1 + s.copulaSymbols.length : 1
   const cells = s.n_paths * s.horizon
   return cells <= BIG_CELLS && cells * assets <= MAX_CELLS
+}
+
+/** True when a live (during drag) update may run for the current inputs. */
+export function mayLiveRun(): boolean {
+  const s = useSimStore.getState()
+  return mayAutoRun() && s.n_paths * s.horizon <= LIVE_CELLS
 }
 
 /**
@@ -31,16 +43,23 @@ export function useLastResult(data: SimResult | undefined): SimResult | undefine
   return data ?? (same ? kept : undefined)
 }
 
+const requestKey = () => JSON.stringify(useSimStore.getState().toRequest())
+
 /**
- * Auto update: `onCommit` (called after a committed input change, never while dragging or typing) re runs the simulation
+ * Auto update: `onCommit` (called after a committed input change, never while typing) re runs the simulation
  * 400 ms after the last commit: a background run in flight is cancelled first, then `sim.run()` is called, the same path as the Run
- * button. It never runs before the first result, never when automatic updates are off or the replay is a snapshot, and
+ * button. `onLive` (called on every change of a slider drag) does the same 250 ms after the last change, but only when
+ * the request is at most LIVE_CELLS; it returns whether the live path is active so the caller can write the live value to
+ * the store. It never runs before the first result, never when automatic updates are off or the replay is a snapshot, and
  * never for a run that would go to the background; then `stale` is true and the form shows "Inputs changed, run to update".
+ * A run is skipped when the request equals the one already sent (a drag that ends where it began sends nothing new).
  */
-export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () => void; stale: boolean } {
+export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () => void; onLive: () => boolean; stale: boolean } {
   const autoUpdate = useSimStore((s) => s.autoUpdate)
   const [stale, setStale] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastSent = useRef<string | null>(null)
+  const liveTimer = useRef(false)
   const latest = useRef({ sim, hasResult, auto: autoUpdate && !SNAPSHOT })
   useEffect(() => {
     latest.current = { sim, hasResult, auto: autoUpdate && !SNAPSHOT }
@@ -49,7 +68,28 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
   const clear = () => {
     if (timer.current != null) clearTimeout(timer.current)
     timer.current = null
+    liveTimer.current = false
   }
+  const schedule = useCallback((ms: number) => {
+    clear()
+    timer.current = setTimeout(() => {
+      timer.current = null
+      liveTimer.current = false
+      if (!mayAutoRun()) {
+        setStale(true)
+        return
+      }
+      const cur = latest.current.sim
+      // The inputs equal the request already sent and answered (a drag that ended where it began): nothing to send.
+      if (cur.status !== 'pending' && lastSent.current !== null && lastSent.current === requestKey()) {
+        setStale(false)
+        return
+      }
+      // A synchronous run is replaced by run() itself; only a background job needs a cancel request to free the server.
+      if (cur.status === 'pending' && cur.background) cur.cancel()
+      cur.run()
+    }, ms)
+  }, [])
   const onCommit = useCallback(() => {
     if (!latest.current.hasResult) return
     clear()
@@ -57,18 +97,20 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
       setStale(true)
       return
     }
-    timer.current = setTimeout(() => {
-      timer.current = null
-      if (!mayAutoRun()) {
-        setStale(true)
-        return
-      }
-      const cur = latest.current.sim
-      // A synchronous run is replaced by run() itself; only a background job needs a cancel request to free the server.
-      if (cur.status === 'pending' && cur.background) cur.cancel()
-      cur.run()
-    }, AUTO_UPDATE_MS)
-  }, [])
+    schedule(AUTO_UPDATE_MS)
+  }, [schedule])
+  const onLive = useCallback((): boolean => {
+    const l = latest.current
+    if (!l.hasResult || !l.auto) return false
+    if (!mayLiveRun()) {
+      // The drag went past the live limit: a pending live run must not fire for a request that is now too large.
+      if (liveTimer.current) clear()
+      return false
+    }
+    schedule(LIVE_UPDATE_MS)
+    liveTimer.current = true
+    return true
+  }, [schedule])
 
   // A run that starts (by hand or automatic) makes the inputs current again.
   const [seenStatus, setSeenStatus] = useState(sim.status)
@@ -77,8 +119,11 @@ export function useAutoUpdate(sim: SimRun, hasResult: boolean): { onCommit: () =
     if (sim.status === 'pending') setStale(false)
   }
   useEffect(() => {
-    if (sim.status === 'pending') clear()
+    if (sim.status === 'pending') {
+      clear()
+      lastSent.current = requestKey()
+    }
   }, [sim.status])
   useEffect(() => clear, [])
-  return { onCommit, stale }
+  return { onCommit, onLive, stale }
 }

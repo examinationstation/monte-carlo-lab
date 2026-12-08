@@ -89,7 +89,7 @@ export function Tooltip({ content, children, side = 'top', maxWidth = 280, force
               opacity: open ? 1 : 0,
               pointerEvents: 'none',
               zIndex: 80,
-              transition: `opacity var(--dur-fast) var(--ease-out), visibility 0s linear ${open ? '0s' : 'var(--dur-fast)'}`, // visibility waits for the fade out
+              transition: `opacity var(--dur-base) var(--ease-out), visibility 0s linear ${open ? '0s' : 'var(--dur-base)'}`, // visibility waits for the fade out
             }}
             className="rounded-sm border border-line-strong bg-surface px-3 py-2 text-xs text-ink shadow-(--shadow-pop)"
           >

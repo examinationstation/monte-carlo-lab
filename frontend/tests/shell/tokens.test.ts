@@ -25,17 +25,9 @@ const motion = vars(/:root/) // the plain :root block: motion and layout tokens 
 type Tokens = Record<string, string>
 interface Variant { palette: string; theme: 'dark' | 'light'; tokens: Tokens; block: Tokens }
 const VARIANTS: Variant[] = [
-  { palette: 'ledger', theme: 'dark', tokens: dark, block: dark },
-  { palette: 'ledger', theme: 'light', tokens: light, block: lightBlock },
+  { palette: 'harbor', theme: 'dark', tokens: dark, block: dark },
+  { palette: 'harbor', theme: 'light', tokens: light, block: lightBlock },
 ]
-const PALETTE_BLOCKS: Record<string, { dark: Tokens; light: Tokens }> = {}
-for (const id of ['linen', 'harbor']) {
-  const d = vars(new RegExp(String.raw`:root\[data-palette="${id}"\],\s*:root\[data-palette="${id}"\]\[data-theme="dark"\]`))
-  const l = vars(new RegExp(String.raw`:root\[data-palette="${id}"\]\[data-theme="light"\]`))
-  PALETTE_BLOCKS[id] = { dark: d, light: l }
-  VARIANTS.push({ palette: id, theme: 'dark', tokens: d, block: d }, { palette: id, theme: 'light', tokens: { ...d, ...l }, block: l })
-}
-const PALETTE_IDS = ['ledger', 'linen', 'harbor']
 
 /** Resolve var(--x) and flatten any alpha over `over`. */
 function solid(v: string, theme: Record<string, string>, over: string): string {
@@ -183,10 +175,12 @@ for (const { palette, theme: name, tokens: theme } of VARIANTS) {
 
   test(`${tag}: the accent hue stays clearly apart from gain, loss and warning`, () => {
     const a = hue(theme, '--accent')
-    for (const n of ['--gain', '--loss', '--warning']) {
+    for (const n of ['--loss', '--warning']) {
       expect(hueGap(a, hue(theme, n)), `${tag} accent vs ${n}`).toBeGreaterThanOrEqual(30)
     }
-    // the accent is a blue or teal: hue between 170 and 235
+    // the accent (sea blue) and the gain (pure green) must read as different meanings
+    expect(hueGap(a, hue(theme, '--gain')), `${tag} accent vs gain`).toBeGreaterThanOrEqual(40)
+    // the accent is a sea blue: hue between 170 and 235
     expect(a).toBeGreaterThanOrEqual(170)
     expect(a).toBeLessThanOrEqual(235)
   })
@@ -237,84 +231,62 @@ test('--texture-opacity is a number of 0.04 or less in the dark base block; --sh
   expect(dark['--shadow-pop']).toBe('var(--shadow-3)')
 })
 
-test('every palette block defines exactly the same tokens as the base block', () => {
-  for (const id of ['linen', 'harbor']) {
-    expect(Object.keys(PALETTE_BLOCKS[id].dark).sort(), `${id} dark`).toEqual(Object.keys(dark).sort())
-    expect(Object.keys(PALETTE_BLOCKS[id].light).sort(), `${id} light`).toEqual(Object.keys(lightBlock).sort())
-  }
-})
-
-test('the three palettes are the ledger default plus linen and harbor, and each differs from the others', () => {
-  expect(PALETTE_IDS).toEqual(['ledger', 'linen', 'harbor'])
-  expect(css).toMatch(/:root\[data-palette="linen"\]/)
-  expect(css).toMatch(/:root\[data-palette="harbor"\]/)
-  const accents = new Set(VARIANTS.filter((v) => v.theme === 'dark').map((v) => v.tokens['--accent']))
-  expect(accents.size).toBe(3)
-  const grounds = new Set(VARIANTS.filter((v) => v.theme === 'dark').map((v) => v.tokens['--bg']))
-  expect(grounds.size).toBe(3)
-})
-
-test('linen has a slate blue accent, harbor a teal one, and both have warm neutrals (red at least blue)', () => {
-  for (const v of VARIANTS.filter((x) => x.palette !== 'ledger')) {
-    const h = hue(v.tokens, '--accent')
-    if (v.palette === 'linen') {
-      expect(h, `linen ${v.theme}`).toBeGreaterThan(205)
-      expect(h, `linen ${v.theme}`).toBeLessThan(235)
-    } else {
-      expect(h, `harbor ${v.theme}`).toBeGreaterThan(175)
-      expect(h, `harbor ${v.theme}`).toBeLessThan(205)
-    }
-  }
+test('a single palette: no data-palette selector remains in theme.css, and the neutrals are warm (red at least blue)', () => {
+  expect(css).not.toMatch(/data-palette/)
   for (const v of VARIANTS) {
     for (const n of ['--bg', '--surface', '--surface-2']) {
       const [r, , b] = parseColor(color(v.tokens, n))!
-      expect(r, `${v.palette} ${v.theme} ${n}`).toBeGreaterThanOrEqual(b)
+      expect(r, `${v.theme} ${n}`).toBeGreaterThanOrEqual(b)
     }
   }
 })
 
-test('ledger values (the refined palette): a warm neutral ground, one slate blue accent', () => {
-  expect(dark['--bg']).toBe('#121110')
-  expect(dark['--surface']).toBe('#1a1917')
-  expect(dark['--surface-raised']).toBe('#201f1c')
-  expect(dark['--surface-2']).toBe('#242320')
-  expect(dark['--border']).toBe('#33312e')
-  expect(dark['--border-soft']).toBe('#282724')
-  expect(dark['--border-strong']).toBe('#45423e')
-  expect(dark['--control-border']).toBe('#7d7972')
-  expect(dark['--text-3']).toBe('#a39e96')
-  expect(dark['--text-2']).toBe('#c6c1b9')
-  expect(dark['--text-1']).toBe('#f1efea')
-  expect(dark['--accent']).toBe('#7aa7cf')
-  expect(dark['--accent-hover']).toBe('#94badb')
-  expect(dark['--on-accent']).toBe('#121110')
-  expect(dark['--accent-soft']).toBe('#1c2631')
-  expect(dark['--gain']).toBe('#4cb386')
+test('the light cream canvas is warm but not yellow: hue 35 to 45 degrees, saturation under 0.12', () => {
+  const [r, g, b] = parseColor(color(light, '--bg'))!.map((x) => x / 255)
+  const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b)
+  expect(hue(light, '--bg')).toBeGreaterThanOrEqual(35)
+  expect(hue(light, '--bg')).toBeLessThanOrEqual(45)
+  expect(sat).toBeLessThan(0.12)
+})
+
+test('harbor values: warm sand neutrals, a sea blue accent apart from a pure green gain', () => {
+  expect(dark['--bg']).toBe('#16140f')
+  expect(dark['--surface']).toBe('#1f1d17')
+  expect(dark['--surface-raised']).toBe('#26241d')
+  expect(dark['--surface-2']).toBe('#2b2921')
+  expect(dark['--border']).toBe('#3b382e')
+  expect(dark['--text-1']).toBe('#f5f1e6')
+  expect(dark['--accent']).toBe('#64b0e0')
+  expect(dark['--accent-hover']).toBe('#86c2e8')
+  expect(dark['--gain']).toBe('#4cb86e')
   expect(dark['--loss']).toBe('#e07a72')
   expect(dark['--warning']).toBe('#e3a24a')
-  expect(light['--bg']).toBe('#f6f5f2')
-  expect(light['--surface']).toBe('#ffffff')
-  expect(light['--surface-2']).toBe('#efeeea')
-  expect(light['--border']).toBe('#e0ded9')
-  expect(light['--border-strong']).toBe('#c8c5be')
-  expect(light['--control-border']).toBe('#86827b')
-  expect(light['--text-3']).toBe('#5f5b55')
-  expect(light['--text-2']).toBe('#46433e')
-  expect(light['--text-1']).toBe('#1a1917')
-  expect(light['--accent']).toBe('#2f5f8a')
-  expect(light['--accent-hover']).toBe('#264e72')
-  expect(light['--on-accent']).toBe('#ffffff')
-  expect(light['--accent-soft']).toBe('#e8eff6')
-  expect(light['--gain']).toBe('#1f7a4d')
+  expect(light['--bg']).toBe('#f4f0e8')
+  expect(light['--surface']).toBe('#fbf9f4')
+  expect(light['--surface-raised']).toBe('#fffefb')
+  expect(light['--surface-2']).toBe('#ebe7dc')
+  expect(light['--border']).toBe('#dcd6c8')
+  expect(light['--text-1']).toBe('#1f1b13')
+  expect(light['--accent']).toBe('#1c6a96')
+  expect(light['--accent-hover']).toBe('#155378')
+  expect(light['--gain']).toBe('#1b7a45')
   expect(light['--loss']).toBe('#b23b3b')
   expect(light['--warning']).toBe('#9a5800')
+  expect(dark['--band-tail-alpha']).toBe('0.13')
+  expect(dark['--band-outer-alpha']).toBe('0.26')
   expect(dark['--band-inner-alpha']).toBe('0.38')
   expect(light['--band-inner-alpha']).toBe('0.33')
   expect(dark['--shadow-3']).toMatch(/rgb\(0 0 0 \/ 0\.5\)/)
-  expect(light['--shadow-3']).toMatch(/rgb\(26 25 23 \/ 0\.14\)/)
+  expect(light['--shadow-3']).toMatch(/rgb\(31 27 19 \/ 0\.14\)/)
 })
 
-test('--focus-ring is the accent in every palette, and the unused --grid token is gone', () => {
+test('the outer fan bands are clearly visible in dark: the outer band differs from the surface by at least 1.25:1', () => {
+  const surface = color(dark, '--surface')
+  const outer = over(dark, '--accent', Number(dark['--band-outer-alpha']), surface)
+  expect(contrastRatio(outer, surface)).toBeGreaterThanOrEqual(1.25)
+})
+
+test('--focus-ring is the accent, and the unused --grid token is gone', () => {
   for (const v of VARIANTS) {
     expect(v.tokens['--grid'], `${v.palette} ${v.theme}`).toBeUndefined()
     expect(color(v.tokens, '--focus-ring'), `${v.palette} ${v.theme}`).toBe(color(v.tokens, '--accent'))
@@ -328,7 +300,7 @@ test('the legacy token names and Tailwind colour names are gone', () => {
   for (const legacy of ['up', 'down', 'warn', 'info', 'cyan', 'violet', 'hover', 'elevated']) expect(css, legacy).not.toContain(`--color-${legacy}:`)
 })
 
-/** theme.css without its token blocks (base and palette). */
+/** theme.css without its token blocks (the two base blocks). */
 function outsideTokens(text: string): string {
   return text
     .replace(/:root,\s*:root\[data-theme="dark"\]\s*\{[\s\S]*?\n\}/, '')

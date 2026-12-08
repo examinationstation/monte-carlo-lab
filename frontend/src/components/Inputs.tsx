@@ -1,7 +1,7 @@
 import { ChevronDown, CircleAlert } from 'lucide-react'
 import { useId, useRef, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Icon, type LucideIcon } from './icons'
-import { FOCUS, MOTION } from './styles'
+import { FOCUS, MOTION, PRESS, TOUCH_HIT } from './styles'
 import { InfoTip } from './Tooltip'
 
 export interface SegmentedOption<T extends string> {
@@ -60,7 +60,7 @@ export function Segmented<T extends string>({
             aria-checked={on}
             disabled={o.disabled}
             tabIndex={tabIndex(i)}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-sm border px-3 font-medium disabled:cursor-not-allowed disabled:opacity-45 ${MOTION} ${FOCUS} ${
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-sm border px-3 font-medium disabled:cursor-not-allowed disabled:opacity-45 ${PRESS} ${TOUCH_HIT} ${FOCUS} ${
               size === 'sm' ? 'h-7 text-xs' : 'h-8 text-sm'
             } ${on ? 'border-line-strong bg-surface text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}
             onClick={() => onChange(o.value)}
@@ -106,7 +106,7 @@ export function Tabs<T extends string>({
             aria-controls={t.panelId}
             disabled={t.disabled}
             tabIndex={tabIndex(i)}
-            className={`-mb-px inline-flex h-9 cursor-pointer items-center gap-1 border-0 border-b-2 bg-transparent px-1 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 ${MOTION} ${FOCUS} ${
+            className={`-mb-px inline-flex h-9 cursor-pointer items-center gap-1 border-0 border-b-2 bg-transparent px-1 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 ${PRESS} ${TOUCH_HIT} ${FOCUS} ${
               on ? 'border-accent text-ink' : 'border-transparent text-ink-2 hover:text-ink'
             }`}
             onClick={() => onChange(t.value)}

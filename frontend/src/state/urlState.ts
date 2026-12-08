@@ -24,7 +24,7 @@ export interface SimUrlPatch {
 const ENGINES: readonly string[] = ['gbm', 'merton', 'heston', 'garch', 'gjr_garch', 'egarch', 'bootstrap_iid', 'bootstrap_block', 'fhs', 'hmm', 'copula', 'vg', 'nig']
 const SOURCES: readonly string[] = ['auto', 'yfinance', 'twelvedata', 'ccxt', 'sample']
 const VIEWS: readonly string[] = ['fan', 'paths', 'hist']
-const SYMBOL_RE = /^[A-Z0-9.^=-]{1,20}$/
+const SYMBOL_RE = /^[A-Z0-9.^=/-]{1,20}$/
 const INT_RE = /^\d{1,16}$/
 const NUM_RE = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/

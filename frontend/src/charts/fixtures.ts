@@ -94,3 +94,36 @@ export function makeSampleFan(nPaths = 300, horizon = 252, seed = 1): Required<
     stop: quantiles.p05[horizon] * 1.05,
   }
 }
+
+const QKEYS = ['p01', 'p05', 'p25', 'p50', 'p75', 'p95', 'p99'] as const
+
+/** `bars` daily history points ending 2024-01-02 (one per calendar day), a gentle deterministic wave around `base`. */
+export function makeHistoryBars(bars = 500, base = 100): { historyDates: string[]; historyClose: number[] } {
+  const DAY = 86_400_000
+  const t0 = Date.UTC(2024, 0, 2)
+  const historyDates = Array.from({ length: bars }, (_, i) => isoDay(t0 - (bars - 1 - i) * DAY))
+  const historyClose = Array.from({ length: bars }, (_, i) => base * (0.9 + 0.1 * (i / Math.max(1, bars - 1)) + 0.02 * Math.sin(i / 9)))
+  return { historyDates, historyClose }
+}
+
+/** A fan with no display paths (bands only). */
+export function makeEmptyPathsFan(horizon = 60) {
+  const f = makeSampleFan(40, horizon, 3)
+  return { ...f, paths: [] as number[][] }
+}
+
+/** A fan with exactly one display path. */
+export function makeSinglePathFan(horizon = 60) {
+  const f = makeSampleFan(40, horizon, 4)
+  return { ...f, paths: [f.paths[0]] }
+}
+
+/** sigma 0: every quantile and the one path are the same flat line at 100. */
+export function makeFlatFan(horizon = 20) {
+  const DAY = 86_400_000
+  const t0 = Date.UTC(2024, 0, 2)
+  const futureDates = Array.from({ length: horizon + 1 }, (_, i) => isoDay(t0 + i * DAY))
+  const flat = futureDates.map(() => 100)
+  const quantiles = Object.fromEntries(QKEYS.map((k) => [k, flat.slice()])) as Record<string, number[]>
+  return { futureDates, quantiles, paths: [flat.slice()], S0: 100 }
+}

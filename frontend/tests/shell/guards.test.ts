@@ -34,7 +34,7 @@ function hits(files: SrcFile[], re: RegExp): string[] {
   return out
 }
 
-/** theme.css without its token blocks (the two base blocks and the :root[data-palette="..."] palette blocks), and plotTheme.ts without its FALLBACK object. */
+/** theme.css without its token blocks (the two base blocks), and plotTheme.ts without its FALLBACK object. */
 function outsideTokenBlocks(f: SrcFile): string {
   if (f.rel === 'theme.css') {
     return f.code
@@ -47,6 +47,10 @@ function outsideTokenBlocks(f: SrcFile): string {
 }
 
 describe('source guards', () => {
+  test('no data-palette remains in src (one palette only)', () => {
+    expect(hits(FILES, /data-palette/)).toEqual([])
+  })
+
   test('the scan finds the source tree', () => {
     expect(FILES.length).toBeGreaterThan(100)
     expect(FILES.some((f) => f.rel === 'theme.css')).toBe(true)

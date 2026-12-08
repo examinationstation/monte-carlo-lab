@@ -18,3 +18,19 @@
 | 14 | 2026-11-24 | Plotly config has no cloud or share buttons: `showSendToCloud` and `showEditInChartStudio` are false, those modebar buttons and the logo are removed, and callers cannot re-enable them (`PLOT_CONFIG` in `frontend/src/charts/usePlotly.ts`) | Privacy. A chart must never offer to upload data to a third party. Checked in the browser: no external requests (`docs/verify/wave5.md`) |
 | 15 | 2026-11-24 | The Console view renders `docs/` markdown as React text only: its small renderer builds React elements, never HTML, and shows links and images as literal text (`frontend/src/views/console/markdown.tsx`) | Safe by construction: `<script>` or `onerror` in a doc is shown as text and never parsed. Covered by `markdown.test.tsx` (`docs/verify/wave5.md`) |
 | 16 | 2026-11-24 | Unknown symbol policy (Wave 6): in `source=auto`, a symbol that the real sources answer "no such symbol" for returns 404, not SAMPLE data. SAMPLE fallback is used only on an upstream outage or unexpected error; the 404 reads `unknown symbol X (tried ...)`. `source=sample` is unchanged | Silent synthetic prices for a real-looking typo was a risk in `docs/verify/wave5.md`. SAMPLE stays labelled in every view when it is used |
+
+## Wave 14 palette (2026-12-08): harbor wins
+
+Blind test, 4 personas (first-time visitor, quant, design critic, mobile user), palettes shown as X/Y/Z in a per-reviewer random order, scored on colour appeal, first impression, credibility, legibility (max 40 each). Reports: `docs/review/wave14-palette-r1.md` to `r4.md`.
+
+| Palette | r1 | r2 | r3 | r4 | Total |
+|---|---|---|---|---|---|
+| harbor (warm cream, deep teal) | 34 | 29 | 33 | 34 | **130** |
+| linen (warm greige, navy) | 30 | 32 | 28 | 28 | 118 |
+| ledger (refined Wave 13 neutral) | 28 | 30 | 27 | 28 | 113 |
+
+Winner: **harbor**. Three of four reviewers ranked it first. w14-palette-prune keeps harbor as the only palette and applies the reviewers' requested tweaks:
+1. Separate the teal accent from the gain green (r1, r4): move the accent toward blue or the gain green toward a purer green, so accent and gain read as different meanings. Keep the >= 30 degree hue test, raise it to >= 40.
+2. Lift the outer fan bands in dark mode (r1, r2, r3) while the median keeps 3:1 on the surface.
+3. Make the light cream canvas slightly less yellow (r3); keep it warm.
+All AA tests still pass in light and dark.

@@ -1,6 +1,6 @@
-# Omega Lab design system (Wave 13 "Plain Ledger", amended in Wave 14: warmer ground, depth, richer motion, candidate palettes)
+# Omega Lab design system (Wave 13 "Plain Ledger", amended in Wave 14: harbor palette, depth, richer motion)
 
-The single source for how the lab looks and moves. A neutral research instrument: quiet greys, one muted slate blue accent, semantic gain/loss/warning colours, IBM Plex type, thin borders, short calm motion. No purple, no decorative gradients, no glow, no glass, no 3D, no tilt or magnetic effects.
+The single source for how the lab looks and moves. A neutral research instrument: quiet warm neutrals, one muted slate blue accent, semantic gain/loss/warning colours, IBM Plex type, thin borders, short calm motion. No purple, no decorative gradients, no glow, no glass, no 3D, no tilt or magnetic effects.
 
 Implementation home: `frontend/src/theme.css` (tokens, `@theme` aliases, base classes), `frontend/src/charts/plotTheme.ts` (chart theme), `frontend/src/lib/format.ts` (numbers), `frontend/src/components/**` (kit). Builder contracts: `docs/plans/ui_wave13_brief.md`.
 
@@ -10,25 +10,25 @@ Research inputs: `docs/design-research.md` (Geist role steps, Linear neutral the
 
 ## 1. Colour tokens
 
-Every colour is a CSS custom property in `theme.css`. Dark stays the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`. **Wave 14:** three candidate palettes exist (see 1.9); the tables in 1.1 to 1.6 give the values of the default palette `ledger` (the refined Wave 13 palette). `linen` and `harbor` live in `:root[data-palette="..."]` blocks that define exactly the same tokens. Components and charts never contain hex, `rgb()` or named colours; they use a token, a Tailwind alias of a token, or `withAlpha(token, a)` in chart code. The only hex allowed outside `theme.css` is the `FALLBACK` object in `plotTheme.ts` (jsdom/SSR), which mirrors the dark values here.
+Every colour is a CSS custom property in `theme.css`. Dark stays the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`. **Wave 14:** one palette, "harbor" (see 1.9), won a blind test of three candidates; the tables in 1.1 to 1.6 give its values. Components and charts never contain hex, `rgb()` or named colours; they use a token, a Tailwind alias of a token, or `withAlpha(token, a)` in chart code. The only hex allowed outside `theme.css` is the `FALLBACK` object in `plotTheme.ts` (jsdom/SSR), which mirrors the dark values here.
 
 ### 1.1 Neutrals (surfaces, borders, text)
 
 | Token | Role | Light | Dark |
 |---|---|---|---|
-| `--bg` | page ground (also carries the paper texture, 1.6) | `#F6F5F2` | `#121110` |
-| `--surface` | cards, panels, inputs, popovers | `#FFFFFF` | `#1A1917` |
-| `--surface-raised` | KPI cards and the hero chart panel (Wave 14) | `#FFFFFF` | `#201F1C` |
-| `--surface-2` | hover, inset, table header, selected row, segmented track, skeleton | `#EFEEEA` | `#242320` |
-| `--border` | divider hairline, table rows (decorative, no contrast need) | `#E0DED9` | `#33312E` |
-| `--border-soft` | card border, about half the contrast of `--border` (Wave 14) | `#ECEAE6` | `#282724` |
-| `--border-strong` | hover border, crosshair, start reference line, table rule | `#C8C5BE` | `#45423E` |
-| `--control-border` | input, select, slider track, checkbox outline (UI boundary, 3:1) | `#86827B` | `#7D7972` |
-| `--text-3` | muted: captions, axis ticks, units, help, placeholders | `#5F5B55` | `#A39E96` |
-| `--text-2` | secondary: labels, table body, descriptions | `#46433E` | `#C6C1B9` |
-| `--text-1` | primary: headings, values, body | `#1A1917` | `#F1EFEA` |
+| `--bg` | page ground (also carries the paper texture, 1.6) | `#F4F0E8` | `#16140F` |
+| `--surface` | cards, panels, inputs, popovers | `#FBF9F4` | `#1F1D17` |
+| `--surface-raised` | KPI cards and the hero chart panel (Wave 14) | `#FFFEFB` | `#26241D` |
+| `--surface-2` | hover, inset, table header, selected row, segmented track, skeleton | `#EBE7DC` | `#2B2921` |
+| `--border` | divider hairline, table rows (decorative, no contrast need) | `#DCD6C8` | `#3B382E` |
+| `--border-soft` | card border, about half the contrast of `--border` (Wave 14) | `#E8E3D8` | `#2E2C24` |
+| `--border-strong` | hover border, crosshair, start reference line, table rule | `#C5BEAE` | `#4D4A3E` |
+| `--control-border` | input, select, slider track, checkbox outline (UI boundary, 3:1) | `#8A8068` | `#86806F` |
+| `--text-3` | muted: captions, axis ticks, units, help, placeholders | `#62594A` | `#AEA792` |
+| `--text-2` | secondary: labels, table body, descriptions | `#4A4337` | `#D0C9B5` |
+| `--text-1` | primary: headings, values, body | `#1F1B13` | `#F5F1E6` |
 
-The neutrals are a touch warm (red at least equal to blue in every neutral), which is the Wave 14 refinement of the Wave 13 cool greys.
+The neutrals are warm sand and cream (red at least equal to blue in every neutral). The light canvas `#F4F0E8` is deliberately only slightly yellow (saturation under 0.12, hue about 40 degrees).
 
 Popovers use `--surface` and differ from cards only by `--shadow-3`, not by colour. (The legacy `--elevated` alias was removed in 13c.)
 
@@ -36,10 +36,10 @@ Popovers use `--surface` and differ from cards only by `--shadow-3`, not by colo
 
 | Token | Role | Light | Dark |
 |---|---|---|---|
-| `--accent` | primary button fill, focus ring, selected tab marker, link text, slider thumb and filled track | `#2F5F8A` | `#7AA7CF` |
-| `--accent-hover` | primary button hover and pressed | `#264E72` | `#94BADB` |
-| `--on-accent` | text and icons on `--accent` | `#FFFFFF` | `#121110` |
-| `--accent-soft` | selected row or option background, active nav pill | `#E8EFF6` | `#1C2631` |
+| `--accent` | primary button fill, focus ring, selected tab marker, link text, slider thumb and filled track | `#1C6A96` | `#64B0E0` |
+| `--accent-hover` | primary button hover and pressed | `#155378` | `#86C2E8` |
+| `--on-accent` | text and icons on `--accent` | `#FFFFFF` | `#16140F` |
+| `--accent-soft` | selected row or option background, active nav pill | `#E0ECF4` | `#1A2733` |
 | `--focus-ring` | `= var(--accent)` | | |
 
 Accent is never a page, card or header background and never a decoration. In charts it is the data hue of the percentile fan and the main series (owner rule: median may be grey or accent; we use accent).
@@ -48,12 +48,12 @@ Accent is never a page, card or header background and never a decoration. In cha
 
 | Token | Role | Light | Dark |
 |---|---|---|---|
-| `--gain` | positive return, P(up), gain bars | `#1F7A4D` | `#4CB386` |
+| `--gain` | positive return, P(up), gain bars | `#1B7A45` | `#4CB86E` |
 | `--loss` | negative return, VaR/CVaR, loss bars, inline field errors | `#B23B3B` | `#E07A72` |
 | `--warning` | probability of ruin, stop touch, risk notices, SAMPLE badge | `#9A5800` | `#E3A24A` |
-| `--gain-soft` | gain chip background | `#E6F2EC` | `#16271F` |
-| `--loss-soft` | loss chip and error banner background | `#F8E9E9` | `#2D1B19` |
-| `--warning-soft` | warning chip and notice background | `#FAF0E1` | `#2B2215` |
+| `--gain-soft` | gain chip background | `#E4F0E6` | `#17281D` |
+| `--loss-soft` | loss chip and error banner background | `#F7E7E4` | `#2E1B18` |
+| `--warning-soft` | warning chip and notice background | `#F8EEDB` | `#2C2314` |
 
 Colour is never the only signal: values carry a sign (`+`, `−`), risk carries a warning icon, gain/loss chips carry an arrow icon. The legacy names (`--up`, `--down`, `--warn`, `--info`, `--text-dim`, `--elevated`) were removed in Wave 13c; use the tokens above.
 
@@ -63,14 +63,14 @@ Index meanings stay stable (c3 good, c4 caution, c5 neutral blue, c6 bad). No pu
 
 | Token | Hue | Light | Dark |
 |---|---|---|---|
-| `--c1` | slate blue (= accent) | `#2F5F8A` | `#7AA7CF` |
-| `--c2` | teal | `#2A7F92` | `#5FB3C6` |
-| `--c3` | green (= gain) | `#1F7A4D` | `#4CB386` |
+| `--c1` | sea blue (= accent) | `#1C6A96` | `#64B0E0` |
+| `--c2` | teal (the former accent) | `#1A6679` | `#5FB3C6` |
+| `--c3` | pure green (= gain) | `#1B7A45` | `#4CB86E` |
 | `--c4` | amber (= warning) | `#9A5800` | `#E3A24A` |
 | `--c5` | grey blue | `#5C7A99` | `#9DB4CC` |
 | `--c6` | red (= loss) | `#B23B3B` | `#E07A72` |
-| `--c7` | sand brown | `#7D6B4F` | `#BFA987` |
-| `--c8` | warm grey (= text-3) | `#5F5B55` | `#A39E96` |
+| `--c7` | sand brown | `#7D6B4F` | `#C4AD84` |
+| `--c8` | warm grey (= text-3) | `#62594A` | `#AEA792` |
 
 With more than four series, also vary dash (`solid`, `dot`, `dash`, `longdash`) so lines differ without colour.
 
@@ -78,8 +78,8 @@ With more than four series, also vary dash (`solid`, `dot`, `dash`, `longdash`) 
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--band-tail-alpha` | `0.06` | `0.08` | p1 to p99 band (optional, off by default) |
-| `--band-outer-alpha` | `0.12` | `0.16` | p5 to p25 and p75 to p95 regions |
+| `--band-tail-alpha` | `0.06` | `0.13` | p1 to p99 band (optional, off by default) |
+| `--band-outer-alpha` | `0.12` | `0.26` | p5 to p25 and p75 to p95 regions (dark raised from 0.16 to 0.26 and tail from 0.08 to 0.13 after the palette test, so the outer bands read clearly) |
 | `--band-inner-alpha` | `0.33` | `0.38` | p25 to p75 region (dark lowered from 0.41 in Wave 14 so the median keeps 3:1 on the raised surface) |
 | `--path-alpha` | `0.14` | `0.18` | individual paths, colour `--text-2` (many overlapping paths, not single marks; the median carries the 3:1 requirement) |
 | `--hist-bar-alpha` | `0.75` | `0.75` | histogram bars, colour `--text-3` |
@@ -95,11 +95,11 @@ Dark shadows are darker and tighter, light shadows softer and wider. No glass, n
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--shadow-1` | `0 1px 1px rgb(26 25 23 / 0.05), 0 2px 8px rgb(26 25 23 / 0.06)` | `0 1px 1px rgb(0 0 0 / 0.40), 0 2px 8px rgb(0 0 0 / 0.28)` | resting card (contact shadow plus soft ambient shadow) |
-| `--shadow-2` | `0 1px 2px rgb(26 25 23 / 0.06), 0 6px 18px rgb(26 25 23 / 0.09)` | `0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.38)` | hover or raised |
-| `--shadow-3` | `0 2px 6px rgb(26 25 23 / 0.08), 0 14px 32px rgb(26 25 23 / 0.14)` | `0 2px 4px rgb(0 0 0 / 0.40), 0 12px 28px rgb(0 0 0 / 0.50)` | popovers, dialogs, sticky bars |
+| `--shadow-1` | `0 1px 1px rgb(31 27 19 / 0.05), 0 2px 8px rgb(31 27 19 / 0.06)` | `0 1px 1px rgb(0 0 0 / 0.40), 0 2px 8px rgb(0 0 0 / 0.28)` | resting card (contact shadow plus soft ambient shadow) |
+| `--shadow-2` | `0 1px 2px rgb(31 27 19 / 0.06), 0 6px 18px rgb(31 27 19 / 0.09)` | `0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.38)` | hover or raised |
+| `--shadow-3` | `0 2px 6px rgb(31 27 19 / 0.08), 0 14px 32px rgb(31 27 19 / 0.14)` | `0 2px 4px rgb(0 0 0 / 0.40), 0 12px 28px rgb(0 0 0 / 0.50)` | popovers, dialogs, sticky bars |
 | `--shadow-pop` | `var(--shadow-3)` | `var(--shadow-3)` | alias kept for existing callers |
-| `--scrim` (dialog backdrop) | `rgb(26 25 23 / 0.40)` | `rgb(0 0 0 / 0.60)` | |
+| `--scrim` (dialog backdrop) | `rgb(31 27 19 / 0.40)` | `rgb(0 0 0 / 0.60)` | |
 | `--border-soft`, `--surface-raised` | see 1.1 | | card border; KPI cards and the hero chart panel |
 | `--surface-texture` | SVG `feTurbulence` noise data URI, black grain | the same, white grain | `background-image` on `body` and `.texture` only; `none` under `forced-colors` |
 | `--texture-opacity` | `0.04` | `0.04` | the opacity baked into the URI; never raise it above 0.04 |
@@ -112,7 +112,7 @@ Elevation by role: `.card` is `--surface`, 1 px `--border-soft`, `--shadow-1`; `
 
 ### 1.8 Measured contrast (WCAG 2.x relative luminance)
 
-Computed with the formula of `plotTheme.contrastRatio`. Requirement: 4.5:1 body text, 3:1 large text, UI boundaries and chart marks. The table gives the Wave 13 measurements of the colours that did not change (semantic and categorical tokens, accent); for the Wave 14 neutrals (text-1 on bg 16.11 light and 16.41 dark, text-2 on surface 9.85 and 9.81, text-3 on bg 6.19 and 7.09, text-3 on surface-2 5.81 and 5.90, control-border on surface 3.82 and 4.06) and for every palette, `tests/shell/tokens.test.ts` is the authority: it asserts every pair here, plus the same text pairs on `--surface-raised`, in every palette and theme.
+Computed with the formula of `plotTheme.contrastRatio`. Requirement: 4.5:1 body text, 3:1 large text, UI boundaries and chart marks. The table gives the Wave 13 measurements of the colours that did not change (semantic and categorical tokens, accent); for the Wave 14 neutrals (text-1 on bg 16.11 light and 16.41 dark, text-2 on surface 9.85 and 9.81, text-3 on bg 6.19 and 7.09, text-3 on surface-2 5.81 and 5.90, control-border on surface 3.82 and 4.06) and for the harbor colours, `tests/shell/tokens.test.ts` is the authority: it asserts every pair here, plus the same text pairs on `--surface-raised`, in light and dark.
 
 | Pair | Light | Dark | Need |
 |---|---|---|---|
@@ -143,17 +143,19 @@ Computed with the formula of `plotTheme.contrastRatio`. Requirement: 4.5:1 body 
 
 `--border` (1.27 / 1.30) and `--border-strong` (1.60 / 1.68) are decorative separators only; any boundary a user must see to operate a control uses `--control-border`. `tests/shell/tokens.test.ts` asserts every pair above in both themes.
 
-### 1.9 Palettes (Wave 14, temporary candidates)
+### 1.9 Palette: harbor (Wave 14)
 
-`lib/palette.ts` switches the palette with `data-palette` on `<html>`; selection order is `?palette=<id>` in the query string, then in the hash query, then localStorage `omega-palette`, then `ledger`. The override persists, and the attribute is absent for `ledger`. `useThemeVersion()` observes `data-palette` as well as `data-theme`, so charts recolour on either change.
+Harbor won a blind test (4 personas, 130 of 160 points against 118 and 113; see `docs/DECISIONS.md`, "Wave 14 palette") and is the only palette: its values are the two base blocks of `theme.css`. There is no palette switch (`lib/palette.ts` and `data-palette` were removed). `useThemeVersion()` observes `data-theme` only.
 
-| Palette | Character | Dark accent | Light accent | Neutrals (dark bg, light bg) |
-|---|---|---|---|---|
-| `ledger` | the refined Wave 13 palette, in the two base blocks (the default) | `#7AA7CF` | `#2F5F8A` | `#121110`, `#F6F5F2` |
-| `linen` | warm stone neutrals, deep slate blue accent | `#8BA6D1` | `#2C4C78` | `#151412`, `#F3F0EA` |
-| `harbor` | warm sand neutrals, deep sea teal accent | `#5AAEC6` | `#1A6679` | `#16140F`, `#F5F0E4` |
+Three tweaks requested by the reviewers, applied in the final values:
 
-Rules for every palette: the accent hue stays at least 30 degrees from gain, loss and warning; those three and the band, path and histogram tokens keep their hue families (only lightness moves to keep AA); no purple, violet or indigo; `--c1` is the accent, `--c3` gain, `--c4` warning, `--c6` loss, `--c8` text-3 (harbor makes `--c2` slate blue so it differs from its teal accent). Every palette block defines exactly the same tokens as the base block, and `tests/shell/tokens.test.ts` measures every pair of 1.8 in every palette and theme. The palette blocks are removed when the winner is folded into the base blocks (task `w14-palette-prune`).
+| Tweak | Before | After |
+|---|---|---|
+| Accent apart from gain (sea blue accent, pure green gain) | accent `#5AAEC6` / `#1A6679` (teal, hue 193 / 192), gain `#4CB386` / `#1F7A4D` | accent `#64B0E0` dark (hue 203), `#1C6A96` light (hue 202); gain `#4CB86E` dark (hue 139), `#1B7A45` light (hue 147). Accent-to-gain gap 64 degrees dark, 55 light; the test requires at least 40 |
+| Dark outer fan bands lifted | `--band-outer-alpha` 0.16, `--band-tail-alpha` 0.08 | 0.26 and 0.13; the inner band stays 0.38, so the median keeps at least 3:1 on the inner band over `--surface` and `--surface-raised` |
+| Light canvas less yellow | `--bg` `#F5F0E4` (saturation 0.07 and warmer surfaces `#FCF9F1`, `#ECE6D7`) | `--bg` `#F4F0E8`, surfaces `#FBF9F4`, `#FFFEFB`, `#EBE7DC`, borders `#DCD6C8`, `#E8E3D8`, `#C5BEAE` |
+
+Rules: the accent hue stays at least 30 degrees from loss and warning and at least 40 degrees from gain; gain, loss, warning and the band, path and histogram tokens keep their hue families; no purple, violet or indigo; `--c1` is the accent, `--c3` gain, `--c4` warning, `--c6` loss, `--c8` text-3, and `--c2` is the former teal accent so it differs from the blue one. `tests/shell/tokens.test.ts` measures every pair of 1.8 in light and dark.
 
 ---
 

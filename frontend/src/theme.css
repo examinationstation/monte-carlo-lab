@@ -1,16 +1,10 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Wave 13 "Plain Ledger" refined in Wave 14: a warmer neutral ground, depth (two layer shadows, a soft
- * border, a raised surface, a faint paper texture on the page) and a richer motion scale. Semantic gain / loss / warning
+ * Design tokens. The "harbor" palette (Wave 14, winner of the blind palette test): warm cream and sand neutrals, a sea blue accent, a pure green gain, depth
+ * (two layer shadows, a soft border, a raised surface, a faint paper texture on the page) and a richer motion scale. Semantic gain / loss / warning
  * colours, IBM Plex type. No gradients, glow, glass or 3D.
  *
- * Three candidate palettes are switched by data-palette on <html> (lib/palette.ts):
- *   ledger  the refined default, lives in the two base blocks (no attribute),
- *   linen   warm stone neutrals with a deep slate blue accent,
- *   harbor  warm sand neutrals with a deep sea teal accent.
- * Every palette block defines exactly the same tokens as the base block (tests/shell/tokens.test.ts asserts it). The palette
- * blocks are temporary: after the winner is recorded in docs/DECISIONS.md the prune task folds it into the base blocks.
  * Dark is the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`.
  * Colour literals live only inside these token blocks.
  */
@@ -19,46 +13,46 @@
   color-scheme: dark;
 
   /* Neutrals */
-  --bg: #121110;
-  --surface: #1a1917;
-  --surface-raised: #201f1c;
-  --surface-2: #242320;
-  --border: #33312e;
-  --border-soft: #282724;
-  --border-strong: #45423e;
-  --control-border: #7d7972;
-  --text-3: #a39e96;
-  --text-2: #c6c1b9;
-  --text-1: #f1efea;
+  --bg: #16140f;
+  --surface: #1f1d17;
+  --surface-raised: #26241d;
+  --surface-2: #2b2921;
+  --border: #3b382e;
+  --border-soft: #2e2c24;
+  --border-strong: #4d4a3e;
+  --control-border: #86806f;
+  --text-3: #aea792;
+  --text-2: #d0c9b5;
+  --text-1: #f5f1e6;
 
   /* Accent */
-  --accent: #7aa7cf;
-  --accent-hover: #94badb;
-  --on-accent: #121110;
-  --accent-soft: #1c2631;
+  --accent: #64b0e0;
+  --accent-hover: #86c2e8;
+  --on-accent: #16140f;
+  --accent-soft: #1a2733;
   --focus-ring: var(--accent);
 
   /* Semantic */
-  --gain: #4cb386;
+  --gain: #4cb86e;
   --loss: #e07a72;
   --warning: #e3a24a;
-  --gain-soft: #16271f;
-  --loss-soft: #2d1b19;
-  --warning-soft: #2b2215;
+  --gain-soft: #17281d;
+  --loss-soft: #2e1b18;
+  --warning-soft: #2c2314;
 
   /* Categorical */
-  --c1: #7aa7cf;
+  --c1: #64b0e0;
   --c2: #5fb3c6;
-  --c3: #4cb386;
+  --c3: #4cb86e;
   --c4: #e3a24a;
   --c5: #9db4cc;
   --c6: #e07a72;
-  --c7: #bfa987;
-  --c8: #a39e96;
+  --c7: #c4ad84;
+  --c8: #aea792;
 
   /* Chart data */
-  --band-tail-alpha: 0.08;
-  --band-outer-alpha: 0.16;
+  --band-tail-alpha: 0.13;
+  --band-outer-alpha: 0.26;
   --band-inner-alpha: 0.38;
   --path-alpha: 0.18;
   --hist-bar-alpha: 0.75;
@@ -80,246 +74,33 @@
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f6f5f2;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --surface-2: #efeeea;
-  --border: #e0ded9;
-  --border-soft: #eceae6;
-  --border-strong: #c8c5be;
-  --control-border: #86827b;
-  --text-3: #5f5b55;
-  --text-2: #46433e;
-  --text-1: #1a1917;
-
-  --accent: #2f5f8a;
-  --accent-hover: #264e72;
-  --on-accent: #ffffff;
-  --accent-soft: #e8eff6;
-
-  --gain: #1f7a4d;
-  --loss: #b23b3b;
-  --warning: #9a5800;
-  --gain-soft: #e6f2ec;
-  --loss-soft: #f8e9e9;
-  --warning-soft: #faf0e1;
-
-  --c1: #2f5f8a;
-  --c2: #2a7f92;
-  --c3: #1f7a4d;
-  --c4: #9a5800;
-  --c5: #5c7a99;
-  --c6: #b23b3b;
-  --c7: #7d6b4f;
-  --c8: #5f5b55;
-
-  --band-tail-alpha: 0.06;
-  --band-outer-alpha: 0.12;
-  --band-inner-alpha: 0.33;
-  --path-alpha: 0.14;
-
-  /* Light shadows are softer and wider. */
-  --shadow-1: 0 1px 1px rgb(26 25 23 / 0.05), 0 2px 8px rgb(26 25 23 / 0.06);
-  --shadow-2: 0 1px 2px rgb(26 25 23 / 0.06), 0 6px 18px rgb(26 25 23 / 0.09);
-  --shadow-3: 0 2px 6px rgb(26 25 23 / 0.08), 0 14px 32px rgb(26 25 23 / 0.14);
-  --scrim: rgb(26 25 23 / 0.4);
-
-  --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
-}
-
-/* ---------- Candidate palette: linen (warm stone neutrals, deep slate blue accent) ---------- */
-:root[data-palette="linen"],
-:root[data-palette="linen"][data-theme="dark"] {
-  color-scheme: dark;
-
-  --bg: #151412;
-  --surface: #1e1c19;
-  --surface-raised: #252320;
-  --surface-2: #2a2825;
-  --border: #3a3733;
-  --border-soft: #2d2b27;
-  --border-strong: #4c4842;
-  --control-border: #837d73;
-  --text-3: #aaa397;
-  --text-2: #cdc7bb;
-  --text-1: #f3f0ea;
-
-  --accent: #8ba6d1;
-  --accent-hover: #a5bcdf;
-  --on-accent: #151412;
-  --accent-soft: #1f2733;
-  --focus-ring: var(--accent);
-
-  --gain: #4cb386;
-  --loss: #e07a72;
-  --warning: #e3a24a;
-  --gain-soft: #17271f;
-  --loss-soft: #2e1c19;
-  --warning-soft: #2c2315;
-
-  --c1: #8ba6d1;
-  --c2: #5fb3c6;
-  --c3: #4cb386;
-  --c4: #e3a24a;
-  --c5: #a3b5cf;
-  --c6: #e07a72;
-  --c7: #c2ab86;
-  --c8: #aaa397;
-
-  --band-tail-alpha: 0.08;
-  --band-outer-alpha: 0.16;
-  --band-inner-alpha: 0.38;
-  --path-alpha: 0.18;
-  --hist-bar-alpha: 0.75;
-  --hist-below-alpha: 0.75;
-  --hist-above-alpha: 0.8;
-
-  --shadow-1: 0 1px 1px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.28);
-  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.38);
-  --shadow-3: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 28px rgb(0 0 0 / 0.5);
-  --shadow-pop: var(--shadow-3);
-  --scrim: rgb(0 0 0 / 0.6);
-
-  --texture-opacity: 0.04;
-  --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
-}
-
-:root[data-palette="linen"][data-theme="light"] {
-  color-scheme: light;
-
-  --bg: #f3f0ea;
-  --surface: #fbfaf7;
-  --surface-raised: #fffefc;
-  --surface-2: #eae6de;
-  --border: #dcd7cc;
-  --border-soft: #e8e4db;
-  --border-strong: #c5beb0;
-  --control-border: #8a8374;
-  --text-3: #625c50;
-  --text-2: #4a453b;
-  --text-1: #1f1c17;
-
-  --accent: #2c4c78;
-  --accent-hover: #223c60;
-  --on-accent: #ffffff;
-  --accent-soft: #e6ecf5;
-
-  --gain: #1f7a4d;
-  --loss: #b23b3b;
-  --warning: #9a5800;
-  --gain-soft: #e5f1e9;
-  --loss-soft: #f7e8e6;
-  --warning-soft: #f9efdd;
-
-  --c1: #2c4c78;
-  --c2: #2a7f92;
-  --c3: #1f7a4d;
-  --c4: #9a5800;
-  --c5: #5c7a99;
-  --c6: #b23b3b;
-  --c7: #7d6b4f;
-  --c8: #625c50;
-
-  --band-tail-alpha: 0.06;
-  --band-outer-alpha: 0.12;
-  --band-inner-alpha: 0.33;
-  --path-alpha: 0.14;
-
-  --shadow-1: 0 1px 1px rgb(31 28 23 / 0.05), 0 2px 8px rgb(31 28 23 / 0.06);
-  --shadow-2: 0 1px 2px rgb(31 28 23 / 0.06), 0 6px 18px rgb(31 28 23 / 0.09);
-  --shadow-3: 0 2px 6px rgb(31 28 23 / 0.08), 0 14px 32px rgb(31 28 23 / 0.14);
-  --scrim: rgb(31 28 23 / 0.4);
-
-  --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
-}
-
-/* ---------- Candidate palette: harbor (warm sand neutrals, deep sea teal accent) ---------- */
-:root[data-palette="harbor"],
-:root[data-palette="harbor"][data-theme="dark"] {
-  color-scheme: dark;
-
-  --bg: #16140f;
-  --surface: #1f1d17;
-  --surface-raised: #26241d;
-  --surface-2: #2b2921;
-  --border: #3b382e;
-  --border-soft: #2e2c24;
-  --border-strong: #4d4a3e;
-  --control-border: #86806f;
-  --text-3: #aea792;
-  --text-2: #d0c9b5;
-  --text-1: #f5f1e6;
-
-  --accent: #5aaec6;
-  --accent-hover: #78c0d4;
-  --on-accent: #16140f;
-  --accent-soft: #1a2a2d;
-  --focus-ring: var(--accent);
-
-  --gain: #4cb386;
-  --loss: #e07a72;
-  --warning: #e3a24a;
-  --gain-soft: #17271e;
-  --loss-soft: #2e1b18;
-  --warning-soft: #2c2314;
-
-  --c1: #5aaec6;
-  --c2: #7aa7cf;
-  --c3: #4cb386;
-  --c4: #e3a24a;
-  --c5: #9db4cc;
-  --c6: #e07a72;
-  --c7: #c4ad84;
-  --c8: #aea792;
-
-  --band-tail-alpha: 0.08;
-  --band-outer-alpha: 0.16;
-  --band-inner-alpha: 0.38;
-  --path-alpha: 0.18;
-  --hist-bar-alpha: 0.75;
-  --hist-below-alpha: 0.75;
-  --hist-above-alpha: 0.8;
-
-  --shadow-1: 0 1px 1px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.28);
-  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.38);
-  --shadow-3: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 28px rgb(0 0 0 / 0.5);
-  --shadow-pop: var(--shadow-3);
-  --scrim: rgb(0 0 0 / 0.6);
-
-  --texture-opacity: 0.04;
-  --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
-}
-
-:root[data-palette="harbor"][data-theme="light"] {
-  color-scheme: light;
-
-  --bg: #f5f0e4;
-  --surface: #fcf9f1;
-  --surface-raised: #fffdf8;
-  --surface-2: #ece6d7;
-  --border: #ddd5c2;
-  --border-soft: #e9e2d2;
-  --border-strong: #c6bca5;
+  --bg: #f4f0e8;
+  --surface: #fbf9f4;
+  --surface-raised: #fffefb;
+  --surface-2: #ebe7dc;
+  --border: #dcd6c8;
+  --border-soft: #e8e3d8;
+  --border-strong: #c5beae;
   --control-border: #8a8068;
   --text-3: #62594a;
   --text-2: #4a4337;
   --text-1: #1f1b13;
 
-  --accent: #1a6679;
-  --accent-hover: #14525f;
+  --accent: #1c6a96;
+  --accent-hover: #155378;
   --on-accent: #ffffff;
-  --accent-soft: #e0eef0;
+  --accent-soft: #e0ecf4;
 
-  --gain: #1f7a4d;
+  --gain: #1b7a45;
   --loss: #b23b3b;
   --warning: #9a5800;
   --gain-soft: #e4f0e6;
   --loss-soft: #f7e7e4;
   --warning-soft: #f8eedb;
 
-  --c1: #1a6679;
-  --c2: #4a6f9a;
-  --c3: #1f7a4d;
+  --c1: #1c6a96;
+  --c2: #1a6679;
+  --c3: #1b7a45;
   --c4: #9a5800;
   --c5: #5c7a99;
   --c6: #b23b3b;
@@ -331,6 +112,7 @@
   --band-inner-alpha: 0.33;
   --path-alpha: 0.14;
 
+  /* Light shadows are softer and wider. */
   --shadow-1: 0 1px 1px rgb(31 27 19 / 0.05), 0 2px 8px rgb(31 27 19 / 0.06);
   --shadow-2: 0 1px 2px rgb(31 27 19 / 0.06), 0 6px 18px rgb(31 27 19 / 0.09);
   --shadow-3: 0 2px 6px rgb(31 27 19 / 0.08), 0 14px 32px rgb(31 27 19 / 0.14);
@@ -339,7 +121,7 @@
   --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
 }
 
-/* Motion and layout tokens: no colours, shared by every palette and theme. The JS mirror is components/motion/tokens.ts. */
+/* Motion and layout tokens: no colours, shared by every theme. The JS mirror is components/motion/tokens.ts. */
 :root {
   --dur-fast: 150ms;
   --dur-base: 220ms;
@@ -386,7 +168,7 @@
   --radius: 6px;
 }
 
-/* Colours resolve through the live variables, so utilities such as bg-surface follow the theme and the palette. */
+/* Colours resolve through the live variables, so utilities such as bg-surface follow the theme. */
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -521,6 +303,18 @@ input,
   .pressable:active:not(:disabled):not([aria-disabled="true"]) {
     transform: scale(0.98);
     transition-timing-function: var(--ease-out);
+  }
+
+  /* ---------- Touch targets: at least 44 px high on coarse pointers (design-system 10.8) ---------- */
+  @media (pointer: coarse) {
+    .touch-hit {
+      min-height: 44px;
+    }
+    .touch-hit.size-8,
+    .touch-hit.size-9,
+    .touch-hit.size-10 {
+      min-width: 44px;
+    }
   }
 
   /* ---------- Page entrance: staggered sections ---------- */

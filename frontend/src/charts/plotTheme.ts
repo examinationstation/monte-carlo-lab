@@ -43,21 +43,21 @@ export type FullTokens = Required<ThemeTokens>
 const CLEAR = 'rgba(0,0,0,0)'
 
 const FALLBACK: Omit<FullTokens, 'mode' | 'grid'> = {
-  bg: '#121110',
-  surface: '#1a1917',
-  surface2: '#242320',
-  border: '#33312e',
-  borderStrong: '#45423e',
-  text: '#f1efea',
-  textDim: '#c6c1b9',
-  text3: '#a39e96',
-  accent: '#7aa7cf',
-  accentSoft: '#1c2631',
-  gain: '#4cb386',
+  bg: '#16140f',
+  surface: '#1f1d17',
+  surface2: '#2b2921',
+  border: '#3b382e',
+  borderStrong: '#4d4a3e',
+  text: '#f5f1e6',
+  textDim: '#d0c9b5',
+  text3: '#aea792',
+  accent: '#64b0e0',
+  accentSoft: '#1a2733',
+  gain: '#4cb86e',
   loss: '#e07a72',
   warning: '#e3a24a',
-  c: ['#7aa7cf', '#5fb3c6', '#4cb386', '#e3a24a', '#9db4cc', '#e07a72', '#bfa987', '#a39e96'],
-  bandAlpha: { tail: 0.08, outer: 0.16, inner: 0.38 },
+  c: ['#64b0e0', '#5fb3c6', '#4cb86e', '#e3a24a', '#9db4cc', '#e07a72', '#c4ad84', '#aea792'],
+  bandAlpha: { tail: 0.13, outer: 0.26, inner: 0.38 },
   pathAlpha: 0.18,
   histAlpha: { bar: 0.75, below: 0.75, above: 0.8 },
   fontSans: '"IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif',
@@ -274,21 +274,21 @@ export function plotBaseLayout(tokens: ThemeTokens = readThemeTokens()) {
 }
 
 /**
- * Increments whenever the `data-theme` or `data-palette` attribute on <html> changes. Put the returned
- * number in a render effect's deps so charts recolour on theme or palette change.
+ * Increments whenever the `data-theme` attribute on <html> changes. Put the returned
+ * number in a render effect's deps so charts recolour on theme change.
  */
 export function useThemeVersion(): number {
   const [version, setVersion] = useState(0)
   useEffect(() => {
     if (typeof MutationObserver === 'undefined') return
     const obs = new MutationObserver(() => setVersion((v) => v + 1))
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] })
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     return () => obs.disconnect()
   }, [])
   return version
 }
 
-/** Theme tokens that refresh when the theme or palette changes (use in render; plain `readThemeTokens()` is fine inside builders). */
+/** Theme tokens that refresh when the theme changes (use in render; plain `readThemeTokens()` is fine inside builders). */
 export function useThemeTokens(): FullTokens {
   const v = useThemeVersion()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -300,11 +300,20 @@ let fillGradientOverride: boolean | null = null
 /** Test hook: force `supportsFillGradient()` on or off (null restores detection). */
 export function setFillGradientSupport(v: boolean | null): void {
   fillGradientOverride = v
+  if (v === null) fillGradientDetected = null
 }
 
 /** Whether the bundled Plotly can draw `fillgradient` on filled scatter traces (true from Plotly 2.31; ours is 4.x). */
 export function supportsFillGradient(): boolean {
   if (fillGradientOverride !== null) return fillGradientOverride
+  if (fillGradientDetected !== null) return fillGradientDetected
+  fillGradientDetected = detectFillGradient() // PlotSchema.get() is expensive: detect once
+  return fillGradientDetected
+}
+
+let fillGradientDetected: boolean | null = null
+
+function detectFillGradient(): boolean {
   try {
     const g = globalThis as { Plotly?: { PlotSchema?: { get?: () => { traces?: { scatter?: { attributes?: Record<string, unknown> } } } } } }
     const attrs = g.Plotly?.PlotSchema?.get?.()?.traces?.scatter?.attributes

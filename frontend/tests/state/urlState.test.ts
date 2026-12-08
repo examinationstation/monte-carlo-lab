@@ -9,7 +9,7 @@ beforeEach(() => {
 
 const ENG = ['gbm', 'merton', 'heston', 'garch', 'gjr_garch', 'egarch', 'bootstrap_iid', 'bootstrap_block', 'fhs', 'hmm', 'copula', 'vg', 'nig'] as const
 const SRC = ['auto', 'yfinance', 'twelvedata', 'ccxt', 'sample'] as const
-const SYMS = ['SPY', 'QQQ', 'AAPL', 'BRK.B', '^GSPC', 'EURUSD=X', 'BTC-USD', 'IWM', 'TLT', 'GLD']
+const SYMS = ['SPY', 'QQQ', 'AAPL', 'BRK.B', '^GSPC', 'EURUSD=X', 'BTC-USD', 'BTC/USD', 'IWM', 'TLT', 'GLD']
 
 /** Small seeded generator (mulberry32). */
 function rng(seed: number) {
@@ -82,7 +82,7 @@ describe('encode and decode', () => {
 describe('rejection', () => {
   const rej = (q: string) => decodeSimQuery(q).rejected
   test.each([
-    ['s=', 's'], ['s=A%20B', 's'], ['s=ABCDEFGHIJKLMNOPQRSTU', 's'], ['s=AB/CD', 's'], ['s=%3Cscript%3E', 's'],
+    ['s=', 's'], ['s=A%20B', 's'], ['s=ABCDEFGHIJKLMNOPQRSTU', 's'], ['s=AB%5CCD', 's'], ['s=%3Cscript%3E', 's'],
     ['e=nope', 'e'], ['e=GBM', 'e'],
     ['h=0', 'h'], ['h=2521', 'h'], ['h=1.5', 'h'], ['h=abc', 'h'], ['h=-3', 'h'], ['h=1e2', 'h'],
     ['n=999', 'n'], ['n=100001', 'n'], ['n=', 'n'],

@@ -7,14 +7,14 @@ import {
 
 const t = fullTokens({ mode: 'dark' } as never)
 
-test('readThemeTokens falls back to the Plain Ledger dark tokens when no CSS is loaded', () => {
+test('readThemeTokens falls back to the harbor dark tokens when no CSS is loaded', () => {
   const r = readThemeTokens()
-  expect(r.bg).toBe('#121110')
-  expect(r.accent).toBe('#7aa7cf')
-  expect(r.text).toBe('#f1efea')
+  expect(r.bg).toBe('#16140f')
+  expect(r.accent).toBe('#64b0e0')
+  expect(r.text).toBe('#f5f1e6')
   expect(r.grid).toBe(r.border)
   expect(r.c).toHaveLength(8)
-  expect(r.bandAlpha).toEqual({ tail: 0.08, outer: 0.16, inner: 0.38 })
+  expect(r.bandAlpha).toEqual({ tail: 0.13, outer: 0.26, inner: 0.38 })
   expect(r.fontSans).toContain('IBM Plex Sans')
   expect(r.fontMono).toContain('IBM Plex Mono')
 })
@@ -53,8 +53,8 @@ test('fanColors: one hue (the accent) at stepped alpha, as rgba strings', () => 
     const p = parseColor(f[k])!
     expect(p.slice(0, 3)).toEqual(a.slice(0, 3))
   }
-  expect(parseColor(f.tail)![3]).toBeCloseTo(0.08, 3)
-  expect(parseColor(f.outer)![3]).toBeCloseTo(0.16, 3)
+  expect(parseColor(f.tail)![3]).toBeCloseTo(0.13, 3)
+  expect(parseColor(f.outer)![3]).toBeCloseTo(0.26, 3)
   expect(parseColor(f.inner)![3]).toBeCloseTo(0.38, 3)
   expect(parseColor(f.median)![3]).toBe(1)
   expect(parseColor(f.path)![3]).toBeCloseTo(0.18, 3)
@@ -113,7 +113,7 @@ test('bandFill returns the flat fill only when fillgradient is unsupported', () 
   expect(supportsFillGradient()).toBe(false)
   const f = bandFill(t, 'outer')
   expect(f.fillgradient).toBeUndefined()
-  expect(parseColor(f.fillcolor)![3]).toBeCloseTo(0.16, 3)
+  expect(parseColor(f.fillcolor)![3]).toBeCloseTo(0.26, 3)
   setFillGradientSupport(true)
   expect(bandFill(t, 'outer').fillgradient).toBeDefined()
 })
@@ -122,19 +122,16 @@ test('supportsFillGradient is true for the bundled Plotly when nothing is forced
   expect(supportsFillGradient()).toBe(true)
 })
 
-test('useThemeVersion bumps when data-theme or data-palette changes, and not for other attributes', async () => {
+test('useThemeVersion bumps when data-theme changes, and not for other attributes', async () => {
   const { result } = renderHook(() => useThemeVersion())
   const v0 = result.current
   const wait = () => new Promise((r) => setTimeout(r, 0))
   await act(async () => { document.documentElement.setAttribute('data-theme', 'light'); await wait() })
   const v1 = result.current
   expect(v1).toBeGreaterThan(v0)
-  await act(async () => { document.documentElement.setAttribute('data-palette', 'linen'); await wait() })
-  const v2 = result.current
-  expect(v2).toBeGreaterThan(v1)
+  const v2 = v1
   await act(async () => { document.documentElement.setAttribute('data-other', 'x'); await wait() })
   expect(result.current).toBe(v2)
   document.documentElement.removeAttribute('data-theme')
-  document.documentElement.removeAttribute('data-palette')
   document.documentElement.removeAttribute('data-other')
 })
