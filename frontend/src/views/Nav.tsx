@@ -24,7 +24,7 @@ export function parseHash(hash: string): ViewId {
   return DEFAULT_VIEW
 }
 
-type VtDocument = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<unknown> } }
+type VtDocument = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<unknown>; ready?: Promise<unknown> } }
 
 /**
  * Run a view change inside the View Transitions API when it exists and motion is allowed; otherwise run it plainly
@@ -35,7 +35,9 @@ export function transitionView(update: () => void): void {
   const doc = typeof document === 'undefined' ? null : (document as VtDocument)
   const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const motionOff = !!doc && doc.documentElement.getAttribute('data-motion') === 'off'
-  if (!doc || typeof doc.startViewTransition !== 'function' || reduced || motionOff) {
+  // A hidden document aborts any transition (InvalidStateError), so swap plainly.
+  const hidden = !!doc && doc.visibilityState === 'hidden'
+  if (!doc || typeof doc.startViewTransition !== 'function' || reduced || motionOff || hidden) {
     update()
     return
   }
@@ -45,6 +47,8 @@ export function transitionView(update: () => void): void {
     const t = doc.startViewTransition(() => flushSync(update))
     const clear = () => root.removeAttribute('data-vt')
     t.finished.then(clear, clear)
+    // An aborted transition rejects `ready`; the DOM update still ran, so the rejection is expected and ignored.
+    t.ready?.catch(() => {})
   } catch {
     root.removeAttribute('data-vt')
     update()
