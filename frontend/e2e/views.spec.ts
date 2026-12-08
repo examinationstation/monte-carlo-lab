@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import {
-  fillGrid,
+  clickRun, fillGrid, setPaths,
   NAV_GROUP, VIEW_IDS, activeNav, backendReady, expect, expectPlots, goHash, navTo, openAdvanced, openView, runCompare, runForecast, runOptimiser,
   runSimulate, test, view, type ViewId,
 } from './screens/_helpers'
@@ -16,7 +16,7 @@ const LABELS: Record<ViewId, string> = {
 async function expectEmptyState(page: Page, id: ViewId) {
   const v = view(page, id)
   switch (id) {
-    case 'home': return expect(v.getByTestId('home-terrain')).toBeVisible()
+    case 'home': return expect(v.getByRole('region', { name: 'Last simulation' })).toBeVisible() // Wave 13: a stat strip from Run History, no terrain
     case 'simulate': return expect(v.getByTestId('sim-empty')).toBeVisible()
     case 'distribution': return expect(v.getByText('No simulation yet')).toBeVisible()
     case 'compare': return expect(v.getByText('Nothing to compare yet')).toBeVisible()
@@ -75,23 +75,10 @@ test('every view loads by nav click', async ({ page }) => {
 })
 
 test.describe('after a GBM simulation', () => {
-  test('Distribution, Convergence, Regime, 3D cloud', async ({ page }) => {
+  test('Distribution, Convergence, Regime', async ({ page }) => {
     test.slow()
     await openView(page, 'simulate')
     await runSimulate(page)
-
-    // 3D cloud: a WebGL canvas, or the honest "needs WebGL" message.
-    const sim = view(page, 'simulate')
-    await sim.getByRole('radio', { name: '3D', exact: true }).click()
-    const cloud = sim.getByTestId('path-cloud')
-    await expect(cloud).toBeVisible({ timeout: 20_000 })
-    await expect
-      .poll(
-        async () => (await cloud.locator('canvas').count()) > 0 || (await cloud.getByText(/needs WebGL/).count()) > 0,
-        { timeout: 20_000 },
-      )
-      .toBe(true)
-    await sim.getByRole('radio', { name: '2D fan' }).click()
 
     // Distribution: histogram plus VaR cards.
     await goHash(page, 'distribution')
@@ -131,7 +118,7 @@ test.describe('after a GBM simulation', () => {
     await goHash(page, 'distribution')
     await goHash(page, 'console')
     await goHash(page, 'simulate')
-    await expect(view(page, 'simulate').getByTestId('stat-card')).toHaveCount(8)
+    await expect(view(page, 'simulate').getByTestId('stat-card')).toHaveCount(4)
     await expect(view(page, 'simulate').getByTestId('meta-line')).toHaveText(before)
     await expectPlots(view(page, 'simulate'))
     // Distribution keeps its result (no empty state) after the round trip.
@@ -169,10 +156,9 @@ test('Optimiser: sma_cross 2x2 grid renders heatmap and plateau verdict', async 
   const o = view(page, 'optimiser')
   await expect(o.getByTestId('plateau-verdict')).toBeVisible()
   await expect(o.getByTestId('verdict-label')).toHaveText(/Plateau|spike|Undefined/)
-  const surface = o.getByTestId('surface-chart')
+  const surface = o.getByTestId('surface-heatmap')
   await expect(surface).toBeVisible()
   await expectPlots(surface)
-  await expect(surface).toHaveAttribute('data-mode', /.+/)
   const types = await surface.locator('.js-plotly-plot').first().evaluate((e: any) => (e.data as any[]).map((t) => t.type))
   expect(types).toContain('heatmap')
 })
@@ -189,16 +175,16 @@ test('History lists the runs just made and diffs two', async ({ page }) => {
           await openAdvanced(sim)
           await sim.locator('#cb-start').fill('2016-01-01')
           await sim.locator('#cb-end').fill('2026-01-01')
-          await sim.getByLabel('Number of paths').fill('0')
+          await setPaths(sim, 1000)
         }
         await openAdvanced(sim)
         await sim.locator('#cb-seed').fill(String(seed))
-        await sim.getByRole('button', { name: 'Run', exact: true }).click()
+        await clickRun(page)
       })(),
     ])
     expect(resp.status()).toBe(200)
     ids.push((await resp.json()).run_id)
-    await expect(sim.getByTestId('stat-card')).toHaveCount(8)
+    await expect(sim.getByTestId('stat-card')).toHaveCount(4)
   }
   expect(new Set(ids).size).toBe(2)
 

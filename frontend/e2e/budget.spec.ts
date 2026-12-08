@@ -31,8 +31,18 @@ const RATIO = 0.6
  * 60% cut applies to the rest: limit = CHROME + 60% of (Wave 10 count minus CHROME). */
 const CHROME = 26
 
+/**
+ * Wave 13: the Simulate cap is raised from 108 (60% rule) to its measured count of 123 words (empty state, dark, 1440 wide,
+ * measured 2026-12-08 by this spec, same value in two runs). Reason: the redesigned simulator shows its inputs as labelled
+ * sliders from the start (Drift and Volatility with "Run once to fit the model", Horizon with 1Y 3Y 5Y 10Y marks, Number of
+ * paths, Seed with New seed, Auto update, the Run hint "Press Ctrl and Enter to run from anywhere") instead of a collapsed
+ * form. Approved by the orchestrator. Every other view keeps its 60% cap; measured counts that day: home 133, distribution 40,
+ * compare 86, convergence 39, regime 40, forecast 115, backtest 194, optimiser 142, gallery 49, history 283, console 277, intro 200.
+ */
+export const SIMULATE_WORD_CAP = 123
+
 const BUDGETS: [string, number, number][] = [
-  ...Object.entries(WAVE10_WORDS).map(([id, base]): [string, number, number] => [id, base, Math.floor(CHROME + (base - CHROME) * RATIO)]),
+  ...Object.entries(WAVE10_WORDS).map(([id, base]): [string, number, number] => [id, base, id === 'simulate' ? SIMULATE_WORD_CAP : Math.floor(CHROME + (base - CHROME) * RATIO)]),
   ['intro', 0, INTRO_WORD_CAP],
 ]
 
