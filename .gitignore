@@ -23,3 +23,6 @@ frontend/e2e/screens/*.png
 # recorded API answers for the snapshot build (scripts/record-snapshot.mjs)
 frontend/.snapshot/
 frontend/dist-snapshot/
+
+# third-party reference screenshots for the appeal review (not ours to redistribute)
+docs/screens/wave14/refs/
