@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#16140f"/>
+  <rect x="24" y="24" width="1152" height="582" rx="28" fill="none" stroke="#2c2921" stroke-width="2"/>
+  <g transform="translate(80 84)">
+    <g transform="scale(2.5)">
+      <path d="M12 1.5 C12.7 8 16 11.3 22.5 12 C16 12.7 12.7 16 12 22.5 C11.3 16 8 12.7 1.5 12 C8 11.3 11.3 8 12 1.5 Z" fill="#c9a36a"/>
+    </g>
+    <text x="84" y="46" fill="#ece6d8" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="300" letter-spacing="5">OMEGA LAB</text>
+  </g>
+  <text x="80" y="260" fill="#ece6d8" font-family="Segoe UI, Arial, sans-serif" font-size="72" font-weight="300" letter-spacing="-2">Simulate thousands</text>
+  <text x="80" y="340" fill="#8f897b" font-family="Segoe UI, Arial, sans-serif" font-size="72" font-weight="300" letter-spacing="-2">of possible futures</text>
+  <text x="80" y="410" fill="#b4ad9d" font-family="Segoe UI, Arial, sans-serif" font-size="26">Monte Carlo research. Not investment advice.</text>
+  <g>
+    <path d="M600 520 C700 520 780 470 900 430 C980 405 1050 380 1120 340 L1120 520 L600 520 Z" fill="#c9a36a" opacity="0.10"/>
+    <path d="M600 520 C700 520 790 440 900 380 C980 336 1050 290 1120 230 C1050 300 980 380 900 430 C790 490 700 520 600 520 Z" fill="#c9a36a" opacity="0.14"/>
+    <path d="M600 520 C700 520 790 470 900 430 C990 396 1050 360 1120 330" stroke="#c9a36a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M600 520 C700 515 800 455 900 400 C990 350 1050 300 1120 250" stroke="#8f897b" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+    <path d="M600 520 C700 525 800 500 900 475 C990 452 1050 430 1120 410" stroke="#8f897b" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+    <circle cx="600" cy="520" r="8" fill="#ece6d8"/>
+  </g>
+</svg>

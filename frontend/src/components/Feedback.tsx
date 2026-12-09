@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Button } from './Button'
 import { formatDuration, useElapsedSeconds } from './hooks'
 import { Icon, type LucideIcon } from './icons'
-import { InfoTip } from './Tooltip'
 
 /** Loading placeholder: a block of `lines` bars (or one block of `height` px). `aria-busy` marks the region. */
 export function Skeleton({ lines = 1, height = 16, label = 'Loading' }: { lines?: number; height?: number; label?: string }) {
@@ -25,9 +24,8 @@ export interface EmptyAction {
 }
 
 /**
- * What the view shows before it has data: ONE short line (the title) and ONE primary button. Pass one action.
- * The `hint` moves into an info tooltip next to the title when there is an action; with no action (a real notice such
- * as an API message) it stays visible as small muted text, because messages are never removed. No illustration.
+ * What the view shows before it has data: the title, one muted line of body text (`hint`, always visible: D15) and one
+ * primary button. Same minimum height in every view. No illustration, no info tip.
  */
 export function EmptyState({
   title, hint, action, icon = Inbox, actions, testId = 'empty-state',
@@ -43,13 +41,12 @@ export function EmptyState({
 }) {
   return (
     <div className="min-w-0" data-testid={testId}>
-      <div className="card flex flex-col items-center gap-2 py-8 text-center">
+      <div className="card flex min-h-56 flex-col items-center justify-center gap-2 py-8 text-center">
         <Icon icon={icon} size={24} className="text-muted" />
         <div className="flex items-center justify-center gap-1">
           <h2 className="text-sm font-medium text-ink">{title}</h2>
-          {hint != null && actions && actions.length > 0 && <InfoTip text={hint} label={`About ${title}`} />}
         </div>
-        {hint != null && !(actions && actions.length > 0) && <p className="max-w-prose text-xs text-muted">{hint}</p>}
+        {hint != null && <p className="max-w-prose text-xs text-muted">{hint}</p>}
         {actions && actions.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             {actions.map((a, i) => (

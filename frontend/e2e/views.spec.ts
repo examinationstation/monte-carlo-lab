@@ -8,7 +8,7 @@ import {
 } from './screens/_helpers'
 
 const LABELS: Record<ViewId, string> = {
-  home: 'Home', simulate: 'Path Fan', distribution: 'Distribution', compare: 'Engine Compare', forecast: 'Forecast Lab', backtest: 'Backtest Studio',
+  home: 'Dashboard', simulate: 'Path Fan', distribution: 'Distribution', compare: 'Engine Compare', forecast: 'Forecast Lab', backtest: 'Backtest Studio',
   optimiser: 'Optimiser', regime: 'Regime', convergence: 'Convergence', gallery: 'Gallery', history: 'Run History', console: 'Console',
 }
 
@@ -57,7 +57,7 @@ test('view intro: loads by hash, heading and illustration label visible, no cons
   await expect(page.locator('[data-view]')).toHaveCount(1)
 })
 
-test('the bare URL lands on Home', async ({ page }) => {
+test('the bare URL lands on the Dashboard', async ({ page }) => {
   await backendReady(page)
   await page.goto('/')
   await expect(view(page, 'home')).toBeVisible()
@@ -70,7 +70,7 @@ test('every view loads by nav click', async ({ page }) => {
     await expect(view(page, id)).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`#/${id}$`))
   }
-  await navTo(page, 'home', 'Home')
+  await navTo(page, 'home', 'Dashboard')
   await expect(view(page, 'home')).toBeVisible()
 })
 
@@ -235,11 +235,12 @@ test('keyboard: Alt+5 goes to backtest, ? opens help, Esc closes it, Ctrl+K pale
   await page.keyboard.press('Alt+1')
   await expect(view(page, 'simulate')).toBeVisible()
 
+  // Wave 14: Ctrl+K focuses the merged Search symbol field on desktop; its "All commands" row opens the palette dialog.
   await page.keyboard.press('Control+k')
-  const pal = page.getByRole('dialog', { name: 'Command palette' })
-  await expect(pal).toBeVisible()
-  await pal.getByRole('combobox').fill('regime')
-  await page.keyboard.press('Enter')
+  const field = page.getByRole('combobox', { name: 'Search symbol' })
+  await expect(field).toBeFocused()
+  await field.fill('regime')
+  await page.getByRole('listbox', { name: 'Symbol and command suggestions' }).getByRole('option').filter({ hasText: /Regime/i }).first().click()
   await expect(view(page, 'regime')).toBeVisible()
 })
 

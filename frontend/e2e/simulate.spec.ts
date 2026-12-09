@@ -148,7 +148,35 @@ test('changing Drift and committing sends exactly one POST and updates the chart
   await expect(s.getByTestId('stale-chip')).toBeVisible()
 })
 
-test('dragging the Drift slider sends no request until release', async ({ page }) => {
+// Wave 14 (intended change, brief "Live update"): runs of at most LIVE_CELLS = 2,520,000 cells (paths x horizon) re run live
+// while a slider is dragged. Above that the old rule holds: nothing is sent until release. This test uses 15,000 paths x 252 (3.78M cells, still under BIG_CELLS = 5M so the release re runs).
+test('dragging the Drift slider on a large run (over 2.52M cells) sends no request until release', async ({ page }) => {
+  test.setTimeout(120_000)
+  let posts = 0
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && /\/api\/simulate(\?|$)/.test(r.url())) posts++
+  })
+  await page.goto('/#/simulate')
+  const s = sim(page)
+  await setField(s, 'Number of paths', 15_000)
+  await runAndWaitForChart(page)
+  expect(posts).toBe(1)
+  const slider = s.getByTestId('slider-drift-range')
+  await expect(slider).toBeEnabled()
+  await slider.scrollIntoViewIfNeeded()
+  const box = (await slider.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 12 })
+  await page.waitForTimeout(900)
+  expect(posts, 'no POST while dragging a large run').toBe(1)
+  await page.mouse.up()
+  await expect.poll(() => posts, { timeout: 30_000 }).toBe(2)
+  await page.waitForTimeout(1200)
+  expect(posts).toBe(2)
+})
+
+test('dragging the Drift slider on a small run re runs live (debounced), and releasing settles with no extra storm', async ({ page }) => {
   test.setTimeout(90_000)
   let posts = 0
   page.on('request', (r) => {
@@ -165,12 +193,13 @@ test('dragging the Drift slider sends no request until release', async ({ page }
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 12 })
-  await page.waitForTimeout(900)
-  expect(posts, 'no POST while dragging').toBe(1)
+  await expect.poll(() => posts, { timeout: 15_000, message: 'a live POST during the drag' }).toBeGreaterThanOrEqual(2)
   await page.mouse.up()
-  await expect.poll(() => posts, { timeout: 15_000 }).toBe(2)
-  await page.waitForTimeout(1200)
-  expect(posts).toBe(2)
+  await page.waitForTimeout(2500)
+  const settled = posts
+  await page.waitForTimeout(1500)
+  expect(posts, 'no more requests after the drag settled').toBe(settled)
+  expect(settled, 'debounced, not one request per pointer move').toBeLessThanOrEqual(5)
 })
 
 test('keyboard only: Tab reaches the chart and ArrowRight shows the tooltip and readout', async ({ page }) => {
@@ -213,5 +242,19 @@ test('the Run button starts a second run after a result', async ({ page }) => {
   const resp = page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 8_000 })
   await runBtn(page).focus()
   await page.keyboard.press('Enter')
+  expect((await resp).status()).toBe(200)
+})
+
+// APP BUG (Wave 14c): Ctrl+Enter is documented to run from anywhere, but Slider.tsx (number field) and SymbolPicker.tsx call
+// preventDefault on every Enter keydown, Ctrl+Enter included, and state/shortcuts.ts ignores defaultPrevented events.
+// Repro: edit Number of paths, press Enter, then Ctrl+Enter: no request is sent. Remove test.fail when fixed.
+test('Ctrl+Enter runs the simulation while a number field has focus (app bug: Enter handler swallows it)', async ({ page }) => {
+  test.setTimeout(30_000)
+  await page.goto('/#/simulate')
+  const field = sim(page).getByRole('spinbutton', { name: 'Number of paths', exact: true })
+  await field.fill('1000')
+  await field.press('Enter') // commits the value; focus stays in the field
+  const resp = page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 8_000 })
+  await field.press('Control+Enter')
   expect((await resp).status()).toBe(200)
 })

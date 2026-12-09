@@ -182,7 +182,13 @@ test.describe('shell surfaces', () => {
         all.push(...offenders(await collect(page)).map((b) => ({ where: `menu ${g} ${theme} ${b.where}`, text: b.text })))
         await page.keyboard.press('Escape')
       }
+      // Wave 14: Ctrl+K focuses the merged Search symbol field (scan its open list), whose "All commands" row opens the palette dialog.
       await page.keyboard.press('Control+k')
+      await page.getByRole('combobox', { name: 'Search symbol' }).fill('sim')
+      const list = page.getByRole('listbox', { name: 'Symbol and command suggestions' })
+      await expect(list).toBeVisible()
+      all.push(...offenders(await collect(page)).map((b) => ({ where: `command field ${theme} ${b.where}`, text: b.text })))
+      await list.getByRole('option', { name: /All commands/i }).click()
       await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
       all.push(...offenders(await collect(page)).map((b) => ({ where: `palette ${theme} ${b.where}`, text: b.text })))
       await page.keyboard.press('Escape')

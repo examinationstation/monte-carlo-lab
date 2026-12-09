@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fanColors, readThemeTokens } from '../../src/charts/plotTheme'
 import { bandOf, chanceOfGain, gbmPaths, mulberry32, shocks, theoreticalMedian } from '../../src/views/intro/fan'
@@ -13,8 +13,8 @@ describe('intro view', () => {
     render(<IntroView />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/what might happen/)
     for (const t of ['What you can do', 'How to read a fan', 'Built to stay honest']) expect(screen.getByText(t)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Enter the lab/ })).toHaveAttribute('href', '#/home')
-    expect(screen.getByRole('link', { name: 'Run a first simulation' })).toHaveAttribute('href', '#/simulate')
+    expect(screen.getByRole('link', { name: 'Enter the lab' })).toHaveAttribute('href', '#/home')
+    expect(screen.getByRole('link', { name: 'Run a first simulation' })).toHaveAttribute('href', '#/simulate?run=1')
     expect(screen.getByRole('button', { name: 'New paths' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Path Fan' })).toHaveAttribute('href', '#/simulate')
   })
@@ -93,11 +93,66 @@ describe('drift text', () => {
   })
 })
 
-describe('flat welcome page', () => {
-  it('has a text-2xl headline, a 720 px measure, and no gradient text, tilt or magnetic wrappers', () => {
+describe('hero', () => {
+  it('has one primary call to action to a pre filled run, and Enter the lab as a plain link', () => {
+    render(<IntroView />)
+    const cta = screen.getByTestId('hero-cta')
+    expect(cta).toHaveAttribute('href', '#/simulate?run=1')
+    expect(cta).toHaveTextContent('Run a first simulation')
+    expect(screen.getAllByRole('link', { name: /first simulation/ })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Enter the lab' })).not.toHaveAttribute('data-testid')
+  })
+
+  it('shows the illustration 5th, median and 95th values on pointer hover and hides them on leave', () => {
+    render(<IntroView />)
+    const stage = screen.getByTestId('intro-fan-stage')
+    stage.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1016, bottom: 360, width: 1016, height: 360, x: 0, y: 0, toJSON: () => ({}) })
+    expect(screen.queryByTestId('intro-readout')).toBeNull()
+    fireEvent.pointerMove(stage, { clientX: 508, clientY: 100 })
+    const r = screen.getByTestId('intro-readout')
+    expect(r).toHaveTextContent('Illustration, day 63 of 126')
+    expect(r).toHaveTextContent(/95th percentile \d/)
+    expect(r).toHaveTextContent(/Median \d/)
+    expect(r).toHaveTextContent(/5th percentile \d/)
+    expect(r).toHaveAttribute('aria-live', 'off')
+    expect(screen.getByTestId('intro-crosshair')).toBeInTheDocument()
+    fireEvent.pointerLeave(stage)
+    expect(screen.queryByTestId('intro-readout')).toBeNull()
+  })
+
+  it('has the same readout from the keyboard, announced politely, and Escape clears it', () => {
+    render(<IntroView />)
+    const stage = screen.getByTestId('intro-fan-stage')
+    expect(stage).toHaveAttribute('tabindex', '0')
+    fireEvent.keyDown(stage, { key: 'ArrowRight' })
+    const r = screen.getByTestId('intro-readout')
+    expect(r).toHaveTextContent('day 64 of 126')
+    expect(r).toHaveAttribute('aria-live', 'polite')
+    fireEvent.keyDown(stage, { key: 'End' })
+    expect(screen.getByTestId('intro-readout')).toHaveTextContent('day 126 of 126')
+    fireEvent.keyDown(stage, { key: 'Home' })
+    expect(screen.getByTestId('intro-readout')).toHaveTextContent('day 0 of 126')
+    fireEvent.keyDown(stage, { key: 'Escape' })
+    expect(screen.queryByTestId('intro-readout')).toBeNull()
+  })
+
+  it('shows its final state at once under reduced motion (no reveal classes, final slider values)', () => {
     const { container } = render(<IntroView />)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('text-2xl')
-    expect(screen.getByTestId('intro-view').className).toMatch(/max-w-\[720px\]/)
+    expect(container.querySelector('.reveal-item')).toBeNull()
+    expect(screen.getByTestId('intro-gain').textContent).toMatch(/Chance of a gain \d+%/)
+  })
+
+  it('keeps the illustration label next to the fan', () => {
+    render(<IntroView />)
+    expect(screen.getByTestId('intro-illustration-note')).toHaveTextContent('Illustration, not market data')
+  })
+})
+
+describe('flat welcome page', () => {
+  it('has a display headline, a 1100 px hero, and no gradient text, tilt or magnetic wrappers', () => {
+    const { container } = render(<IntroView />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('type-display')
+    expect(screen.getByTestId('intro-view').className).toMatch(/max-w-\[1100px\]/)
     expect(container.querySelector('.grad-text')).toBeNull()
     expect(container.querySelector('[data-tilt],[data-magnetic]')).toBeNull()
     expect(container.innerHTML).not.toMatch(/gradient/)

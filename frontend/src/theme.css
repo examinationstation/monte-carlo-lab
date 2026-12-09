@@ -1,120 +1,160 @@
 @import "tailwindcss";
 
 /*
- * Plain Ledger design tokens (Wave 13). A neutral research instrument: quiet greys, one muted slate blue accent,
- * semantic gain / loss / warning colours, IBM Plex type, thin borders and short calm motion. No gradients, glow, glass or 3D.
- * Values are the final ones of docs/design-system.md section 1; every pair of 1.8 is asserted by tests/shell/tokens.test.ts.
+ * Design tokens. The "Observatory" palette (Wave 14e, from docs/design-ref/observatory-reference.jpg): a warm near-black ground, panels one step lighter
+ * with hairline borders, one muted bronze accent, warm grey text steps; light is a warm ivory with a darker bronze. Gain / loss / warning stay semantic.
+ * The only gradient is the --spark-fill token (telemetry sparkline). No glow, glass or 3D. (History: harbor, the Wave 14 blind-test winner, came first.)
+ *
  * Dark is the default (`:root, :root[data-theme="dark"]`), light overrides under `:root[data-theme="light"]`.
+ * Colour literals live only inside these token blocks.
  */
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
 
   /* Neutrals */
-  --bg: #0e0f11;
-  --surface: #16181b;
-  --surface-2: #1d2024;
-  --border: #2a2e33;
-  --border-strong: #3a3f46;
-  --control-border: #6e757f;
-  --text-3: #969ca6;
-  --text-2: #bac0c8;
-  --text-1: #ecedef;
+  --bg: #0f0e0c;
+  --surface: #151412;
+  --surface-raised: #1b1a17;
+  --surface-2: #222019;
+  --border: #2e2b26;
+  --border-soft: #211f1b;
+  --border-strong: #433f38;
+  --control-border: #7d776b;
+  --text-3: #9a9387;
+  --text-2: #c4bdb0;
+  --text-1: #f1ece2;
 
   /* Accent */
-  --accent: #7aa7cf;
-  --accent-hover: #94badb;
-  --on-accent: #0e0f11;
-  --accent-soft: #1b2733;
+  --accent: #b8995f;
+  --accent-hover: #cdb078;
+  --on-accent: #17130b;
+  --accent-soft: #2a2418;
   --focus-ring: var(--accent);
 
   /* Semantic */
-  --gain: #4cb386;
-  --loss: #e07a72;
-  --warning: #e3a24a;
-  --gain-soft: #15271f;
-  --loss-soft: #2c1a19;
-  --warning-soft: #2a2115;
+  --gain: #4cb86e;
+  --loss: #e5646e;
+  --warning: #e6b43c;
+  --gain-soft: #14231a;
+  --loss-soft: #2a1719;
+  --warning-soft: #2a2212;
 
   /* Categorical */
-  --c1: #7aa7cf;
-  --c2: #5fb3c6;
-  --c3: #4cb386;
-  --c4: #e3a24a;
-  --c5: #9db4cc;
-  --c6: #e07a72;
-  --c7: #bfa987;
-  --c8: #969ca6;
+  --c1: #b8995f;
+  --c2: #7fa6a8;
+  --c3: #4cb86e;
+  --c4: #e6b43c;
+  --c5: #a3b1bf;
+  --c6: #e5646e;
+  --c7: #c9b99b;
+  --c8: #9a9387;
 
   /* Chart data */
-  --band-tail-alpha: 0.08;
-  --band-outer-alpha: 0.16;
-  --band-inner-alpha: 0.41;
+  --band-tail-alpha: 0.12;
+  --band-outer-alpha: 0.22;
+  --band-inner-alpha: 0.30;
   --path-alpha: 0.18;
   --hist-bar-alpha: 0.75;
   --hist-below-alpha: 0.75;
   --hist-above-alpha: 0.8;
 
-  /* Elevation, scrim */
-  --shadow-pop: 0 4px 16px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3);
+  /* Depth: dark shadows are darker and tighter. --shadow-pop stays as an alias of --shadow-3. */
+  --shadow-1: 0 1px 1px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.28);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.45), 0 6px 16px rgb(0 0 0 / 0.38);
+  --shadow-3: 0 2px 4px rgb(0 0 0 / 0.4), 0 12px 28px rgb(0 0 0 / 0.5);
+  --shadow-pop: var(--shadow-3);
   --scrim: rgb(0 0 0 / 0.6);
 
-  /* Motion */
-  --dur-fast: 150ms;
-  --dur-base: 200ms;
-  --dur-slow: 300ms;
-  --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Observatory: frame radius, telemetry sparkline fill (a token, used by .spark-fill) and the status dot colours. */
+  --radius-frame: 20px;
+  --spark-fill: linear-gradient(to bottom, rgb(184 153 95 / 0.32), rgb(184 153 95 / 0));
+  --status-ok: var(--gain);
+  --status-warn: var(--warning);
+  --status-idle: var(--text-3);
+  --status-err: var(--loss);
+
+  /* Surface texture: SVG noise (not a gradient), opacity baked in at --texture-opacity, used on body only. */
+  --texture-opacity: 0.04;
+  --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f7f7f8;
-  --surface: #ffffff;
-  --surface-2: #f1f2f4;
-  --border: #e2e4e8;
-  --border-strong: #c9cdd3;
-  --control-border: #858b94;
-  --text-3: #5e6570;
-  --text-2: #454b54;
-  --text-1: #16181d;
+  --bg: #f3eee3;
+  --surface: #faf7f0;
+  --surface-raised: #fffdf8;
+  --surface-2: #ebe5d8;
+  --border: #d9d1c0;
+  --border-soft: #e6dfd0;
+  --border-strong: #c1b7a2;
+  --control-border: #857b66;
+  --text-3: #5f5748;
+  --text-2: #463f33;
+  --text-1: #1c1812;
 
-  --accent: #2f5f8a;
-  --accent-hover: #264e72;
+  --accent: #7d5a1c;
+  --accent-hover: #624511;
   --on-accent: #ffffff;
-  --accent-soft: #e8eff6;
+  --accent-soft: #efe4cc;
 
-  --gain: #1f7a4d;
-  --loss: #b23b3b;
-  --warning: #9a5800;
-  --gain-soft: #e6f2ec;
-  --loss-soft: #f8e9e9;
-  --warning-soft: #faf0e1;
+  --gain: #1b7a45;
+  --loss: #b5303c;
+  --warning: #8f5a00;
+  --gain-soft: #e2efe3;
+  --loss-soft: #f6e4e5;
+  --warning-soft: #f6ecd3;
 
-  --c1: #2f5f8a;
-  --c2: #2a7f92;
-  --c3: #1f7a4d;
-  --c4: #9a5800;
-  --c5: #5c7a99;
-  --c6: #b23b3b;
+  --c1: #7d5a1c;
+  --c2: #3f6b6e;
+  --c3: #1b7a45;
+  --c4: #8f5a00;
+  --c5: #5a6d82;
+  --c6: #b5303c;
   --c7: #7d6b4f;
-  --c8: #5e6570;
+  --c8: #5f5748;
 
-  --band-tail-alpha: 0.06;
-  --band-outer-alpha: 0.12;
-  --band-inner-alpha: 0.33;
+  --band-tail-alpha: 0.07;
+  --band-outer-alpha: 0.14;
+  --band-inner-alpha: 0.30;
   --path-alpha: 0.14;
 
-  --shadow-pop: 0 4px 12px rgb(22 24 29 / 0.08), 0 1px 2px rgb(22 24 29 / 0.06);
-  --scrim: rgb(22 24 29 / 0.4);
+  /* Light shadows are softer and wider. */
+  --shadow-1: 0 1px 1px rgb(31 27 19 / 0.05), 0 2px 8px rgb(31 27 19 / 0.06);
+  --shadow-2: 0 1px 2px rgb(31 27 19 / 0.06), 0 6px 18px rgb(31 27 19 / 0.09);
+  --shadow-3: 0 2px 6px rgb(31 27 19 / 0.08), 0 14px 32px rgb(31 27 19 / 0.14);
+  --scrim: rgb(31 27 19 / 0.4);
+  --spark-fill: linear-gradient(to bottom, rgb(125 90 28 / 0.26), rgb(125 90 28 / 0));
+
+  --surface-texture: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.04'/></svg>");
+}
+
+/* Motion and layout tokens: no colours, shared by every theme. The JS mirror is components/motion/tokens.ts. */
+:root {
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --dur-draw: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.12, 0.64, 1);
+  --stagger: 40ms;
+  /* Page side padding of the shell (px-4, px-6 from 640 px): .chart-bleed pulls a chart out by this much. */
+  --page-pad: 16px;
+}
+@media (min-width: 640px) {
+  :root {
+    --page-pad: 24px;
+  }
 }
 
 @theme {
   --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Type scale: six sizes, nothing outside it. */
+  /* Type scale: six sizes, nothing outside it. The display sizes are the .type-kpi and .type-display classes below. */
   --text-*: initial;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
@@ -134,6 +174,7 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-xl: 12px;
   --radius: 6px;
 }
 
@@ -141,8 +182,10 @@
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
   --color-surface-2: var(--surface-2);
   --color-line: var(--border);
+  --color-line-soft: var(--border-soft);
   --color-line-strong: var(--border-strong);
   --color-control: var(--control-border);
   --color-ink: var(--text-1);
@@ -170,7 +213,8 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: var(--surface-texture);
   color: var(--text-1);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -178,12 +222,15 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--font-sans);
-  font-weight: 600;
+@layer base {
+  /* Base layer so utilities and .type-display (components layer) can override the weight; an unlayered rule would always win. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
 }
 td,
 th,
@@ -220,22 +267,278 @@ input,
 }
 
 @layer components {
-  /* ---------- Cards: flat, 1 px border, no shadow ---------- */
+  /* ---------- Cards: surface, soft 1 px border, resting shadow ---------- */
   .card {
     position: relative;
     min-width: 0;
     padding: 16px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-soft);
     border-radius: var(--radius-lg);
     background: var(--surface);
+    box-shadow: var(--shadow-1);
     color: var(--text-1);
+  }
+  /* Chart panels sit on the darker ground, flat, so the plot reads like the reference's full-bleed telemetry panels. */
+  .card-chart {
+    background: var(--bg);
+    box-shadow: none;
+    border-color: var(--border);
+  }
+  /* KPI cards and the hero chart panel. */
+  .card-raised {
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-2);
+  }
+  .card-interactive,
+  .hover-lift {
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
   }
   .card-interactive {
     cursor: pointer;
-    transition: border-color var(--dur-fast) var(--ease-out);
   }
-  .card-interactive:hover {
-    border-color: var(--border-strong);
+  @media (hover: hover) {
+    .card-interactive:hover,
+    .hover-lift:hover {
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-2);
+    }
+    .card-interactive:hover {
+      border-color: var(--border);
+    }
+  }
+
+  /* ---------- Press: scale to 0.98 and spring back ---------- */
+  .pressable {
+    transition:
+      transform var(--dur-fast) var(--ease-spring),
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .pressable:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.98);
+    transition-timing-function: var(--ease-out);
+  }
+
+  /* ---------- Touch targets: at least 44 px high on coarse pointers (design-system 10.8) ---------- */
+  @media (pointer: coarse) {
+    .touch-hit {
+      min-height: 44px;
+    }
+    .touch-hit.size-8,
+    .touch-hit.size-9,
+    .touch-hit.size-10 {
+      min-width: 44px;
+    }
+    /* A5: form controls, sliders, chips and info buttons reach 44 px on touch without per-component classes. */
+    .field,
+    select.field,
+    input[type="number"],
+    input[type="text"],
+    input[type="search"],
+    input[type="range"],
+    button[aria-label^="About"],
+    [role="radio"],
+    [role="tab"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="menuitemradio"],
+    [role="menuitemcheckbox"],
+    .chip-outline.touch-hit,
+    summary {
+      min-height: 44px;
+    }
+    button[aria-label^="About"],
+    [role="radio"],
+    [role="switch"] {
+      min-width: 44px;
+    }
+  }
+
+  /* ---------- Page entrance: staggered sections ---------- */
+  /* Hidden while it waits for --reveal-delay (set by the JS kit, step var(--stagger)), then opacity 0 to 1 and 8 px up. The
+   * animation runs once when the element mounts, never on re-render; `backwards` fill leaves no transform behind. */
+  .reveal-item {
+    animation: omega-reveal var(--dur-slow) var(--ease-out) var(--reveal-delay, 0ms) backwards;
+  }
+
+  /* ---------- Type: display sizes outside the six size scale ---------- */
+  .type-kpi {
+    font-size: 2rem;
+    line-height: 2.5rem;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .type-display {
+    font-size: 2.5rem;
+    line-height: 3rem;
+    font-weight: 300;
+    letter-spacing: -0.025em;
+  }
+  @media (max-width: 767px) {
+    .type-display {
+      font-size: 2rem;
+      line-height: 2.5rem;
+    }
+  }
+
+  /* ---------- Observatory language ---------- */
+  .eyebrow {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+  }
+  .type-display .dim,
+  .dim-word {
+    color: var(--text-3);
+  }
+  /* A panel: a flat surface with no border of its own; .panel-grid draws the shared hairlines around and between panels. */
+  .panel {
+    position: relative;
+    min-width: 0;
+    padding: 20px;
+    background: var(--surface);
+    color: var(--text-1);
+  }
+  .panel-grid {
+    display: grid;
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-frame);
+    background: var(--border); /* the 1 px gaps show this colour: shared hairlines */
+  }
+  .panel-grid > .panel {
+    border-radius: 0;
+  }
+  .title-glyph {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 12px;
+    margin-inline-end: 8px;
+    vertical-align: middle;
+  }
+  .title-glyph::before,
+  .title-glyph::after {
+    content: "";
+    display: block;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--accent);
+  }
+  .title-glyph::after {
+    width: 70%;
+  }
+  .status-dot {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--status-idle);
+  }
+  .status-dot.ok {
+    background: var(--status-ok);
+  }
+  .status-dot.warn {
+    background: var(--status-warn);
+  }
+  .status-dot.idle {
+    background: var(--status-idle);
+  }
+  .status-dot.err {
+    background: var(--status-err);
+  }
+  .chip-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .search-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 9999px;
+    background: var(--surface);
+    color: var(--text-3);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+  .search-pill:hover {
+    border-color: var(--text-3);
+    color: var(--text-2);
+  }
+  .metric-triplet {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  .metric-triplet > * {
+    min-width: 0;
+    padding-inline: 16px;
+    border-inline-start: 1px solid var(--border);
+  }
+  .metric-triplet > :first-child {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  /* Telemetry sparkline fill: put it on an element under the line. */
+  .spark-fill {
+    background-image: var(--spark-fill);
+  }
+
+  /* ---------- Mobile layout helpers ---------- */
+  /* A chart card that goes edge to edge below 768 px. */
+  @media (max-width: 767px) {
+    .chart-bleed {
+      margin-inline: calc(var(--page-pad) * -1);
+      border-radius: 0;
+      border-inline-width: 0;
+    }
+    /* Anchors and focus scrolls stop above the sticky mobile summary bar. */
+    html {
+      scroll-padding-bottom: 96px;
+    }
+    .sticky-summary {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      background: var(--surface);
+      box-shadow: var(--shadow-3);
+      border-top: 1px solid var(--border-soft);
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+  }
+
+  /* The paper texture as a background image on any element (the page already carries it on body). */
+  .texture {
+    background-image: var(--surface-texture);
   }
 
   /* ---------- Tables ---------- */
@@ -244,9 +547,10 @@ input,
     min-width: 0;
     max-width: 100%;
     overflow: auto;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-soft);
     border-radius: var(--radius-lg);
     background: var(--surface);
+    box-shadow: var(--shadow-1);
   }
   .ledger {
     width: 100%;
@@ -325,7 +629,9 @@ input,
     font: inherit;
     font-size: 0.875rem;
     line-height: 1.25rem;
-    transition: border-color var(--dur-fast) var(--ease-out);
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out);
   }
   .field:hover:not(:disabled) {
     border-color: var(--text-3);
@@ -344,26 +650,33 @@ input,
     color: var(--text-3);
   }
 
+  /* Loading block: two token tints, a background-color keyframe (no gradient). Static under reduced motion. */
   .skeleton {
     border-radius: var(--radius-sm);
-    background: var(--surface-2);
-    animation: omega-pulse 1.2s ease-in-out infinite;
+    background-color: var(--surface-2);
+    animation: omega-shimmer 1.4s var(--ease-in-out) infinite;
   }
 
-  /* View change: a plain 200 ms fade (no translate). */
+  /* View change: a plain fade (no translate). */
   .view-enter {
     /* `backwards`, not `both`: a fill-forwards animation keeps the element a containing block for position: fixed descendants (chart fullscreen, menus). */
     animation: omega-fade-in var(--dur-base) var(--ease-out) backwards;
   }
 }
 
-@keyframes omega-pulse {
+@keyframes omega-shimmer {
   0%,
   100% {
-    opacity: 1;
+    background-color: var(--surface-2);
   }
   50% {
-    opacity: 0.6;
+    background-color: var(--border);
+  }
+}
+@keyframes omega-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 @keyframes omega-fade-in {
@@ -394,7 +707,7 @@ input,
 }
 
 /* View Transitions. Nav.tsx sets html[data-vt] only while a swap runs, so the names never leave a containing
- * block behind. The page area cross fades (200 ms); the rest of the page stays still. */
+ * block behind. The page area cross fades (--dur-base); the rest of the page stays still. */
 html[data-vt] main#main-content {
   view-transition-name: omega-main;
 }
@@ -425,12 +738,14 @@ html[data-vt-api] .view-enter {
   mix-blend-mode: normal;
 }
 
-/* Honour prefers-reduced-motion: all durations 0, no animation. */
+/* Honour prefers-reduced-motion: all durations 0, no animation, no transforms. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
     --dur-base: 0ms;
     --dur-slow: 0ms;
+    --dur-draw: 0ms;
+    --stagger: 0ms;
   }
   *,
   *::before,
@@ -438,6 +753,11 @@ html[data-vt-api] .view-enter {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+  .card-interactive:hover,
+  .hover-lift:hover,
+  .pressable:active {
+    transform: none !important;
   }
   /* The universal rule above does not match view transition pseudo elements. */
   ::view-transition-group(*),
@@ -447,9 +767,59 @@ html[data-vt-api] .view-enter {
   }
 }
 
-/* A switch for pages that turn motion off explicitly (html[data-motion="off"]). */
+/* A switch for pages that turn motion off explicitly (html[data-motion="off"]): the same as reduced motion. */
+html[data-motion="off"] {
+  --dur-fast: 0ms;
+  --dur-base: 0ms;
+  --dur-slow: 0ms;
+  --dur-draw: 0ms;
+  --stagger: 0ms;
+}
 [data-motion="off"] .dialog-scrim,
 [data-motion="off"] .dialog-panel,
-[data-motion="off"] .toast {
+[data-motion="off"] .toast,
+[data-motion="off"] .reveal-item,
+[data-motion="off"] .skeleton {
   animation: none;
+}
+[data-motion="off"] .card-interactive:hover,
+[data-motion="off"] .hover-lift:hover,
+[data-motion="off"] .pressable:active {
+  transform: none;
+}
+
+/* Forced colours (Windows high contrast): the page texture would fight the system palette. */
+@media (forced-colors: active) {
+  html:root:root:root {
+    --surface-texture: none;
+  }
+  body,
+  .texture {
+    background-image: none;
+  }
+  .spark-fill {
+    background-image: none;
+  }
+  /* A2: selected states must stay distinguishable when the system palette replaces our fills. */
+  [aria-checked="true"],
+  [aria-selected="true"],
+  [aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  [role="switch"] {
+    border: 1px solid ButtonText;
+  }
+  [role="switch"][aria-checked="true"] {
+    background: Highlight;
+  }
+  .status-dot {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+  }
+  .panel-grid {
+    background: ButtonText;
+  }
 }

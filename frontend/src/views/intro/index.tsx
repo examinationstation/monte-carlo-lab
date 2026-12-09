@@ -1,6 +1,6 @@
 import { ArrowRight, Eye, FlaskConical, ShieldCheck, Waypoints } from 'lucide-react'
 import { useEffect } from 'react'
-import { ButtonLink, Card, Icon } from '../../components'
+import { ButtonLink, Card, Icon, Stagger } from '../../components'
 import { VIEWS, type ViewGroup } from '../meta'
 import { FanIllustration } from './FanIllustration'
 
@@ -25,7 +25,7 @@ const HONEST: string[] = [
   'Sample data is always labelled.',
 ]
 
-/** The Welcome view: what the lab is, what you can do, how to read a fan, and what it will never do. One column, 720 px measure. */
+/** The Welcome view: what the lab is, what you can do, how to read a fan, and what it will never do. A 1100 px hero with a full width live illustration; sections stagger in. */
 export default function IntroView() {
   useEffect(() => {
     try {
@@ -36,26 +36,27 @@ export default function IntroView() {
   }, [])
 
   return (
-    <div data-testid="intro-view" className="mx-auto grid w-full max-w-[720px] min-w-0 gap-10 pb-12 pt-2">
-      <section aria-label="Welcome" className="grid min-w-0 gap-4">
-        <h1 className="m-0 text-2xl font-semibold">A calm way to see what might happen</h1>
-        <p className="m-0 text-base text-ink-2">Simulate thousands of price paths, check predictions honestly, and test strategies.</p>
-        <div className="flex flex-wrap gap-3">
-          <ButtonLink href="#/home" variant="primary">
-            Enter the lab
+    <Stagger testId="intro-view" className="mx-auto grid w-full max-w-[1100px] min-w-0 gap-10 pb-12 pt-2">
+      <section aria-label="Welcome" className="grid min-w-0 max-w-[820px] gap-4">
+        <p className="eyebrow m-0">Welcome</p>
+        <h1 className="type-display m-0">A calm way to see <span className="dim">what might happen</span></h1>
+        <p className="m-0 text-lg text-ink-2">Simulate thousands of price paths, check predictions honestly, and test strategies.</p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <ButtonLink href="#/simulate?run=1" variant="primary" data-testid="hero-cta">
+            Run a first simulation
             <Icon icon={ArrowRight} size={16} />
           </ButtonLink>
-          <ButtonLink href="#/simulate" variant="secondary">Run a first simulation</ButtonLink>
+          <a href="#/home" className="inline-flex min-h-8 items-center text-sm font-medium">Enter the lab</a>
         </div>
       </section>
 
-      <Card title="Try it yourself" ariaLabel="Try it yourself" testId="intro-try">
+      <Card title="Try it yourself" ariaLabel="Try it yourself" testId="intro-try" className="card-raised">
         <FanIllustration />
       </Card>
 
       <section aria-labelledby="intro-what" className="grid min-w-0 gap-4">
         <h2 id="intro-what" className="m-0 text-base font-semibold">What you can do</h2>
-        <div className="grid gap-4">
+        <div className="grid gap-4 md:grid-cols-3">
           {PILLARS.map((p) => (
             <Card key={p.group} title={p.label} level={3} as="div" testId={`intro-pillar-${p.group.toLowerCase()}`}>
               <p className="m-0 text-ink-2">{p.line}</p>
@@ -71,7 +72,7 @@ export default function IntroView() {
 
       <section aria-labelledby="intro-read" className="grid min-w-0 gap-4">
         <h2 id="intro-read" className="m-0 text-base font-semibold">How to read a fan</h2>
-        <div className="grid gap-3">
+        <div className="grid gap-3 md:grid-cols-3 md:gap-6">
           {READ.map((r) => (
             <div key={r.term} className="grid content-start gap-1">
               <h3 className="m-0 text-sm font-semibold text-accent">{r.term}</h3>
@@ -93,6 +94,6 @@ export default function IntroView() {
       <p data-testid="intro-trust" className="m-0 text-sm text-ink-2">
         Research and education only. Not investment advice. It never places trades and never stores brokerage credentials.
       </p>
-    </div>
+    </Stagger>
   )
 }

@@ -12,7 +12,7 @@ import { InfoTip } from './Tooltip'
 /**
  * Page title block shared by every view (Wave 13): group eyebrow, h1 (`text-lg`), a one line question, the "Research only"
  * chip and any SAMPLE badge passed as `chips`, actions at the right and a "Jump to" menu when the page has sections.
- * Pass `view` to take title, question and group from the registry. Flat: no wash, no art, no icon coin.
+ * Pass `view` to take title, question and group from the registry. Observatory: tiny eyebrow, light display title, research chip as an outlined chip. No wash, no art.
  */
 export function PageHeader({
   view, title, question, actions, chips, advice = true, group,
@@ -41,11 +41,11 @@ export function PageHeader({
     <header data-testid="page-header" className="min-w-0 py-2">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <p data-testid="page-eyebrow" className="m-0 mb-1 text-xs font-medium text-muted">
+          <p data-testid="page-eyebrow" className="eyebrow m-0 mb-2">
             {eyebrow}
           </p>
-          <h1 className="text-lg font-semibold text-ink">{heading}</h1>
-          {q && <p className="mt-1 max-w-xl text-sm text-ink-2">{q}</p>}
+          <h1 className="type-display m-0 text-ink">{heading}</h1>
+          {q && <p className="mt-2 max-w-xl text-sm text-ink-2">{q}</p>}
           {(advice || chips) && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {advice && <AdviceChip />}
@@ -118,7 +118,7 @@ export function FormSection({
     <div role="group" aria-labelledby={id} className="grid min-w-0 gap-3">
       {bare && <span id={id} className="sr-only">{title}</span>}
       {!bare && (
-        <div className="flex items-center gap-2 text-xs font-medium text-ink-2">
+        <div className="eyebrow flex items-center gap-2">
           {icon && <Icon icon={icon} size={14} className="text-muted" />}
           <span id={id}>{title}</span>
           {help != null && <InfoTip text={help} label={`About ${title}`} />}

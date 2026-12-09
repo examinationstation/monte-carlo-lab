@@ -6,8 +6,9 @@ import { Icon } from './icons'
 const HEALTH_POLL_MS = 10_000
 
 /** Header indicator: polls GET /health every 10 s and on window focus. Never blocks the UI. */
-export function ApiHealth({ pollMs = HEALTH_POLL_MS }: { pollMs?: number }) {
+export function ApiHealth({ pollMs = HEALTH_POLL_MS, onChange }: { pollMs?: number; /** Called with the latest state (null while checking). */ onChange?: (ok: boolean | null) => void }) {
   const [ok, setOk] = useState<boolean | null>(null)
+  useEffect(() => onChange?.(ok), [ok, onChange])
 
   const check = useCallback(() => {
     api.health().then(

@@ -15,6 +15,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // Playwright writes traces and screenshots under frontend/; watching them made Vite full-reload
+    // pages mid-test and caused random e2e failures.
+    watch: { ignored: ['**/test-results*/**', '**/playwright-report/**', '**/e2e/screens/**'] },
     proxy: {
       '/api': {
         target: 'http://localhost:8000',

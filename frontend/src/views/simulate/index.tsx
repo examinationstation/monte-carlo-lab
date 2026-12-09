@@ -1,63 +1,91 @@
 import { useState } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { plainWords } from '../../lib/words'
-import { fmtInt } from '../../lib/format'
 import { Button, Notice, PageHeader, JobProgress, SampleBadge, useIsMobile } from '../../components'
-import { engineLabel } from '../useEngines'
 import { EngineParams } from '../EngineParams'
 import { SimulateView } from '../SimulateView'
-import { useSimStore } from '../../state/simStore'
 import { useSimulate, type SimRun } from '../useSimulate'
+import { CompareBar } from './CompareBar'
+import { MobileSwitch, type MobileTab } from './MobileSwitch'
+import { ResultSummary } from './ResultSummary'
 import { SimForm } from './SimForm'
 import { useSimContext } from './SimContext'
 import { useAutoUpdate, useLastResult } from './useAutoUpdate'
+import { useSimShortcuts } from './useSimShortcuts'
+import { rejectedWord, useUrlSync } from './useUrlSync'
 
 function SimulateBody({ sim }: { sim: SimRun }) {
   const last = useLastResult(sim.data)
-  const { onCommit, stale } = useAutoUpdate(sim, !!last)
+  const { onCommit, onLive, stale } = useAutoUpdate(sim, !!last)
   const mobile = useIsMobile()
-  const [editing, setEditing] = useState(false)
-  const symbol = useSimStore((s) => s.symbol)
-  const engine = useSimStore((s) => s.engine)
-  const horizon = useSimStore((s) => s.horizon)
-  const nPaths = useSimStore((s) => s.n_paths)
-  // On a phone the inputs fold into a summary row once there is a result.
-  const collapsed = mobile && !!last && !editing
+  const url = useUrlSync(sim)
+  useSimShortcuts({ run: sim.run, running: sim.status === 'pending', onReset: onCommit })
+
+  // Phone: one of the two halves at a time. The first run switches to the results; later runs leave the choice alone.
+  const [tab, setTab] = useState<MobileTab | null>(null)
+  const tabNow: MobileTab = tab ?? (last ? 'results' : 'inputs')
+  const [seenStatus, setSeenStatus] = useState(sim.status)
+  if (seenStatus !== sim.status) {
+    setSeenStatus(sim.status)
+    if (sim.status === 'pending' && !last) setTab('results')
+  }
+  const showInputs = !mobile || tabNow === 'inputs'
+  const showResults = !mobile || tabNow === 'results'
   const showProgress = sim.status === 'pending' && (sim.background || !last)
 
   return (
     <div className="grid min-w-0 gap-6">
       <PageHeader view="simulate" chips={last?.data.is_sample ? <SampleBadge /> : undefined} />
+      {mobile && <MobileSwitch value={tabNow} onChange={setTab} />}
+      {url.rejected.length > 0 && (
+        <Notice tone="warning" icon={TriangleAlert} testId="url-rejected">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>These link settings were not valid and were ignored: {url.rejected.map(rejectedWord).join(', ')}.</span>
+            <Button size="sm" variant="ghost" onClick={url.dismiss}>
+              Dismiss
+            </Button>
+          </span>
+        </Notice>
+      )}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[288px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
-        <div className="grid min-w-0 gap-4">
-          {mobile && last && (
-            <div className="card flex items-center justify-between gap-3" data-testid="inputs-summary">
-              <p className="min-w-0 text-sm text-ink-2">
-                {symbol} · {engineLabel(engine)} · {fmtInt(horizon)} days · {fmtInt(nPaths)} paths
-              </p>
-              <Button size="sm" icon={SlidersHorizontal} aria-expanded={!collapsed} onClick={() => setEditing(!editing)}>
-                {editing ? 'Hide inputs' : 'Edit inputs'}
-              </Button>
-            </div>
-          )}
-          <div hidden={collapsed} className="min-w-0">
-            <SimForm onRun={sim.run} running={sim.status === 'pending'} result={last} onCommit={onCommit} stale={stale} extra={<EngineParams result={last} bare exclude={['mu', 'sigma']} />} />
+        <div hidden={!showInputs} className="min-w-0">
+          <SimForm
+            onRun={sim.run}
+            running={sim.status === 'pending'}
+            result={last}
+            onCommit={onCommit}
+            onLive={onLive}
+            stale={stale}
+            advancedSignal={url.applied}
+            extra={<EngineParams result={last} bare exclude={['mu', 'sigma']} />}
+          />
+        </div>
+        <div hidden={!showResults} id="sim-results" className="min-w-0">
+          <div className="grid min-w-0 gap-4">
+            <CompareBar result={last} />
+            {showProgress && (
+              <JobProgress
+                label="Simulation"
+                pct={sim.background ? sim.progress.pct : null}
+                stage={sim.background ? plainWords(sim.progress.stage) || 'Running in the background' : 'Running simulation'}
+                onCancel={sim.cancel}
+                cancelling={sim.cancelling}
+              />
+            )}
+            {sim.cancelled && <Notice testId="sim-cancelled">Cancelled. Press Run to start again.</Notice>}
+            <SimulateView sim={sim} last={last} />
           </div>
         </div>
-        <div className="grid min-w-0 gap-4">
-          {showProgress && (
-            <JobProgress
-              label="Simulation"
-              pct={sim.background ? sim.progress.pct : null}
-              stage={sim.background ? plainWords(sim.progress.stage) || 'Running in the background' : 'Running simulation'}
-              onCancel={sim.cancel}
-              cancelling={sim.cancelling}
-            />
-          )}
-          {sim.cancelled && <Notice testId="sim-cancelled">Cancelled. Press Run to start again.</Notice>}
-          <SimulateView sim={sim} last={last} />
-        </div>
       </div>
+      {mobile && last && tabNow === 'inputs' && (
+        <ResultSummary
+          r={last}
+          onShow={() => {
+            setTab('results')
+            document.getElementById('sim-results')?.scrollIntoView?.({ block: 'start' })
+          }}
+        />
+      )}
     </div>
   )
 }

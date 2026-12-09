@@ -30,7 +30,7 @@ const ALL_COLUMNS = [
   { key: 'method', label: 'Method' },
   { key: 'status', label: 'Status' },
   { key: 'created', label: 'When' },
-  { key: 'runtime', label: 'Time', align: 'right' as const },
+  { key: 'runtime', label: 'Time' },
   { key: 'label', label: 'Label' },
   { key: 'actions', label: 'Actions' },
 ]
@@ -74,7 +74,7 @@ export function RunTable({
           <thead>
             <tr>
               {COLUMNS.map((c) => (
-                <th key={c.key} scope="col" className={c.align === 'right' ? 'num-cell' : undefined}>{c.label}</th>
+                <th key={c.key} scope="col">{c.label}</th>
               ))}
             </tr>
           </thead>
@@ -115,15 +115,15 @@ export function RunTable({
                   <td className="whitespace-nowrap" title={fmtDate(r.created_at)}>
                     {fmtRelative(r.created_at)}
                   </td>
-                  <td className="num-cell whitespace-nowrap num">{fmtRuntimeShort(r.runtime_ms)}</td>
+                  <td className="whitespace-nowrap num align-middle">{r.runtime_ms == null ? <span className="text-muted">{MISSING}</span> : fmtRuntimeShort(r.runtime_ms)}</td>
                   {showLabel && (
                     <td style={{ overflowWrap: 'anywhere' }} title={label.length > LABEL_CHARS ? label : undefined}>
                       {label ? shortLabel(label) : <span className="text-muted">{MISSING}</span>}
                       {/sample/i.test(r.label) && <SampleBadge className="ml-2" />}
                     </td>
                   )}
-                  <td>
-                    <div className="flex flex-wrap gap-2">
+                  <td className="align-middle">
+                    <div className="flex flex-wrap items-center gap-2">
                       <IconButton size="sm" variant="ghost" icon={ExternalLink} label={`Open ${name}`} tip="Open" onClick={() => onOpen(r.run_id)} />
                       {isActive(r.status) && (
                         <IconButton

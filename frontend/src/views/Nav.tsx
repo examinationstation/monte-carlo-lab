@@ -2,25 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { flushSync } from 'react-dom'
 import { DEFAULT_VIEW, isViewId, type ViewId } from './registry'
 
-/** localStorage flag the intro view sets on mount. Absent means this browser has never seen the intro. */
+/** localStorage flag the intro view sets on mount (no longer gates the root URL since Wave 14e). */
 export const INTRO_SEEN_KEY = 'omega-intro-seen'
 
-function introSeen(): boolean {
-  try {
-    return window.localStorage.getItem(INTRO_SEEN_KEY) === '1'
-  } catch {
-    return true // storage blocked: never trap anyone on the intro
-  }
-}
-
 /**
- * Hash to view. Unknown hashes give Home. An EMPTY hash (or `#/`) goes to the intro on a first visit only;
- * an explicit hash is never intercepted.
+ * Hash to view. Unknown and empty hashes give Home (the dashboard, Wave 14e); the intro is reached by its link and the palette.
  */
 export function parseHash(hash: string): ViewId {
   const id = hash.replace(/^#\/?/, '').split(/[/?]/)[0]
   if (isViewId(id)) return id
-  if (id === '' && !introSeen()) return 'intro'
   return DEFAULT_VIEW
 }
 

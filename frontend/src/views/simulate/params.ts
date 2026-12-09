@@ -1,4 +1,4 @@
-import { N_PATHS_MAX, N_PATHS_MIN } from '../../state/simStore'
+import { N_PATHS_MAX, N_PATHS_MIN, initialSimState } from '../../state/simStore'
 
 export const N_MIN = N_PATHS_MIN
 export const N_MAX = N_PATHS_MAX
@@ -28,4 +28,22 @@ export const round1 = (v: number) => Math.round(v * 10) / 10
 export function isFitted(daily: number, fitted: number, toAnnualPct: (d: number) => number): boolean {
   if (Math.abs(daily - fitted) <= 1e-12 * Math.max(1, Math.abs(fitted))) return true
   return round1(toAnnualPct(daily)) === round1(toAnnualPct(fitted))
+}
+
+/** True when any input that lives inside the form's Advanced block (drift and volatility overrides live in the main form) differs from its default (the block then opens by itself). */
+export function hasAdvancedInputs(s: {
+  engine: string; overrides?: Record<string, number>; start: string | null; end: string | null; source: string
+  antithetic: boolean; qmc: boolean; target: number | null; stop: number | null; seed: number
+}): boolean {
+  return (
+    s.engine !== initialSimState.engine ||
+    s.start != null ||
+    s.end != null ||
+    s.source !== initialSimState.source ||
+    s.antithetic ||
+    s.qmc ||
+    s.target != null ||
+    s.stop != null ||
+    s.seed !== initialSimState.seed
+  )
 }

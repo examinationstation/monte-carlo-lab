@@ -119,15 +119,15 @@ export async function goHash(page: Page, id: ViewId) {
 export const runBtn = (page: Page) => page.getByRole('button', { name: 'Run', exact: true })
 
 /**
- * Start a run with the documented shortcut (Ctrl+Enter, works from anywhere). Pressing the Run button itself does nothing
- * after a first result because of an app bug: the Drift and Volatility number fields show fitted values (for example 14.9)
- * that are not on their step of 0.5, so native form validation blocks the submit and moves focus to Drift. Specs that need
- * a second run therefore use the shortcut; simulate.spec.ts has a test.fail test that pins the bug.
+ * Start a run by clicking the Run button (Wave 14c). The old workaround (Ctrl+Enter) no longer works after a field edit:
+ * Slider.tsx and SymbolPicker.tsx call preventDefault on every Enter keydown, Ctrl+Enter included, and the shortcut
+ * handler (state/shortcuts.ts) skips defaultPrevented events, so the documented "run from anywhere" shortcut does nothing
+ * while a number field or the symbol box has focus. simulate.spec.ts pins that with a test.fail test. The old Run button
+ * bug (fitted values failing native step validation) is fixed (step="any").
  */
 export async function clickRun(page: Page) {
-  await page.keyboard.press('Control+Enter')
+  await runBtn(page).click()
 }
-
 
 /** Plotly charts in `scope` that have drawn traces and have a real size. */
 export async function expectPlots(scope: Locator, min = 1) {

@@ -50,7 +50,9 @@ describe('Fan and Paths trace sets', () => {
   test('target and stop add dashed level lines with labels', () => {
     const fig = buildFanFigure({ ...input(), target: 130, stop: 85 }, { webgl: true, tokens, mode: 'fan' })
     expect(fig.data.map((t) => t.name)).toEqual(expect.arrayContaining(['Target', 'Stop']))
-    expect(fig.layout.annotations.map((a: { text: string }) => a.text)).toEqual(['Start $100.00', 'Target $130.00', 'Stop $85.00'])
+    const texts = fig.layout.annotations.map((a: { text: string }) => a.text)
+    expect(texts.slice(0, 3)).toEqual(['Start $100.00', 'Target $130.00', 'Stop $85.00'])
+    expect(texts.slice(3)).toEqual(['95th $120', '75th $110', 'Median $104', '25th $96', '5th $88']) // band labels at the right margin
   })
 
   test('the y range covers the start, target and stop even outside the fan', () => {

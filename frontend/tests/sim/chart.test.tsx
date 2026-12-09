@@ -17,6 +17,8 @@ import { SimChart, setDrawInInTest } from '../../src/charts/sim'
 import { DATES, fixture } from './helpers'
 
 const BOX = { w: 800, h: 420 }
+/** Right margin of the plot: it holds the band labels. */
+const RIGHT = 104
 
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockClear())
@@ -93,7 +95,7 @@ describe('SimChart readout and keyboard', () => {
     const cross = screen.getByTestId('chart-crosshair')
     expect(cross.querySelectorAll('div')).toHaveLength(2) // the line and the median dot
     const line = cross.querySelector('div') as HTMLElement
-    expect(parseFloat(line.style.left)).toBeCloseTo(BOX.w - 16, 0) // the right edge of the drawing area
+    expect(parseFloat(line.style.left)).toBeCloseTo(BOX.w - RIGHT, 0) // the right edge of the drawing area (before the band labels)
   })
 })
 
@@ -108,7 +110,7 @@ describe('SimChart pointer', () => {
     render(<SimChart {...props()} />)
     at(56, 200) // the left edge of the drawing area: step 0
     expect(screen.getByTestId('chart-tooltip')).toHaveTextContent('Day 0, 1 January 2025')
-    at(BOX.w - 16, 200)
+    at(BOX.w - RIGHT, 200)
     expect(screen.getByTestId('chart-tooltip')).toHaveTextContent('Day 4, 7 January 2025')
     at(10, 200) // inside the margin, outside the plot
     expect(screen.queryByTestId('chart-tooltip')).toBeNull()
@@ -126,11 +128,11 @@ describe('SimChart pointer', () => {
     const fig = mocks.react.mock.calls.at(-1) as unknown as [unknown, unknown[], { yaxis: { range: [number, number] } }]
     const [yMin, yMax] = fig[2].yaxis.range
     const py = 16 + ((yMax - 112) / (yMax - yMin)) * (BOX.h - 16 - 40)
-    at(BOX.w - 16, py)
+    at(BOX.w - RIGHT, py)
     expect(screen.getByTestId('chart-tooltip')).toHaveTextContent('Path 1')
     expect(screen.getByTestId('path-highlight').querySelector('polyline')).toBeInTheDocument()
     expect(mocks.restyle).toHaveBeenCalledWith(expect.anything(), { opacity: 0.5 }, [expect.any(Number)])
-    at(BOX.w - 16, 16 + ((yMax - 103) / (yMax - yMin)) * (BOX.h - 56)) // between the paths: nothing highlighted
+    at(BOX.w - RIGHT, 16 + ((yMax - 103) / (yMax - yMin)) * (BOX.h - 56)) // between the paths: nothing highlighted
     expect(screen.queryByTestId('path-highlight')).toBeNull()
     expect(mocks.restyle).toHaveBeenLastCalledWith(expect.anything(), { opacity: 1 }, [expect.any(Number)])
     expect(r.display_paths).toHaveLength(2)
@@ -138,7 +140,7 @@ describe('SimChart pointer', () => {
 
   test('Fan mode never highlights a path', () => {
     render(<SimChart {...props({ mode: 'fan' })} />)
-    at(BOX.w - 16, 100)
+    at(BOX.w - RIGHT, 100)
     expect(screen.queryByTestId('path-highlight')).toBeNull()
     expect(screen.getByTestId('chart-tooltip')).not.toHaveTextContent('Path 1')
   })
@@ -152,7 +154,7 @@ describe('SimChart draw in and states', () => {
     expect(plot().style.clipPath).toBe('inset(0px)')
   })
 
-  test('with the draw in on, a new run starts clipped and reveals over the slow duration token', async () => {
+  test('with the draw in on, a new run starts clipped and reveals over the draw duration token', async () => {
     setDrawInInTest(true)
     const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => setTimeout(() => cb(0), 0) as unknown as number)
     const { rerender } = render(<SimChart {...props()} />)
@@ -161,7 +163,7 @@ describe('SimChart draw in and states', () => {
       await new Promise((r) => setTimeout(r, 30))
     })
     expect(plot().style.clipPath).toBe('inset(0px)')
-    expect(plot().style.transition).toContain('var(--dur-slow)')
+    expect(plot().style.transition).toContain('var(--dur-draw)')
     // a new run replays it; the same run (a mode toggle) does not
     rerender(<SimChart {...props({ mode: 'paths' })} />)
     expect(plot().style.clipPath).toBe('inset(0px)')

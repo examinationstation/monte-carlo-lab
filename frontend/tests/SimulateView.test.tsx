@@ -18,6 +18,7 @@ vi.mock('../src/charts', () => ({
 }))
 
 import App from '../src/App'
+import { openAdvanced } from './sim/helpers'
 import { initialSimState, useSimStore } from '../src/state/simStore'
 
 function fixture(over: { is_sample?: boolean; warnings?: string[]; extra?: Record<string, unknown> } = {}): SimResult {
@@ -270,6 +271,7 @@ const ok = (extra: Record<string, unknown> = {}) => () => new Response(JSON.stri
 test('engine picker renders from /engines with human names and disables unavailable ones', async () => {
   route(ok())
   render(<App />)
+  openAdvanced()
   const heston = await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
   expect(heston).not.toBeDisabled()
   expect(heston).toHaveAttribute('title', 'Stochastic variance')
@@ -280,6 +282,7 @@ test('engine picker renders from /engines with human names and disables unavaila
 test('selecting heston disables QMC with a tooltip; engine change clears flags', async () => {
   route(ok())
   render(<App />)
+  openAdvanced()
   await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
   fireEvent.click(screen.getByLabelText('Quasi Monte Carlo'))
   expect(useSimStore.getState().qmc).toBe(true)
@@ -293,6 +296,7 @@ test('selecting heston disables QMC with a tooltip; engine change clears flags',
 test('copula shows the symbols input and blocks Run until a symbol is added', async () => {
   route(ok())
   render(<App />)
+  openAdvanced()
   await screen.findByRole('option', { name: 'Copula for Several Assets' })
   expect(screen.queryByTestId('copula-box')).toBeNull()
   fireEvent.change(screen.getByLabelText('Engine'), { target: { value: 'copula' } })
@@ -318,10 +322,10 @@ test('an edited fitted param is sent as an engine_params override; reset removes
   route(ok({ engine: 'heston', params: { kappa: 2, theta: 0.04, corr_matrix: [[1, 0.5], [0.5, 1]] } }))
   useSimStore.setState({ engine: 'heston' })
   render(<App />)
+  openAdvanced()
   await screen.findByRole('option', { name: 'Heston Stochastic Volatility' })
   fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await screen.findAllByTestId('stat-card')
-  fireEvent.click(screen.getByRole('button', { name: /Advanced/ }))
   const kappa = screen.getByLabelText('Mean Reversion Speed') as HTMLInputElement
   expect(kappa.value).toBe('2')
   expect(screen.getByTestId('param-corr_matrix')).toHaveTextContent('[[1,0.5],[0.5,1]]')

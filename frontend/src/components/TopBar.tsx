@@ -3,14 +3,13 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from 'react-dom'
 import { GROUP_INFO, VIEWS, VIEW_BY_ID, viewShortcut, type ViewGroup, type ViewId } from '../views/meta'
 import { prefetchView } from '../views/registry'
-import { ApiHealth } from './ApiHealth'
+import type { PaletteItem } from './CommandPalette'
 import { Brand } from './Brand'
-import { Button, IconButton, ButtonLink } from './Button'
+import { Button, IconButton } from './Button'
 import { useIsCompactNav } from './hooks'
 import { Icon } from './icons'
 import { FOCUS, KBD, MOTION, PAGE_MAX, POPOVER } from './styles'
-import { Tooltip } from './Tooltip'
-import { SymbolPicker } from './SymbolPicker'
+import { CommandField } from './SymbolPicker'
 import { ThemeToggle } from './ThemeToggle'
 
 /** The groups that open a mega menu. Home and Gallery are direct links. */
@@ -38,16 +37,18 @@ export interface TopBarProps {
   onSymbol: (s: string) => void
   /** Running background job (label + percent), shown as a pill. */
   indicator?: { label: string; pct: number | null } | null
-  /** Show the "Ctrl+Enter to run" hint (Path Fan view). */
+  /** Kept for callers that still pass it; the hint now lives in the shortcut help. */
   runHint?: boolean
+  /** Views and commands the command field offers after the ticker matches (the shell passes its palette items). */
+  commands?: PaletteItem[]
 }
 
 /** The accent soft pill drawn behind the active top level item (no sliding, no spring). */
 function ActivePill() {
-  return <span aria-hidden="true" data-testid="nav-pill" className="absolute inset-0 -z-10 rounded-md bg-accent-soft" />
+  return <span aria-hidden="true" data-testid="nav-pill" className="absolute inset-0 -z-10 rounded-full bg-accent-soft" />
 }
 
-const NAV_ITEM = `relative isolate inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border-0 bg-transparent px-3 text-sm font-medium text-ink-2 no-underline ${MOTION} hover:text-ink data-[active=true]:text-accent ${FOCUS}`
+const NAV_ITEM = `relative isolate inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-sm font-normal text-ink-2 no-underline ${MOTION} hover:text-ink data-[active=true]:text-accent ${FOCUS}`
 
 /** One card of a mega menu (and of the mobile sheet): icon, full name, one line question, shortcut. */
 function ViewCard({ id, current, onGo, compact = false }: { id: ViewId; current: ViewId; onGo: () => void; compact?: boolean }) {
@@ -209,7 +210,7 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
       className="view-enter fixed inset-0 z-[65] flex flex-col overflow-y-auto bg-bg"
     >
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-0 border-b border-solid border-line px-4">
-        <a href="#/home" onClick={onClose} aria-label="Omega Monte Carlo Lab, home" className="no-underline">
+        <a href="#/home" onClick={onClose} aria-label="Omega Monte Carlo Lab, home" className="inline-flex min-h-11 min-w-11 items-center no-underline">
           <Brand />
         </a>
         <IconButton ref={closeBtn} icon={X} label="Close menu" tooltip={false} onClick={onClose} />
@@ -283,11 +284,11 @@ function MobileSheet({ current, onClose, onPalette, onHelp }: { current: ViewId;
 
 /**
  * The top navigation (56 px, flat, hairline bottom border): wordmark, Home, four mega menu dropdowns (Simulate, Predict, Strategy, Workspace),
- * Gallery, and on the right the ticker picker, job pill, command palette, API health, theme switch and help.
+ * Gallery, and on the right the one command field (ticker and commands), job pill, theme switch and help. API health lives in the footer.
  * Menus open on hover (after a delay) and on click, close on Esc and outside click, and are keyboard operable.
  * Below 900 px a menu button opens a full screen sheet. There is no sidebar anywhere in the app.
  */
-export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator, runHint }: TopBarProps) {
+export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator, commands }: TopBarProps) {
   const narrow = useIsCompactNav()
   const [open, setOpen] = useState<ViewGroup | null>(null)
   const [sheet, setSheet] = useState(false)
@@ -429,8 +430,8 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
 
   return (
     <div className="sticky top-0 z-40 border-0 border-b border-solid border-line bg-bg">
-      <header ref={headerRef} data-testid="top-bar" className={`mx-auto flex h-14 ${PAGE_MAX} items-center gap-2 px-3 sm:px-4`}>
-        <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className={`mr-2 shrink-0 rounded-sm no-underline ${FOCUS}`}>
+      <header ref={headerRef} data-testid="top-bar" className={`mx-auto flex h-14 ${PAGE_MAX} items-center gap-2 px-3 sm:px-5`}>
+        <a href="#/home" aria-label="Omega Monte Carlo Lab, home" className={`mr-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full no-underline ${FOCUS}`}>
           <span className="hidden min-[640px]:inline">
             <Brand />
           </span>
@@ -440,7 +441,7 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
         </a>
         {!narrow && (
           <nav aria-label="Views" className="flex shrink-0 items-center gap-0.5">
-            {link('home', 'Home')}
+            {link('home', VIEW_BY_ID.home.label)}
             {MENU_GROUPS.map((g) => {
               const on = open === g
               return (
@@ -470,45 +471,23 @@ export function TopBar({ current, onHelp, onPalette, symbol, onSymbol, indicator
             {link('gallery', 'Gallery')}
           </nav>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2">
-          <SymbolPicker value={symbol} onChange={onSymbol} showChips={false} />
+        <div className="ml-auto flex min-w-0 items-center gap-2 [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:rounded-full [&_a]:min-h-11 [&_a]:min-w-11">
+          <CommandField value={symbol} onChange={onSymbol} commands={commands} onPalette={onPalette} />
           {indicator && (
             <span
               role="status"
               data-testid="job-indicator"
-              className="hidden h-8 items-center gap-1 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent min-[1100px]:inline-flex"
+              className="hidden h-8 shrink-0 items-center gap-1 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent min-[1100px]:inline-flex"
             >
               <Icon icon={LoaderCircle} size={14} className="animate-spin" />
               {indicator.label}
               {indicator.pct != null ? ` ${Math.round(indicator.pct)}%` : '...'}
             </span>
           )}
-          {runHint && <span className="hidden text-xs text-muted min-[1400px]:inline">Ctrl+Enter to run</span>}
-          <Button variant="secondary" size="md" onClick={onPalette} aria-label="Search commands" className="gap-2 text-ink-2 max-[1279px]:w-9 max-[1279px]:px-0">
-            <Icon icon={Search} size={16} />
-            <span className="hidden min-[1280px]:inline">Search</span>
-            <span className={`${KBD} hidden min-[1280px]:inline-flex`}>Ctrl K</span>
-          </Button>
-          <span className="hidden min-[1100px]:inline-flex">
-            <ApiHealth />
+          <span className="inline-flex min-[640px]:hidden">
+            <IconButton icon={Search} label="Search commands" tooltip={false} onClick={onPalette} />
           </span>
           <ThemeToggle />
-          <span className="hidden min-[1280px]:inline-flex">
-            <Tooltip content="Welcome">
-              <ButtonLink
-                href="#/intro"
-                data-testid="welcome-link"
-                aria-label="Welcome"
-                variant="ghost"
-                onPointerEnter={() => prefetchView('intro')}
-                onFocus={() => prefetchView('intro')}
-                aria-current={current === ('intro' as ViewId) ? 'page' : undefined}
-                className={`size-9 p-0 ${active === 'intro' ? 'text-accent' : ''}`}
-              >
-                <Icon icon={Sparkles} size={18} />
-              </ButtonLink>
-            </Tooltip>
-          </span>
           <span className="hidden min-[1100px]:inline-flex">
             <IconButton icon={CircleHelp} label="Keyboard shortcuts" tip="Keyboard shortcuts (?)" onClick={onHelp} />
           </span>

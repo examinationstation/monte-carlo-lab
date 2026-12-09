@@ -62,7 +62,7 @@ function PickCard({
           {...(ariaName ? { 'aria-label': ariaName } : { 'aria-labelledby': nameId })} aria-describedby={note ? noteId : undefined}
         />
         <span
-          className={`flex h-full min-w-0 items-center gap-3 rounded-lg border py-3 pl-3 pr-14 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus-ring)] ${
+          className={`flex h-full min-w-0 items-center gap-3 rounded-lg border py-3 pl-3 pr-[4.5rem] transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus-ring)] ${
             checked ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'
           } ${tone === 'off' ? 'opacity-60' : ''}`}
         >
@@ -71,7 +71,7 @@ function PickCard({
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span id={nameId} className="text-sm font-semibold" title={name}>{name}</span>
+              <span id={nameId} className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]" title={name}>{name}</span>
               {tags}
             </span>
             {note && <span id={noteId} className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]">{note}</span>}
@@ -84,7 +84,7 @@ function PickCard({
           </span>
         </span>
       </label>
-      {info && <span className="absolute right-9 top-1/2 -translate-y-1/2"><InfoTip text={info} label={`About ${name}`} /></span>}
+      {info && <span className="absolute right-10 top-1/2 -translate-y-1/2"><InfoTip text={info} label={`About ${name}`} /></span>}
     </div>
   )
 }
@@ -177,7 +177,7 @@ export function ForecastForm({ busy, onRun, onEstimate, showWarnings = true }: F
   const toggle = (list: string[], v: string, set: (l: string[]) => void) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
   const singleAsset = (engineList ?? []).filter((e) => !e.multi_asset)
   const groups = groupModels(modelList ?? [])
-  const cols = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))' }
+  const cols = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))' }
 
   return (
     <ControlCard

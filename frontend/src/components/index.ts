@@ -3,7 +3,7 @@ export { Skeleton, EmptyState, ErrorState, ProgressBar, JobProgress, Notice } fr
 export type { EmptyAction, JobProgressProps } from './Feedback'
 export { Segmented, Tabs, NumberField, Field, TextField, SelectField, CheckField, Switch, type SegmentedOption, type TabOption } from './Inputs'
 export { SliderField, type SliderFieldProps } from './Slider'
-export { WarningList } from './Display'
+export { WarningList, StatusDot, MetricTriplet, type StatusKind, type MetricTripletItem } from './Display'
 export { Card, type CardProps } from './Card'
 export { TableCard, LedgerTable, type TableCardProps, type LedgerRow } from './TableCard'
 export { ToastHost, toast } from './Toast'
@@ -30,4 +30,9 @@ export { useMediaQuery, useReducedMotion, useIsMobile, useIsCompactNav, useCount
 export { ApiHealth } from './ApiHealth'
 export {
   Reveal, RevealGroup, Section, SectionScope, useSections, Advanced, type SectionProps, type AdvancedProps,
+} from './motion'
+export {
+  MOTION, EASE, easeCss, useMotionPrefs, setMotionInTest, motionEnabledNow, CountUp, type CountUpProps, useAnimatedNumber, type AnimatedNumberOptions,
+  Stagger, StaggerItem, type StaggerProps, type StaggerItemProps, SkeletonFan, SkeletonStat, type SkeletonFanProps, type SkeletonStatProps,
+  ViewSwap, type ViewSwapProps, usePressable,
 } from './motion'

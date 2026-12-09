@@ -8,11 +8,20 @@ import { Card } from './Card'
 import { useChartGallery, type GalleryOriginProps } from './galleryCapture'
 import { useEscape } from './hooks'
 import { type LucideIcon } from './icons'
+import { ViewSwap } from './motion/ViewSwap'
 import { InfoTip } from './Tooltip'
 
 export interface ChartCardProps {
   title: string
   subtitle?: ReactNode
+  /** Second subtitle line (for example the fit window), under the subtitle. */
+  subtitleExtra?: ReactNode
+  /** Edge to edge below 768 px (.chart-bleed). */
+  bleed?: boolean
+  /** Short text under the chart, above the footer (for example how to interact with it). */
+  hint?: ReactNode
+  /** Cross fades the body when this key changes (ViewSwap keeps the card height). */
+  bodyKey?: string
   /** Plain-English "how to read this chart" tooltip next to the title. */
   info?: ReactNode
   /** Ignored since Wave 13 (no header icons). */
@@ -46,8 +55,8 @@ export interface ChartCardProps {
  * the figure is collected into the gallery (see `galleryOrigin`, `galleryTitle`, `collect`).
  */
 export function ChartCard({
-  title, subtitle, info, ariaLabel, summary, toolbar, isSample, height = 420, fullscreenable = true, footer, testId, galleryOrigin, galleryTitle,
-  collect = true, children,
+  title, subtitle, subtitleExtra, info, ariaLabel, summary, toolbar, isSample, height = 420, fullscreenable = true, footer, testId, galleryOrigin, galleryTitle,
+  collect = true, bleed = false, hint, bodyKey, children,
 }: ChartCardProps) {
   const [full, setFull] = useState(false)
   const slot = useRef<HTMLDivElement>(null)
@@ -117,7 +126,7 @@ export function ChartCard({
     <Card
       title={plainWords(title)}
       level={3}
-      subtitle={subtitle}
+      subtitle={subtitleExtra != null ? (<>{subtitle}<span className="mt-1 block">{subtitleExtra}</span></>) : subtitle}
       titleExtras={
         <>
           {info != null && <InfoTip text={info} label={`About ${plainWords(title)}`} />}
@@ -128,7 +137,7 @@ export function ChartCard({
       ariaLabel={ariaLabel ?? title}
       testId={testId}
       fullscreen={full}
-      className={full ? 'fixed inset-2 z-[60] m-0 flex flex-col overflow-auto' : 'h-full'}
+      className={`card-chart ${full ? 'fixed inset-2 z-[60] m-0 flex flex-col overflow-auto' : 'h-full'} ${bleed && !full ? 'chart-bleed' : ''}`}
       style={full ? { height: 'calc(100% - 16px)' } : undefined}
     >
       {summary && (
@@ -137,8 +146,15 @@ export function ChartCard({
         </p>
       )}
       <div ref={body} className="min-w-0" role={summary ? 'group' : undefined} aria-describedby={summary ? sumId : undefined} data-summary-id={summary ? sumId : undefined} data-chart-body>
-        {typeof children === 'function' ? children({ height: h, fullscreen: full }) : children}
+        {bodyKey != null ? (
+          <ViewSwap viewKey={bodyKey}>{typeof children === 'function' ? children({ height: h, fullscreen: full }) : children}</ViewSwap>
+        ) : typeof children === 'function' ? (
+          children({ height: h, fullscreen: full })
+        ) : (
+          children
+        )}
       </div>
+      {hint != null && <div className="mt-2 text-xs text-muted">{hint}</div>}
       {footer != null && <div className="mt-3 text-xs text-muted">{footer}</div>}
     </Card>
   )

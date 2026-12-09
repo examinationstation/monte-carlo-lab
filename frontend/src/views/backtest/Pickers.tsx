@@ -22,36 +22,39 @@ interface CardProps {
 
 function PickCard({ icon, title, short, blurb, selected, tabbable, badge, onSelect, onKeyDown, buttonRef, testId }: CardProps) {
   return (
-    <div className="relative min-w-0">
-    <button
-      ref={buttonRef}
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      tabIndex={tabbable ? 0 : -1}
-      data-testid={testId}
+    <div
       onClick={onSelect}
-      onKeyDown={onKeyDown}
-      className={`group flex h-full min-h-14 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border py-3 pl-3 pr-9 text-left transition-colors ${
+      className={`group flex h-full min-h-14 min-w-0 cursor-pointer items-center gap-1 rounded-lg border py-3 pl-3 pr-2 transition-colors ${
         selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'
       }`}
     >
-      <span className={`grid size-8 shrink-0 place-items-center rounded-md ${selected ? 'bg-surface text-accent' : 'bg-surface-2 text-muted'}`} aria-hidden="true">
-        <Icon icon={icon} size={15} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-x-2">
-          <span className="min-w-0 break-words text-sm font-semibold">{title}</span>
-          {badge}
+      <button
+        ref={buttonRef}
+        type="button"
+        role="radio"
+        aria-checked={selected}
+        tabIndex={tabbable ? 0 : -1}
+        data-testid={testId}
+        onClick={(e) => { e.stopPropagation(); onSelect() }}
+        onKeyDown={onKeyDown}
+        className="flex min-w-0 cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent p-0 text-left"
+      >
+        <span className={`grid size-8 shrink-0 place-items-center rounded-md ${selected ? 'bg-surface text-accent' : 'bg-surface-2 text-muted'}`} aria-hidden="true">
+          <Icon icon={icon} size={15} />
         </span>
-        {short && <span className="block text-xs text-muted">{short}</span>}
-      </span>
-    </button>
-    {blurb && (
-      <span className="absolute right-2 top-1/2 -translate-y-1/2">
-        <InfoTip text={blurb} label={`About ${title}`} />
-      </span>
-    )}
+        <span className="min-w-0">
+          <span className="flex min-w-0 items-center gap-x-2">
+            <span className="min-w-0 break-words text-sm font-semibold">{title}</span>
+            {badge}
+          </span>
+          {short && <span className="block text-xs text-muted">{short}</span>}
+        </span>
+      </button>
+      {blurb && (
+        <span className="shrink-0" onClick={(e) => e.stopPropagation()}>
+          <InfoTip text={blurb} label={`About ${title}`} />
+        </span>
+      )}
     </div>
   )
 }

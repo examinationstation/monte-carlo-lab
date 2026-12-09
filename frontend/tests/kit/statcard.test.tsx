@@ -1,11 +1,12 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { Gauge } from 'lucide-react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { StatCard, StatGrid, setCountUpInTest } from '../../src/components'
+import { StatCard, StatGrid, setCountUpInTest, setMotionInTest } from '../../src/components'
 
 afterEach(() => {
   cleanup()
   setCountUpInTest(false)
+  setMotionInTest(false)
   vi.useRealTimers()
 })
 
@@ -45,7 +46,7 @@ test('the value is large tabular text on the card surface; size lg is bigger', (
   expect(screen.getByText('12').className).toMatch(/\bnum\b/)
   expect(screen.getByText('12')).toHaveClass('text-lg')
   rerender(<StatCard label="Median" value={12} size="lg" />)
-  expect(screen.getByText('12')).toHaveClass('text-xl')
+  expect(screen.getByText('12')).toHaveClass('type-kpi')
 })
 
 test('format, unit, hint, help and icon are shown', () => {
@@ -79,9 +80,9 @@ test('count up is off in tests: a new value shows at once', () => {
   expect(screen.getByText('20')).toBeInTheDocument()
 })
 
-test('count up with the test override: first value at once, then a 300 ms tween from the previous value that reaches the target', async () => {
+test('count up with the motion override: first value at once, then a tween from the previous value that reaches the target', async () => {
   vi.useFakeTimers()
-  setCountUpInTest(true)
+  setMotionInTest(true)
   const fmt = (n: number) => String(Math.round(n))
   const { rerender } = render(<StatCard label="N" value={100} format={fmt} />)
   expect(screen.getByText('100')).toBeInTheDocument() // first value: no count from 0
@@ -100,7 +101,7 @@ test('count up with the test override: first value at once, then a 300 ms tween 
 
 test('countUp={false} never tweens, even with the override', async () => {
   vi.useFakeTimers()
-  setCountUpInTest(true)
+  setMotionInTest(true)
   const { rerender } = render(<StatCard label="N" value={1} countUp={false} />)
   rerender(<StatCard label="N" value={9} countUp={false} />)
   expect(screen.getByText('9')).toBeInTheDocument()
@@ -126,4 +127,38 @@ test('StatGrid is 2 columns below lg and `cols` from lg (never 3 plus 1)', () =>
 test('the info button is named About and the label', () => {
   render(<StatCard label="Sharpe" value={1} help="Return per unit of risk" />)
   expect(screen.getByRole('button', { name: 'About Sharpe' })).toBeInTheDocument()
+})
+
+test('meaning and context lines render; context sits after a divider', () => {
+  render(<StatCard label="VaR" value={-0.12} format={(n) => String(n)} meaning="The loss in a bad year" context="In 5 of 100 paths the loss is worse than this" />)
+  expect(tile()).toHaveTextContent('The loss in a bad year')
+  const ctx = screen.getByText('In 5 of 100 paths the loss is worse than this')
+  expect(ctx).toHaveClass('text-muted')
+  expect(ctx.className).toContain('border-t')
+})
+
+test('deltaChip renders the delta on a muted chip and keeps the sign colour', () => {
+  render(<StatCard label="Median" value={5} delta={0.082} deltaFormat={(n) => `${(n * 100).toFixed(1)}%`} deltaChip />)
+  const d = screen.getByText('+8.2%')
+  expect(d).toHaveClass('bg-surface-2')
+  expect(d).toHaveClass('text-gain')
+})
+
+test('the count up ends on the exact formatted value (motion override on, fake timers)', async () => {
+  vi.useFakeTimers()
+  setMotionInTest(true)
+  const fmt = (n: number) => n.toFixed(2)
+  const { rerender } = render(<StatCard label="N" value={1.5} format={fmt} />)
+  rerender(<StatCard label="N" value={2.5} format={fmt} />)
+  await act(async () => {
+    vi.advanceTimersByTime(1000)
+  })
+  expect(screen.getByText('2.50')).toBeInTheDocument()
+})
+
+test('lg uses the display size class and no Tailwind size above xl', () => {
+  render(<StatCard label="Median" value={824.99} size="lg" />)
+  const v = screen.getByText('824.99')
+  expect(v).toHaveClass('type-kpi')
+  expect(v.className).not.toMatch(/text-(2xl|3xl|xl)/)
 })

@@ -6,9 +6,9 @@ export interface ThemeTokens {
   text: string
   /** text-2: secondary text */
   textDim: string
-  /** accent: slate blue */
+  /** accent: muted bronze (Observatory) */
   accent: string
-  /** c1..c8 categorical palette: slate blue (the accent), teal, green, amber, grey blue, red, sand, slate grey. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
+  /** c1..c8 categorical palette: the bronze accent, a muted teal, green, amber, grey blue, red, sand, warm grey. The index meaning is stable: c3 good, c4 caution, c5 neutral blue, c6 bad. */
   c: string[]
   /** horizontal gridlines (= border) */
   grid: string
@@ -38,26 +38,26 @@ export interface ThemeTokens {
 /** ThemeTokens with every optional field present. */
 export type FullTokens = Required<ThemeTokens>
 
-// Fallbacks only used when a CSS variable is missing (e.g. tests / SSR). They mirror the dark tokens of docs/design-system.md.
+// Fallbacks only used when a CSS variable is missing (e.g. tests / SSR). They mirror the Observatory dark tokens of docs/design-system.md.
 /** Fully transparent (the one colour literal outside the fallbacks; it is not a colour choice). */
 const CLEAR = 'rgba(0,0,0,0)'
 
 const FALLBACK: Omit<FullTokens, 'mode' | 'grid'> = {
-  bg: '#0e0f11',
-  surface: '#16181b',
-  surface2: '#1d2024',
-  border: '#2a2e33',
-  borderStrong: '#3a3f46',
-  text: '#ecedef',
-  textDim: '#bac0c8',
-  text3: '#969ca6',
-  accent: '#7aa7cf',
-  accentSoft: '#1b2733',
-  gain: '#4cb386',
-  loss: '#e07a72',
-  warning: '#e3a24a',
-  c: ['#7aa7cf', '#5fb3c6', '#4cb386', '#e3a24a', '#9db4cc', '#e07a72', '#bfa987', '#969ca6'],
-  bandAlpha: { tail: 0.08, outer: 0.16, inner: 0.41 },
+  bg: '#0f0e0c',
+  surface: '#151412',
+  surface2: '#222019',
+  border: '#2e2b26',
+  borderStrong: '#433f38',
+  text: '#f1ece2',
+  textDim: '#c4bdb0',
+  text3: '#9a9387',
+  accent: '#b8995f',
+  accentSoft: '#2a2418',
+  gain: '#4cb86e',
+  loss: '#e5646e',
+  warning: '#e6b43c',
+  c: ['#b8995f', '#7fa6a8', '#4cb86e', '#e6b43c', '#a3b1bf', '#e5646e', '#c9b99b', '#9a9387'],
+  bandAlpha: { tail: 0.12, outer: 0.22, inner: 0.3 },
   pathAlpha: 0.18,
   histAlpha: { bar: 0.75, below: 0.75, above: 0.8 },
   fontSans: '"IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif',
@@ -173,7 +173,7 @@ export function sequentialScale(tokens: ThemeTokens = readThemeTokens()): [numbe
   return [[0, t.surface2], [0.5, lerpColor(t.surface2, t.accent, 0.5)], [1, t.accent]]
 }
 
-/** Diverging scale through a neutral: low is loss red, the middle surface-2, high the accent blue (readable for red green colour blindness). */
+/** Diverging scale through a neutral: low is loss red, the middle surface-2, high the bronze accent (readable for red green colour blindness). */
 export function divergingScale(tokens: ThemeTokens = readThemeTokens()): [number, string][] {
   const t = fullTokens(tokens)
   return [[0, t.loss], [0.5, t.surface2], [1, t.accent]]
@@ -275,7 +275,7 @@ export function plotBaseLayout(tokens: ThemeTokens = readThemeTokens()) {
 
 /**
  * Increments whenever the `data-theme` attribute on <html> changes. Put the returned
- * number in a render effect's deps so charts recolour on theme toggle.
+ * number in a render effect's deps so charts recolour on theme change.
  */
 export function useThemeVersion(): number {
   const [version, setVersion] = useState(0)
@@ -288,11 +288,61 @@ export function useThemeVersion(): number {
   return version
 }
 
-/** Theme tokens that refresh when the theme toggles (use in render; plain `readThemeTokens()` is fine inside builders). */
+/** Theme tokens that refresh when the theme changes (use in render; plain `readThemeTokens()` is fine inside builders). */
 export function useThemeTokens(): FullTokens {
   const v = useThemeVersion()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => readThemeTokens(), [v])
+}
+
+let fillGradientOverride: boolean | null = null
+
+/** Test hook: force `supportsFillGradient()` on or off (null restores detection). */
+export function setFillGradientSupport(v: boolean | null): void {
+  fillGradientOverride = v
+  if (v === null) fillGradientDetected = null
+}
+
+/** Whether the bundled Plotly can draw `fillgradient` on filled scatter traces (true from Plotly 2.31; ours is 4.x). */
+export function supportsFillGradient(): boolean {
+  if (fillGradientOverride !== null) return fillGradientOverride
+  if (fillGradientDetected !== null) return fillGradientDetected
+  fillGradientDetected = detectFillGradient() // PlotSchema.get() is expensive: detect once
+  return fillGradientDetected
+}
+
+let fillGradientDetected: boolean | null = null
+
+function detectFillGradient(): boolean {
+  try {
+    const g = globalThis as { Plotly?: { PlotSchema?: { get?: () => { traces?: { scatter?: { attributes?: Record<string, unknown> } } } } } }
+    const attrs = g.Plotly?.PlotSchema?.get?.()?.traces?.scatter?.attributes
+    if (attrs) return 'fillgradient' in attrs
+  } catch {
+    /* fall through: the bundled build supports it */
+  }
+  return true
+}
+
+export interface BandFill {
+  fillcolor: string
+  fillgradient?: { type: 'vertical'; colorscale: [number, string][] }
+}
+
+/**
+ * Fill of a fan band at the given level. The flat colour is the accent at the level alpha (design-system 5.3). Where
+ * Plotly supports it, a vertical `fillgradient` adds depth: the band is at full alpha at the top edge and 70% of it at
+ * the bottom edge, so it never exceeds the alpha the contrast tests measure. The gradient is a Plotly attribute, not CSS.
+ */
+export function bandFill(tokens: ThemeTokens, level: 'tail' | 'outer' | 'inner'): BandFill {
+  const t = fullTokens(tokens)
+  const a = t.bandAlpha[level]
+  const flat = withAlpha(t.accent, a)
+  if (!supportsFillGradient()) return { fillcolor: flat }
+  return {
+    fillcolor: flat,
+    fillgradient: { type: 'vertical', colorscale: [[0, withAlpha(t.accent, a * 0.7)], [1, withAlpha(t.accent, a)]] },
+  }
 }
 
 function luminance(c: string): number {

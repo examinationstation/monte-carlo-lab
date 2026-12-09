@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { buildFanFigure, datesToMs, drawIndices } from '../../src/charts/sim'
+import { PATHS_CLOUD_POINTS, PATHS_DRAWN_MAX } from '../../src/charts/sim/fanFigure'
 import { readThemeTokens } from '../../src/charts/plotTheme'
 
 /** 500 display paths by 2,521 steps (a 10 year horizon): about 1.26 million points. */
@@ -34,7 +35,9 @@ test('building the Paths figure for 500 paths by 2521 steps takes under 50 ms an
     const fig = buildFanFigure(input, { webgl: true, tokens, mode: 'paths', ms })
     const dt = performance.now() - t0
     // keep the work observable so it cannot be optimised away
-    expect(fig.data[fig.geometry.pathTrace].x).toHaveLength(PATHS * drawIndices(STEPS).length + PATHS - 1)
+    // The cloud draws at most PATHS_DRAWN_MAX paths of PATHS_CLOUD_POINTS points each.
+    const drawn = Math.min(PATHS, PATHS_DRAWN_MAX)
+    expect(fig.data[fig.geometry.pathTrace].x).toHaveLength(drawn * drawIndices(STEPS, PATHS_CLOUD_POINTS).length + drawn - 1)
     return dt
   }
   run() // warm up
@@ -42,4 +45,25 @@ test('building the Paths figure for 500 paths by 2521 steps takes under 50 ms an
   const median = times[2]
   process.stdout.write(`PERF paths figure ${PATHS}x${STEPS}: median ${median.toFixed(1)} ms (runs ${times.map((t) => t.toFixed(1)).join(', ')})\n`)
   expect(median).toBeLessThan(50)
+})
+
+test('Paths figure with a selection and with a compare overlay stays under 60 ms (median of 5 runs)', () => {
+  const input = bigInput()
+  const tokens = readThemeTokens()
+  const ms = datesToMs(input.futureDates)
+  const selected = Array.from({ length: 80 }, (_, i) => i * 3)
+  const compare = { label: 'Saved', futureDates: input.futureDates, p05: input.quantiles.p05, p50: input.quantiles.p50, p95: input.quantiles.p95, scaled: false }
+  for (const [name, extra] of [['selected', { selected }], ['compare', { compare }], ['both', { selected, compare }]] as const) {
+    const run = () => {
+      const t0 = performance.now()
+      const fig = buildFanFigure({ ...input, ...extra }, { webgl: true, tokens, mode: 'paths', ms })
+      const dt = performance.now() - t0
+      expect(fig.data.length).toBeGreaterThan(8)
+      return dt
+    }
+    run()
+    const times = Array.from({ length: 5 }, run).sort((a, b) => a - b)
+    process.stdout.write(`PERF paths figure ${name}: median ${times[2].toFixed(1)} ms\n`)
+    expect(times[2]).toBeLessThan(60)
+  }
 })

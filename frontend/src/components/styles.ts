@@ -7,10 +7,19 @@ export const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 foc
 /** Colour changes only: no translate, no scale. */
 export const MOTION = 'transition-colors duration-(--dur-fast) ease-(--ease-out)'
 
+/**
+ * Press feel for buttons, chips and segmented options: `.pressable` (theme.css) scales to 0.98 on :active and springs back.
+ * It carries its own transitions, so do not combine it with a transition-* utility on the same element.
+ */
+export const PRESS = 'pressable'
+
+/** 44 px hit area on coarse pointers (touch), defined in theme.css. */
+export const TOUCH_HIT = 'touch-hit'
+
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
-const BTN_BASE = `inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border text-sm font-medium no-underline ${MOTION} ${FOCUS} disabled:cursor-not-allowed disabled:opacity-45`
+const BTN_BASE = `inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border text-sm font-medium no-underline ${PRESS} ${TOUCH_HIT} ${FOCUS} disabled:cursor-not-allowed disabled:opacity-45`
 
 const BTN_VARIANT: Record<ButtonVariant, string> = {
   primary: 'border-transparent bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-hover',

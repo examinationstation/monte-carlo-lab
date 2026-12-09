@@ -1,19 +1,20 @@
-import { expect, test } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, expect, test } from 'vitest'
 import {
   categorical, crosshairX, dashFor, divergingScale, fanColors, fullTokens, histColors, hoverLabel, parseColor, plotBaseLayout,
-  readThemeTokens, sequentialScale,
+  readThemeTokens, sequentialScale, bandFill, setFillGradientSupport, supportsFillGradient, useThemeVersion,
 } from '../../src/charts/plotTheme'
 
 const t = fullTokens({ mode: 'dark' } as never)
 
-test('readThemeTokens falls back to the Plain Ledger dark tokens when no CSS is loaded', () => {
+test('readThemeTokens falls back to the Observatory dark tokens when no CSS is loaded', () => {
   const r = readThemeTokens()
-  expect(r.bg).toBe('#0e0f11')
-  expect(r.accent).toBe('#7aa7cf')
-  expect(r.text).toBe('#ecedef')
+  expect(r.bg).toBe('#0f0e0c')
+  expect(r.accent).toBe('#b8995f')
+  expect(r.text).toBe('#f1ece2')
   expect(r.grid).toBe(r.border)
   expect(r.c).toHaveLength(8)
-  expect(r.bandAlpha).toEqual({ tail: 0.08, outer: 0.16, inner: 0.41 })
+  expect(r.bandAlpha).toEqual({ tail: 0.12, outer: 0.22, inner: 0.3 })
   expect(r.fontSans).toContain('IBM Plex Sans')
   expect(r.fontMono).toContain('IBM Plex Mono')
 })
@@ -52,9 +53,9 @@ test('fanColors: one hue (the accent) at stepped alpha, as rgba strings', () => 
     const p = parseColor(f[k])!
     expect(p.slice(0, 3)).toEqual(a.slice(0, 3))
   }
-  expect(parseColor(f.tail)![3]).toBeCloseTo(0.08, 3)
-  expect(parseColor(f.outer)![3]).toBeCloseTo(0.16, 3)
-  expect(parseColor(f.inner)![3]).toBeCloseTo(0.41, 3)
+  expect(parseColor(f.tail)![3]).toBeCloseTo(0.12, 3)
+  expect(parseColor(f.outer)![3]).toBeCloseTo(0.22, 3)
+  expect(parseColor(f.inner)![3]).toBeCloseTo(0.3, 3)
   expect(parseColor(f.median)![3]).toBe(1)
   expect(parseColor(f.path)![3]).toBeCloseTo(0.18, 3)
   expect(Object.keys(f).sort()).toEqual(['history', 'inner', 'mean', 'median', 'outer', 'path', 'pathHover', 'start', 'stop', 'tail', 'target'].sort())
@@ -86,4 +87,51 @@ test('categorical wraps after eight and dashFor cycles four dashes', () => {
   expect(categorical(t, 0)).toBe(t.c[0])
   expect(categorical(t, 9)).toBe(t.c[1])
   expect([0, 1, 2, 3, 4].map(dashFor)).toEqual(['solid', 'dot', 'dash', 'longdash', 'solid'])
+})
+
+afterEach(() => setFillGradientSupport(null))
+
+test('bandFill: flat accent fill at the level alpha, plus a vertical fillgradient that never exceeds that alpha', () => {
+  const a = parseColor(t.accent)!
+  for (const level of ['tail', 'outer', 'inner'] as const) {
+    const alpha = t.bandAlpha[level]
+    const f = bandFill(t, level)
+    expect(parseColor(f.fillcolor)!.slice(0, 3)).toEqual(a.slice(0, 3))
+    expect(parseColor(f.fillcolor)![3]).toBeCloseTo(alpha, 3)
+    expect(f.fillgradient?.type).toBe('vertical')
+    const stops = f.fillgradient!.colorscale
+    expect(stops.map((s) => s[0])).toEqual([0, 1])
+    const alphas = stops.map((s) => parseColor(s[1])![3])
+    expect(Math.max(...alphas)).toBeLessThanOrEqual(alpha + 0.001)
+    expect(Math.min(...alphas)).toBeLessThan(alpha)
+    for (const s of stops) expect(parseColor(s[1])!.slice(0, 3)).toEqual(a.slice(0, 3))
+  }
+})
+
+test('bandFill returns the flat fill only when fillgradient is unsupported', () => {
+  setFillGradientSupport(false)
+  expect(supportsFillGradient()).toBe(false)
+  const f = bandFill(t, 'outer')
+  expect(f.fillgradient).toBeUndefined()
+  expect(parseColor(f.fillcolor)![3]).toBeCloseTo(0.22, 3)
+  setFillGradientSupport(true)
+  expect(bandFill(t, 'outer').fillgradient).toBeDefined()
+})
+
+test('supportsFillGradient is true for the bundled Plotly when nothing is forced', () => {
+  expect(supportsFillGradient()).toBe(true)
+})
+
+test('useThemeVersion bumps when data-theme changes, and not for other attributes', async () => {
+  const { result } = renderHook(() => useThemeVersion())
+  const v0 = result.current
+  const wait = () => new Promise((r) => setTimeout(r, 0))
+  await act(async () => { document.documentElement.setAttribute('data-theme', 'light'); await wait() })
+  const v1 = result.current
+  expect(v1).toBeGreaterThan(v0)
+  const v2 = v1
+  await act(async () => { document.documentElement.setAttribute('data-other', 'x'); await wait() })
+  expect(result.current).toBe(v2)
+  document.documentElement.removeAttribute('data-theme')
+  document.documentElement.removeAttribute('data-other')
 })

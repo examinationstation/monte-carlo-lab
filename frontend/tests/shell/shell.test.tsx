@@ -52,8 +52,8 @@ test('the top bar has no sidebar: Home and Gallery links, four group dropdowns, 
   render(<App />)
   const nav = screen.getByRole('navigation', { name: 'Views' })
   expect(document.getElementById('app-sidebar')).toBeNull()
-  expect(within(nav).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Home', 'Gallery'])
-  expect(within(nav).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  expect(within(nav).getAllByRole('link').map((l) => l.textContent?.trim())).toEqual(['Dashboard', 'Gallery'])
+  expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
   for (const g of ['Simulate', 'Predict', 'Strategy', 'Workspace']) {
     const b = within(nav).getByRole('button', { name: g })
     expect(b).toHaveAttribute('aria-expanded', 'false')
@@ -129,13 +129,13 @@ test('Alt+digit keeps the pre-redesign mapping (Alt+4 forecast, Alt+5 backtest, 
 test('? opens the shortcut dialog, Escape closes it; ignored while typing', async () => {
   render(<App />)
   await screen.findByTestId('home-root', {}, { timeout: 15000 })
-  const ticker = screen.getByLabelText('Ticker')
+  const ticker = screen.getByLabelText('Search symbol')
   fireEvent.keyDown(ticker, { key: '?' })
   expect(screen.queryByRole('dialog')).toBeNull()
 
   fireEvent.keyDown(window, { key: '?' })
   const dlg = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
-  expect(within(dlg).getByText(/Ctrl\+Enter/)).toBeInTheDocument()
+  expect(within(dlg).getByText('Alt+1 to Alt+0')).toBeInTheDocument()
   expect(within(dlg).getByText('Ctrl+K')).toBeInTheDocument()
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -208,7 +208,7 @@ test('palette can switch the theme', async () => {
 test('the top-bar ticker picker sets the shared symbol (Enter commits) and remembers it as recent', async () => {
   const { useSimStore } = await import('../../src/state/simStore')
   render(<App />)
-  const ticker = screen.getByLabelText('Ticker')
+  const ticker = screen.getByLabelText('Search symbol')
   fireEvent.focus(ticker)
   fireEvent.change(ticker, { target: { value: 'msft' } })
   fireEvent.keyDown(ticker, { key: 'Enter' })

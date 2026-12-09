@@ -1,7 +1,7 @@
 import { Info, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Icon, type LucideIcon } from './icons'
-import { FOCUS, MOTION } from './styles'
+import { FOCUS, PRESS, TOUCH_HIT } from './styles'
 
 /** Tones: neutral, accent, gain, loss and warning. */
 export type Tone = 'neutral' | 'accent' | 'gain' | 'loss' | 'warning'
@@ -47,9 +47,13 @@ export function SampleBadge({ className = '' }: { className?: string }) {
 /** The "Research only" chip every page header carries (the title attribute holds the full notice; the footer repeats it on every page). */
 export function AdviceChip() {
   return (
-    <Badge tone="neutral" icon={Info} wrap title="Research and education only. Not investment advice. This lab never places trades.">
+    <span
+      title="Research and education only. Not investment advice. This lab never places trades."
+      className="chip-outline inline-flex max-w-full items-center gap-1"
+    >
+      <Icon icon={Info} size={12} />
       Research only
-    </Badge>
+    </span>
   )
 }
 
@@ -74,7 +78,7 @@ export function Chip({
       {children}
     </>
   )
-  const base = `inline-flex h-7 items-center gap-1 rounded-sm border px-2 text-xs font-medium ${MOTION} ${FOCUS} ${mono ? 'font-mono' : ''}`
+  const base = `inline-flex h-7 items-center gap-1 rounded-sm border px-2 text-xs font-medium ${PRESS} ${TOUCH_HIT} ${FOCUS} ${mono ? 'font-mono' : ''}`
   const look = selected ? 'border-transparent bg-accent-soft text-accent' : 'border-control bg-transparent text-ink-2 hover:bg-surface-2 hover:text-ink'
   return (
     <span className="inline-flex items-center">
@@ -86,7 +90,7 @@ export function Chip({
         <span title={title} className={`${base} ${look} ${onRemove ? 'rounded-r-none border-r-0' : ''}`}>{body}</span>
       )}
       {onRemove && (
-        <button type="button" aria-label={removeLabel} onClick={onRemove} className={`inline-grid h-7 cursor-pointer place-items-center rounded-sm rounded-l-none border px-2 ${MOTION} ${FOCUS} ${look}`}>
+        <button type="button" aria-label={removeLabel} onClick={onRemove} className={`inline-grid h-7 cursor-pointer place-items-center rounded-sm rounded-l-none border px-2 ${PRESS} ${TOUCH_HIT} ${FOCUS} ${look}`}>
           <Icon icon={X} size={12} />
         </button>
       )}

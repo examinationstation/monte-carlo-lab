@@ -373,7 +373,7 @@ export default function CompareView() {
           <NumberField label="Paths per engine" value={nPaths} onChange={setNPaths} min={1} max={100000} step="any" help="How many random futures each engine draws. More paths means smoother tail estimates but a longer wait." />
         </FormSection>
 
-        <FormSection title="Engines" icon={GitCompare} help={`Pick ${MIN_ENGINES} to ${MAX_ENGINES} models. Engines for several assets, such as the copula, are not offered here.`} min={150}>
+        <FormSection title="Engines" icon={GitCompare} help={`Pick ${MIN_ENGINES} to ${MAX_ENGINES} models. Engines for several assets, such as the copula, are not offered here.`} min={230}>
           {enginesErr ? (
             <ErrorState title="Could not load engines" detail={friendlyError(enginesErr)} />
           ) : engines == null ? (
@@ -384,9 +384,12 @@ export default function CompareView() {
             engines.map((e) => {
               const on = selected.includes(e.name)
               return (
-                <div key={e.name} className={`flex min-w-0 items-center gap-2 overflow-hidden rounded-md border px-3 py-2 [&>div:last-child]:min-w-0 [&_label]:truncate ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface-2'}`}>
+                <div key={e.name} className={`flex min-w-0 items-center gap-2 rounded-md border px-3 py-2 [&>div:last-of-type]:min-w-0 [&_label]:whitespace-normal [&_label]:break-words ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface-2'}`}>
                   <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: familyColor(modelFamily(e.name), tokens) }} />
-                  <CheckField label={engineName(e.name)} checked={on} disabled={!on && selected.length >= MAX_ENGINES} onChange={() => toggle(e.name)} title={e.description ? plainWords(e.description) : undefined} />
+                  <div className="grid min-w-0 gap-0.5">
+                    <CheckField label={engineName(e.name)} checked={on} disabled={!on && selected.length >= MAX_ENGINES} onChange={() => toggle(e.name)} title={e.description ? plainWords(e.description) : undefined} />
+                    <span aria-hidden="true" className="eyebrow pl-6">{modelFamily(e.name)}</span>
+                  </div>
                 </div>
               )
             })

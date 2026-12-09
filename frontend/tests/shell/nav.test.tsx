@@ -130,14 +130,14 @@ test('arrow keys: Down on a trigger enters the panel, arrows move between cards 
   expect(document.activeElement).toBe(cards[0]) // wraps
   fireEvent.keyDown(cards[0], { key: 'ArrowLeft' })
   expect(document.activeElement).toBe(cards[4])
-  // Escape, then left and right between the top level items (Home, Simulate, Predict, Strategy, Workspace, Gallery)
+  // Escape, then left and right between the top level items (Dashboard, Simulate, Predict, Strategy, Workspace, Gallery)
   fireEvent.keyDown(cards[4], { key: 'Escape' })
   expect(document.activeElement).toBe(t)
   fireEvent.keyDown(t, { key: 'ArrowRight' })
   expect(document.activeElement).toBe(trigger('Predict'))
   fireEvent.keyDown(trigger('Predict'), { key: 'ArrowLeft' })
   fireEvent.keyDown(t, { key: 'ArrowLeft' })
-  expect(document.activeElement).toBe(bar().getByRole('link', { name: 'Home' }))
+  expect(document.activeElement).toBe(bar().getByRole('link', { name: 'Dashboard' }))
 })
 
 test('the bar lists exactly Home, Gallery and the four menu groups, and the active pill follows the current view', () => {
@@ -150,9 +150,9 @@ test('the bar lists exactly Home, Gallery and the four menu groups, and the acti
   expect(screen.getByTestId('nav-pill').closest('button')).toHaveTextContent('Predict')
 })
 
-test('the bar carries the ticker picker, the palette button, the theme switch and the help button', () => {
+test('the bar carries the command field, the palette button, the theme switch and the help button', () => {
   render(<TopBar {...props} />)
-  expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
+  expect(screen.getByLabelText('Search symbol')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Search commands' }))
   expect(props.onPalette).toHaveBeenCalled()
   expect(screen.getByRole('button', { name: 'Toggle theme' })).toBeInTheDocument()

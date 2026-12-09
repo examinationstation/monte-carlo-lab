@@ -163,7 +163,7 @@ describe('wave helpers', () => {
     expect(waveProgress(waves)).toEqual({ done: 2, total: 3 })
   })
 
-  test('the console shows log rows de-emphasised and the count excludes them', async () => {
+  test('the console hides log rows and the count excludes them', async () => {
     getSpy.mockResolvedValue({
       ...INFO,
       waves: [
@@ -175,10 +175,8 @@ describe('wave helpers', () => {
     render(<ConsoleView />)
     await screen.findByRole('table', { name: 'Wave status from the project plan' })
     expect(screen.getByTestId('wave-progress')).toHaveTextContent('1 of 2 waves done')
-    const log = screen.getByTestId('log-row')
-    expect(log).toHaveTextContent('2 (log)')
-    expect(log.style.opacity).toBe('')
-    expect(log.className).toContain('text-ink-2')
+    expect(screen.queryByTestId('log-row')).toBeNull()
+    expect(screen.queryByText('2 (log)')).toBeNull()
     expect(screen.getAllByTestId('wave-row')).toHaveLength(2)
   })
 

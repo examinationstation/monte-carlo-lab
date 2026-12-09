@@ -31,7 +31,7 @@ export const VIEW_GROUPS: readonly ViewGroup[] = ['Overview', 'Simulate', 'Predi
 /** Navigation order. */
 export const VIEWS: readonly ViewMeta[] = [
   {
-    id: 'home', label: 'Home', title: 'Omega Monte Carlo Lab', icon: House, group: 'Overview',
+    id: 'home', label: 'Dashboard', title: 'Dashboard', icon: House, group: 'Overview',
     blurb: 'A live look at the lab.',
     question: 'Simulate and test ideas honestly.',
   },

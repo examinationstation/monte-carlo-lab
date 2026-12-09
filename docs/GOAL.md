@@ -52,3 +52,14 @@ Done when:
 - Performance: building the Paths figure for 500 paths by 2521 steps takes under 50 ms in vitest, and the Paths view first paints within 1.5 s of the response at 100,000 paths and horizon 2520 (measured in Playwright, recorded in `docs/verify/`).
 
 Out of scope: any change to the backend, the engines, the API schema or the simulation math.
+
+## Wave 14 goal (2026-12-08): appeal review and UI round 2
+
+Done when all of these hold, on branch `wave14-appeal-revamp` (never main):
+- `docs/appeal-review.md` holds blind persona scorecards (8 categories, 1 to 10, one-line on-screen reason each) for our site and 6 reference sites, before and after, plus the top 10 fixes ranked by appeal impact.
+- Every top 10 fix and every Phase 2 item in the user's Wave 14 spec is done or listed as unfinished with a reason.
+- The new version beats the old one in every category, and matches or beats the competitor average on first impression, colour, simplicity and interactivity.
+- Same-seed regression (`frontend/scripts/wave13/regression.mjs --compare docs/verify/wave13-baseline.json`) still matches. No file under `backend/` changes.
+- tsc, lint (0 errors), vitest, build, Playwright e2e (incl. new interaction specs and edge cases 0/1/10,000+ paths, 0 vol, invalid input), perf spec, zero console errors, clean `npm ci` worktree all pass.
+- Before and after screenshots, a short recording of key interactions, and a short report in `docs/verify/wave14.md`.
+Out of scope: simulation maths, API, backend.
