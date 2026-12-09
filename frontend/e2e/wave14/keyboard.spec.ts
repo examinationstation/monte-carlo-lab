@@ -1,8 +1,5 @@
 import { test, expect, sim, openSim, openAndRun, expectResult, chartBox, viewToggle, runKeys, FAST } from './_helpers'
 
-// A shared dev stack (Vite HMR reloads and a single backend worker used by other builders) can interrupt a run: retry.
-test.describe.configure({ retries: 2 })
-
 test('keyboard only: run, toggle view, select a histogram bar, zoom and reset', async ({ page, posts }) => {
   await openSim(page, FAST)
   await page.locator('body').click({ position: { x: 3, y: 400 } })

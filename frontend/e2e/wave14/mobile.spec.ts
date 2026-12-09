@@ -1,8 +1,5 @@
 import { test, expect, sim, openSim, openAndRun, runKeys, expectResult, FAST } from './_helpers'
 
-// A shared dev stack (Vite HMR reloads and a single backend worker used by other builders) can interrupt a run: retry.
-test.describe.configure({ retries: 2 })
-
 test.use({ viewport: { width: 390, height: 844 } })
 
 test.describe('mobile 390 px', () => {
@@ -19,6 +16,9 @@ test.describe('mobile 390 px', () => {
     // The first run moves to the results; the choice is then left alone.
     await expect(sw.getByRole('radio', { name: 'Results' })).toBeChecked()
     await expect(sim(page).getByTestId('sim-inputs')).toBeHidden()
+    // The summary only shows on the Inputs tab (Wave 14e): the results tab has the verdict and chart instead.
+    await expect(sim(page).getByTestId('result-summary')).toHaveCount(0)
+    await sw.getByRole('radio', { name: 'Inputs' }).click()
     const summary = sim(page).getByTestId('result-summary')
     await expect(summary).toBeVisible()
     await expect(summary).toContainText('Median end price')
@@ -29,6 +29,8 @@ test.describe('mobile 390 px', () => {
     await expect(summary).toBeInViewport()
     await page.evaluate(() => window.scrollTo(0, 0))
     await expect(summary).toBeInViewport()
+    await summary.getByRole('button').click()
+    await expect(sw.getByRole('radio', { name: 'Results' })).toBeChecked()
 
     // Chart is at least 300 px tall.
     const chart = sim(page).getByTestId('sim-chart').getByRole('group', { name: /Simulation chart/ })
@@ -66,8 +68,7 @@ test.describe('mobile 390 px', () => {
     await expect(sim(page).getByTestId('sim-chart')).toBeVisible()
   })
 
-  // APP BUG (minor, a11y target size): the brand/home link is 24 px wide at 390 px (compact brand mark, min-h-11 but no min width), TopBar.tsx.
-  test.fail('every top bar control is at least 44 px', async ({ page }) => {
+  test('every top bar control is at least 44 px', async ({ page }) => {
     await openSim(page, FAST)
     const small = await page.getByTestId('top-bar').evaluate((bar) =>
       [...bar.querySelectorAll('a, button, input, [role="button"], [role="link"]')]

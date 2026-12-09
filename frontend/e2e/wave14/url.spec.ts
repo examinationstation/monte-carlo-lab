@@ -1,8 +1,5 @@
 import { test, expect, sim, openSim, openAndRun, runKeys, expectResult, FAST } from './_helpers'
 
-// A shared dev stack (Vite HMR reloads and a single backend worker used by other builders) can interrupt a run: retry.
-test.describe.configure({ retries: 2 })
-
 test.describe('URL state', () => {
   test('a link fills the fields and the request body matches', async ({ page, posts }) => {
     await openSim(page, 's=SPY&h=504&n=20000&seed=7&src=sample')
@@ -63,7 +60,7 @@ test.describe('URL state', () => {
 
   // APP BUG (dev only): useUrlSync starts the run=1 run from an effect; under React StrictMode (main.tsx) the effect pair
   // aborts that run and never restarts it, so the page sits on "Running simulation" with no POST. Repro: open #/simulate?run=1&src=sample.
-  test.fail('run=1 runs once and is stripped from the address', async ({ page, posts }) => {
+  test('run=1 runs once and is stripped from the address', async ({ page, posts }) => {
     await openSim(page, `${FAST}&run=1`)
     await expectResult(page, 15_000)
     expect(posts).toHaveLength(1)

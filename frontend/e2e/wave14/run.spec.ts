@@ -1,8 +1,5 @@
 import { test, expect, sim, openSim, openAndRun, runKeys, expectResult, expectNoBadNumbers, openAdvanced, viewToggle, traceTypes, FAST } from './_helpers'
 
-// A shared dev stack (Vite HMR reloads and a single backend worker used by other builders) can interrupt a run: retry.
-test.describe.configure({ retries: 2 })
-
 const nth = (s: string) => Number(s.replace(/[^0-9.\-]/g, ''))
 
 test.describe('run choreography', () => {
@@ -23,10 +20,10 @@ test.describe('run choreography', () => {
 
     const verdict = await sim(page).getByTestId('verdict').innerText()
     const cards = await sim(page).getByTestId('stat-card').allInnerTexts()
-    const chance = cards.find((c) => c.startsWith('Chance of a gain'))!
+    const chance = cards.find((c) => /^chance of a gain/i.test(c))!
     const pUpCard = Math.round(nth(chance.split('\n')[1]))
     expect(verdict).toContain(`In ${pUpCard} of 100`)
-    const median = cards.find((c) => c.startsWith('Median end price'))!.split('\n')[1]
+    const median = cards.find((c) => /^median end price/i.test(c))!.split('\n')[1]
     expect(verdict).toContain(`Median end price ${median}`)
     await expectNoBadNumbers(page)
   })

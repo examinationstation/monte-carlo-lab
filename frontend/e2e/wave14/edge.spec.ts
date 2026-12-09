@@ -1,8 +1,5 @@
 import { test, expect, sim, openSim, openAndRun, runKeys, expectResult, expectNoBadNumbers, openAdvanced, viewToggle, traceTypes, FAST } from './_helpers'
 
-// A shared dev stack (Vite HMR reloads and a single backend worker used by other builders) can interrupt a run: retry.
-test.describe.configure({ retries: 2 })
-
 const field = (page: import('@playwright/test').Page, id: string) => sim(page).getByTestId(id).getByRole('spinbutton')
 const noSubFloor = (posts: Record<string, any>[]) => expect(posts.filter((p) => p.n_paths < 1000)).toEqual([])
 

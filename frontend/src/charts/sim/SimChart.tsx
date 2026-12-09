@@ -38,7 +38,14 @@ interface Track {
   /** The previous run's quantiles when this run morphs from them, else null. */
   from: Quantiles | null
   done: boolean
+  /** When this run arrived (performance.now()). */
+  at: number
 }
+
+/** A run that lands sooner than this after the previous one (a live slider drag) swaps in without the morph: each morph
+ * frame restyles the whole figure, and back to back morphs kept the main thread busy for most of a drag. */
+export const MORPH_MIN_GAP_MS = 1000
+const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
 /** The draw in is skipped when the figure draws more points than this (it would only delay the first paint). */
 const DRAW_IN_MAX_POINTS = 600_000
@@ -89,10 +96,11 @@ export function SimChart(props: SimChartProps) {
   const n = futureDates.length
 
   // Run to run morph: a rerun with the same number of steps draws the previous bands first, then tweens them to the new.
-  const [track, setTrack] = useState<Track>(() => ({ runId, q: quantiles, n, from: null, done: true }))
+  const [track, setTrack] = useState<Track>(() => ({ runId, q: quantiles, n, from: null, done: true, at: clock() }))
   if (track.runId !== runId) {
-    const morph = motionOn && !heavy && hasData && track.n === n && Object.keys(track.q).length > 0
-    setTrack({ runId, q: quantiles, n, from: morph ? track.q : null, done: !morph })
+    const at = clock()
+    const morph = motionOn && !heavy && hasData && track.n === n && Object.keys(track.q).length > 0 && at - track.at >= MORPH_MIN_GAP_MS
+    setTrack({ runId, q: quantiles, n, from: morph ? track.q : null, done: !morph, at })
   } else if (track.done && track.q !== quantiles) {
     setTrack({ ...track, q: quantiles, n })
   }

@@ -135,31 +135,28 @@ test.describe('disclaimer on every view', () => {
 })
 
 test.describe('shell behaviour', () => {
-  test('a first visit to the bare URL lands on the intro, and the next visit lands on Home', async ({ page }) => {
+  test('a first visit to the bare URL lands on the Dashboard (the intro is no longer a first visit gate)', async ({ page }) => {
     await backendReady(page)
-    await page.goto('/')
-    await expect(page.locator('[data-view="intro"]')).toBeVisible()
-    // The intro records the visit in an effect after it paints: wait for that before leaving the page.
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('omega-intro-seen'))).toBe('1')
-    await page.goto('about:blank')
+    await page.addInitScript(() => localStorage.removeItem('omega-intro-seen'))
     await page.goto('/')
     await expect(page.locator('[data-view="home"]')).toBeVisible()
+    await expect(page.locator('[data-view="intro"]')).toHaveCount(0)
   })
 
-  test('the default view is Home', async ({ page }) => {
+  test('the default view is the Dashboard', async ({ page }) => {
     await backendReady(page)
     await page.addInitScript(() => localStorage.setItem('omega-intro-seen', '1'))
     await page.goto('/')
     await expect(page.locator('[data-view="home"]')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Home', exact: true }).first()).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('link', { name: 'Dashboard', exact: true }).first()).toHaveAttribute('aria-current', 'page')
   })
 
-  test('the top bar has Home and Gallery links and four group dropdowns; old hash routes still work', async ({ page }) => {
+  test('the top bar has Dashboard and Gallery links and four group dropdowns; old hash routes still work', async ({ page }) => {
     await backendReady(page)
     await page.setViewportSize({ width: 1440, height: HEIGHT })
     await page.goto('/#/home')
     const nav = page.getByRole('navigation', { name: 'Views' })
-    for (const name of ['Home', 'Gallery']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
+    for (const name of ['Dashboard', 'Gallery']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
     for (const name of ['Simulate', 'Predict', 'Strategy', 'Workspace']) await expect(nav.getByRole('button', { name, exact: true })).toBeVisible()
     // Each dropdown lists its views with their full names.
     const expected: Record<string, string[]> = {
@@ -624,35 +621,36 @@ test.describe('real-pixel text contrast on glass (1440x900, animations off for a
  * for the Wave 14 base (harbor) palette (measured 2026-12-08 in this spec's own computation, 2 dp); every WCAG requirement in the
  * last column is unchanged and still enforced. The docs/design-system.md section 1.8 table still lists the Wave 13 numbers.
  */
+// Wave 14e: re-measured from the live page after the Observatory tokens (docs/design-system.md 1.8 still lists older values; the requirement column is unchanged).
 const PAIRS_1_8: [string, string, number, number, number][] = [
-  ['--text-1', '--bg', 15.09, 16.31, 4.5],
-  ['--text-1', '--surface', 16.3, 14.93, 4.5],
-  ['--text-2', '--surface', 9.29, 10.19, 4.5],
-  ['--text-2', '--surface-2', 7.91, 8.81, 4.5],
-  ['--text-3', '--bg', 6.06, 7.66, 4.5],
-  ['--text-3', '--surface', 6.55, 7.01, 4.5],
-  ['--text-3', '--surface-2', 5.58, 6.06, 4.5],
-  ['--accent', '--surface', 5.62, 7.08, 4.5],
-  ['--accent', '--bg', 5.2, 7.74, 4.5],
-  ['--accent', '--accent-soft', 4.92, 6.39, 4.5],
-  ['--on-accent', '--accent', 5.91, 7.74, 4.5],
-  ['--on-accent', '--accent-hover', 8.27, 9.55, 4.5],
-  ['--gain', '--surface', 5.1, 6.73, 4.5],
-  ['--gain', '--bg', 4.72, 7.35, 4.5],
-  ['--loss', '--surface', 5.57, 5.77, 4.5],
-  ['--loss', '--bg', 5.16, 6.31, 4.5],
-  ['--warning', '--surface', 5.29, 7.65, 4.5],
-  ['--warning', '--bg', 4.9, 8.35, 4.5],
-  ['--gain', '--gain-soft', 4.57, 6.18, 4.5],
-  ['--loss', '--loss-soft', 4.89, 5.6, 4.5],
-  ['--warning', '--warning-soft', 4.84, 7.02, 4.5],
-  ['--control-border', '--surface', 3.72, 4.28, 3],
-  ['--control-border', '--bg', 3.44, 4.67, 3],
-  ['--accent', '--surface', 5.62, 7.08, 3],
-  ['--c2', '--surface', 6.2, 7.02, 3],
-  ['--c5', '--surface', 4.25, 7.89, 3],
-  ['--c7', '--surface', 4.88, 7.75, 3],
-  ['--c8', '--surface', 6.55, 7.01, 3],
+  ['--text-1', '--bg', 15.27, 16.39, 4.5],
+  ['--text-1', '--surface', 16.51, 15.64, 4.5],
+  ['--text-2', '--surface', 9.72, 9.87, 4.5],
+  ['--text-2', '--surface-2', 8.29, 8.73, 4.5],
+  ['--text-3', '--bg', 6.17, 6.34, 4.5],
+  ['--text-3', '--surface', 6.67, 6.05, 4.5],
+  ['--text-3', '--surface-2', 5.68, 5.35, 4.5],
+  ['--accent', '--surface', 5.86, 6.8, 4.5],
+  ['--accent', '--bg', 5.42, 7.13, 4.5],
+  ['--accent', '--accent-soft', 4.97, 5.69, 4.5],
+  ['--on-accent', '--accent', 6.27, 6.84, 4.5],
+  ['--on-accent', '--accent-hover', 8.83, 8.88, 4.5],
+  ['--gain', '--surface', 5.01, 7.35, 4.5],
+  ['--gain', '--bg', 4.63, 7.71, 4.5],
+  ['--loss', '--surface', 5.68, 5.59, 4.5],
+  ['--loss', '--bg', 5.26, 5.86, 4.5],
+  ['--warning', '--surface', 5.41, 9.61, 4.5],
+  ['--warning', '--bg', 5, 10.07, 4.5],
+  ['--gain', '--gain-soft', 4.52, 6.53, 4.5],
+  ['--loss', '--loss-soft', 4.97, 5.17, 4.5],
+  ['--warning', '--warning-soft', 4.92, 8.2, 4.5],
+  ['--control-border', '--surface', 3.91, 4.14, 3],
+  ['--control-border', '--bg', 3.61, 4.34, 3],
+  ['--accent', '--surface', 5.86, 6.8, 3],
+  ['--c2', '--surface', 5.55, 6.95, 3],
+  ['--c5', '--surface', 4.98, 8.41, 3],
+  ['--c7', '--surface', 4.8, 9.55, 3],
+  ['--c8', '--surface', 6.67, 6.05, 3],
 ]
 
 test.describe('design system 1.8: measured token contrast in the live page', () => {

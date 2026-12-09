@@ -3,13 +3,14 @@ import { ArrowRight, FlaskConical, GitCompare, History, Layers, TrendingUp, Wayp
 import type { DataSeries, RunSummary, SimResult } from '../../api/client'
 import { asHist, OutcomeHistogram, percentilePrice, SimChart } from '../../charts/sim'
 import { AdviceChip } from '../../components/Badge'
-import { ButtonLink, CountUp, Icon, SampleBadge, SkeletonFan, Stagger, StaggerItem, useIsMobile } from '../../components'
+import { ButtonLink, CountUp, Icon, SampleBadge, Segmented, SkeletonFan, Stagger, StaggerItem, useIsMobile } from '../../components'
 import { fmtInt, fmtPct, fmtPrice } from '../../lib/format'
 import { engineName, fmtDate, modelName, plainWords, runKindName } from '../../lib/words'
 import { methodLabel as historyMethodLabel } from '../history/summary'
+import { verdictText } from '../simulate/verdict'
 import { freshness, maxDrawdown, realisedVol, rollingVol, sparkPaths, summariseVol, trailingReturn, type VolSummary } from './metrics'
 import {
-  useAssetData, useEngineCatalogue, useHealth, useHeroSim, useModelCatalogue, useRunList, useStrategies, WATCHLIST,
+  HORIZONS, useAssetData, useEngineCatalogue, useHealth, useHeroSim, useModelCatalogue, useRunList, useStrategies, WATCHLIST, type HorizonValue,
 } from './queries'
 import { Dot, EYEBROW, Panel, PanelError, PanelSkeleton, Triplet, type DotTone } from './ui'
 
@@ -54,41 +55,17 @@ function assetMetrics(d: DataSeries | undefined) {
   }
 }
 
-function Headline({ symbol }: { symbol: string }) {
+/** Latest run and model status. Inside the headline on desktop; its own panel lower down on phones so the chart comes first. */
+function LabStatus({ inPanel = false }: { inPanel?: boolean }) {
   const health = useHealth()
   const runs = useRunList()
   const engines = useEngineCatalogue()
   const models = useModelCatalogue()
-  const data = useAssetData(symbol)
   const latest = runs.data?.[0]
   const apiOk = health.data?.status === 'ok'
-  const info = data.data?.info
   const modelCount = Array.isArray(models.data) ? models.data.filter((m) => m.available !== false).length : null
   return (
-    <Panel label="Overview" testId="dash-headline" className="gap-4">
-      <p className={`${EYEBROW} flex items-center gap-2`}>
-        {health.isPending ? <Dot tone="idle" label="Checking API" /> : <Dot tone={apiOk ? 'ok' : 'bad'} label={apiOk ? 'API online' : 'API offline'} />}
-        {health.isPending ? 'Checking' : apiOk ? 'Live data' : 'Offline'}
-      </p>
-      <h1 className="type-display m-0 text-ink">
-        {symbol} Path <span className="dim">Fan</span>
-      </h1>
-      <div className="flex flex-wrap gap-2" data-testid="dash-chips">
-        {info ? (
-          <>
-            <span className="chip-outline">Daily bars</span>
-            <span className="chip-outline">Source {plainWords(info.source)}</span>
-            {info.is_sample && <SampleBadge />}
-          </>
-        ) : null}
-        <AdviceChip />
-      </div>
-      <p className="m-0 text-sm text-ink-2">Thousands of simulated price paths from the last ten years of data. A scenario, not a forecast.</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <ButtonLink href="#/simulate?run=1" variant="primary" icon={Waypoints}>Run simulation</ButtonLink>
-        <a href="#/intro" data-testid="tour-link" className="inline-flex min-h-8 items-center rounded-md px-2 text-sm text-ink-2 hover:text-accent">New here? Take the tour</a>
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-line pt-3" data-testid="dash-status">
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 ${inPanel ? '' : 'border-t border-line pt-3'}`} data-testid="dash-status">
         <div>
           <p className={EYEBROW}>Latest run</p>
           {runs.isPending ? (
@@ -118,6 +95,39 @@ function Headline({ symbol }: { symbol: string }) {
           </ul>
         </div>
       </div>
+  )
+}
+
+function Headline({ symbol, horizon, stacked }: { symbol: string; horizon: number; stacked: boolean }) {
+  const health = useHealth()
+  const data = useAssetData(symbol)
+  const apiOk = health.data?.status === 'ok'
+  const info = data.data?.info
+  return (
+    <Panel label="Overview" testId="dash-headline" className="gap-4">
+      <p className={`${EYEBROW} flex items-center gap-2`}>
+        {health.isPending ? <Dot tone="idle" label="Checking API" /> : <Dot tone={apiOk ? 'ok' : 'bad'} label={apiOk ? 'API online' : 'API offline'} />}
+        {health.isPending ? 'Checking' : apiOk ? 'Live data' : 'Offline'}
+      </p>
+      <h1 className="type-display m-0 text-ink">
+        {symbol} Path <span className="dim">Fan</span>
+      </h1>
+      <div className="flex flex-wrap gap-2" data-testid="dash-chips">
+        {info ? (
+          <>
+            <span className="chip-outline">Daily bars</span>
+            <span className="chip-outline">Source {plainWords(info.source)}</span>
+            {info.is_sample && <SampleBadge />}
+          </>
+        ) : null}
+        <AdviceChip />
+      </div>
+      <p className="m-0 text-sm text-ink-2">Thousands of simulated price paths from the last ten years of data. A scenario, not a forecast.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <ButtonLink href={`#/simulate?s=${encodeURIComponent(symbol)}&h=${horizon}&run=1`} variant="primary" icon={Waypoints}>Run simulation</ButtonLink>
+        <a href="#/intro" data-testid="tour-link" className="inline-flex min-h-8 items-center rounded-md px-2 text-sm text-ink-2 hover:text-accent">New here? Take the tour</a>
+      </div>
+      {!stacked && <LabStatus />}
     </Panel>
   )
 }
@@ -147,8 +157,8 @@ function Metrics({ symbol }: { symbol: string }) {
   )
 }
 
-function Hero({ symbol, onSymbol }: { symbol: string; onSymbol: (s: string) => void }) {
-  const sim = useHeroSim(symbol)
+function Hero({ symbol, onSymbol, horizon, onHorizon }: { symbol: string; onSymbol: (s: string) => void; horizon: number; onHorizon: (h: number) => void }) {
+  const sim = useHeroSim(symbol, horizon)
   const mobile = useIsMobile()
   const r = sim.data
   const fan = useMemo(
@@ -200,6 +210,21 @@ function Hero({ symbol, onSymbol }: { symbol: string; onSymbol: (s: string) => v
         </div>
       }
     >
+      <div className="flex flex-col gap-2" data-testid="hero-try">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted">Look ahead</span>
+          <Segmented<HorizonValue>
+            size="sm"
+            label="Look ahead"
+            options={[...HORIZONS]}
+            value={String(horizon) as HorizonValue}
+            onChange={(v) => onHorizon(Number(v))}
+          />
+        </div>
+        <p className="m-0 min-h-12 max-w-[70ch] text-base text-ink" data-testid="hero-verdict" aria-live="polite">
+          {r && !sim.isPending && !sim.isError ? verdictText(r) : sim.isError ? '' : `Simulating ${symbol}...`}
+        </p>
+      </div>
       <div ref={slot} className={`relative min-w-0 ${mobile ? '' : 'min-h-80 flex-1'}`}>
         <div className={mobile ? '' : 'absolute inset-0'}>
           {sim.isPending ? (
@@ -282,8 +307,8 @@ function Featured() {
   )
 }
 
-function Distribution({ symbol }: { symbol: string }) {
-  const sim = useHeroSim(symbol)
+function Distribution({ symbol, horizon }: { symbol: string; horizon: number }) {
+  const sim = useHeroSim(symbol, horizon)
   const mobile = useIsMobile()
   const r: SimResult | undefined = sim.data
   const hist = r ? asHist(r.terminal_hist) : null
@@ -393,16 +418,19 @@ function Telemetry({ symbol }: { symbol: string }) {
 /** Dashboard (#/home): the lab at a glance. Every number comes from an API response or a pure function over one (metrics.ts). */
 export default function HomeView() {
   const [symbol, setSymbol] = useState<string>(WATCHLIST[0])
-  // Mobile order is source order: headline, hero, metrics, watchlist, then the rest. lg places panels on the 3 column grid.
+  const [horizon, setHorizon] = useState(252)
+  const stacked = useIsMobile()
+  // Mobile order is source order: headline, hero, metrics, watchlist, then the rest (lab status moves below the watchlist on phones). lg places panels on the 3 column grid.
   return (
     <Stagger testId="home-root" className="panel-grid min-w-0 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)_minmax(0,21rem)]">
-      <StaggerItem className="lg:col-start-1 lg:row-start-1"><Headline symbol={symbol} /></StaggerItem>
-      <StaggerItem className="lg:col-start-2 lg:row-span-2 lg:row-start-1"><Hero symbol={symbol} onSymbol={setSymbol} /></StaggerItem>
+      <StaggerItem className="lg:col-start-1 lg:row-start-1"><Headline symbol={symbol} horizon={horizon} stacked={stacked} /></StaggerItem>
+      <StaggerItem className="lg:col-start-2 lg:row-span-2 lg:row-start-1"><Hero symbol={symbol} onSymbol={setSymbol} horizon={horizon} onHorizon={setHorizon} /></StaggerItem>
       <StaggerItem className="lg:col-start-1 lg:row-start-2"><Metrics symbol={symbol} /></StaggerItem>
       <StaggerItem className="lg:col-start-3 lg:row-start-1"><Watchlist symbol={symbol} onPick={setSymbol} /></StaggerItem>
+      {stacked && <StaggerItem><Panel title="Lab status" testId="dash-lab-status"><LabStatus inPanel /></Panel></StaggerItem>}
       <StaggerItem className="lg:col-start-3 lg:row-start-2"><Featured /></StaggerItem>
       <StaggerItem className="lg:col-start-1 lg:row-start-3"><Explore /></StaggerItem>
-      <StaggerItem className="lg:col-start-2 lg:row-start-3"><Distribution symbol={symbol} /></StaggerItem>
+      <StaggerItem className="lg:col-start-2 lg:row-start-3"><Distribution symbol={symbol} horizon={horizon} /></StaggerItem>
       <StaggerItem className="lg:col-start-3 lg:row-start-3"><Telemetry symbol={symbol} /></StaggerItem>
     </Stagger>
   )

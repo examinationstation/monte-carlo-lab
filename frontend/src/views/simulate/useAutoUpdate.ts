@@ -7,8 +7,8 @@ import { BIG_CELLS, type SimRun } from '../useSimulate'
 /** Quiet time after the last committed change before a re run starts. */
 export const AUTO_UPDATE_MS = 400
 
-/** Quiet time after the last live change (a slider drag) before a re run starts. */
-export const LIVE_UPDATE_MS = 250
+/** Spacing of live runs during a slider drag. Each result redraws the chart (a 150 to 330 ms main thread task at 10,000 x 252), so runs are kept at least 700 ms apart to hold the frame rate. */
+export const LIVE_UPDATE_MS = 700
 
 /** Live updates only run for requests up to this many cells (10,000 paths by 252 days). Larger runs stay commit only. */
 export const LIVE_CELLS = 2_520_000
@@ -48,7 +48,7 @@ const requestKey = () => JSON.stringify(useSimStore.getState().toRequest())
 /**
  * Auto update: `onCommit` (called after a committed input change, never while typing) re runs the simulation
  * 400 ms after the last commit: a background run in flight is cancelled first, then `sim.run()` is called, the same path as the Run
- * button. `onLive` (called on every change of a slider drag) does the same 250 ms after the last change, but only when
+ * button. `onLive` (called on every change of a slider drag) does the same at most every LIVE_UPDATE_MS, but only when
  * the request is at most LIVE_CELLS; it returns whether the live path is active so the caller can write the live value to
  * the store. It never runs before the first result, never when automatic updates are off or the replay is a snapshot, and
  * never for a run that would go to the background; then `stale` is true and the form shows "Inputs changed, run to update".

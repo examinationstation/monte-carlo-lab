@@ -48,7 +48,7 @@ function SimSkeleton() {
   )
 }
 
-/** The verdict line. It fades in last of the run choreography (after the draw in and the count up have begun). */
+/** The verdict line. On the first result it fades in last of the run choreography (after the draw in and the count up have begun). */
 function Verdict({ text }: { text: string }) {
   const { enabled } = useMotionPrefs()
   const [shown, setShown] = useState(!enabled)
@@ -271,7 +271,8 @@ function Result({ r, stale }: { r: SimResult; stale: boolean }) {
         {`Simulation finished. Median end price ${fmtPrice(medianEnd)}. Chance of a gain ${fmtProb(s.p_up)}.`}
       </p>
 
-      <Verdict key={`verdict-${r.run_id}`} text={verdictText(r)} />
+      {/* Not keyed by run: the fade plays on the first result only, and later runs (a live drag) update the text in place. */}
+      <Verdict text={verdictText(r)} />
 
       <div className={`grid min-w-0 gap-4 ${xl && viewMode !== 'hist' ? 'xl:grid-cols-[minmax(0,1fr)_300px]' : ''}`}>
         <ChartCard

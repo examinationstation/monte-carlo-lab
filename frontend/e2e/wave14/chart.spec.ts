@@ -2,9 +2,6 @@ import { test, expect, sim, openAndRun, chartBox, viewToggle, runKeys, rectOf } 
 import type { Page } from '@playwright/test'
 import fs from 'node:fs'
 
-// A shared dev stack (Vite HMR reloads and a single backend worker used by other builders) can interrupt a run: retry.
-test.describe.configure({ retries: 2 })
-
 async function hoverChart(page: Page, fx = 0.6, fy = 0.5) {
   const b = await rectOf(chartBox(page))
   await page.mouse.move(b.x + b.width * fx, b.y + b.height * fy)
@@ -37,7 +34,8 @@ test.describe('chart interactions', () => {
       found = (await sim(page).getByTestId('path-highlight').count()) > 0
     }
     expect(found, 'a path-highlight polyline appears while hovering a path').toBe(true)
-    await expect(sim(page).getByTestId('chart-tooltip')).toContainText(/About the \d+(st|nd|rd|th) percentile/)
+    // A path outside every band reads "Above the 99th" or "Below the 1st" percentile (readout.ts).
+    await expect(sim(page).getByTestId('chart-tooltip')).toContainText(/(About|Above|Below) the \d+(st|nd|rd|th) percentile at this date/)
   })
 
   test('drag zoom, Reset zoom button, double click and keyboard 0 reset', async ({ page }) => {
@@ -102,7 +100,7 @@ test.describe('histogram selection', () => {
 
   // APP BUG: Ctrl+Enter is documented as "run from anywhere", but with the histogram focused its Enter handler
   // (OutcomeHistogram onKeyDown) selects a bar instead and the run never starts.
-  test.fail('Ctrl+Enter runs while the histogram has focus', async ({ page, posts }) => {
+  test('Ctrl+Enter runs while the histogram has focus', async ({ page, posts }) => {
     await openAndRun(page)
     await viewToggle(page).getByRole('radio', { name: 'Histogram', exact: true }).click()
     await sim(page).getByTestId('outcome-histogram-main').focus()
@@ -155,7 +153,7 @@ test.describe('export', () => {
   test('CSV download has dates and quantile columns', async ({ page }) => {
     await openAndRun(page)
     await sim(page).getByRole('button', { name: 'Export' }).click()
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Table as CSV' }).click()])
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Table as CSV' }).click()])
     expect(dl.suggestedFilename()).toMatch(/\.csv$/)
     const text = fs.readFileSync((await dl.path())!, 'utf8')
     const lines = text.trim().split(/\r?\n/)
@@ -170,7 +168,7 @@ test.describe('export', () => {
     await openAndRun(page)
     await page.waitForTimeout(900)
     await sim(page).getByRole('button', { name: 'Export' }).click()
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('menuitem', { name: 'Chart as PNG' }).click()])
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('button', { name: 'Chart as PNG' }).click()])
     expect(dl.suggestedFilename()).toMatch(/\.png$/)
   })
 })

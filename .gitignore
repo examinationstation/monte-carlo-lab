@@ -26,3 +26,6 @@ frontend/dist-snapshot/
 
 # third-party reference screenshots for the appeal review (not ours to redistribute)
 docs/screens/wave14/refs/
+
+# Wave 14 demo recording frames (about 25 MB); rebuild with frontend/scripts/wave14/record.mjs
+docs/screens/wave14/demo/

@@ -125,4 +125,41 @@ These are planned alongside the top 10.
 
 ## After scorecard
 
-To be added at the end of Wave 14, using the same personas, scorecard and blinding, with old and new versions shown as separate letters.
+Same four personas, same 8 categories, same 1 to 10 scale. Each reviewer got a fresh folder with new random letters A to H: the six competitors, the old version (Wave 13) and the new version (Wave 14). Nobody was told which letter was which. Reports: `docs/review/wave14-appeal-after-r1.md` to `-r4.md`.
+
+### Round 1 (Observatory restyle and research dashboard)
+
+| Site | First impression | Colour | Simplicity | Interactivity | Motion | Polish | Credibility | Mobile | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| Ours, new | 8.5 | 8.5 | 7.0 | 8.0 | 7.0 | 8.0 | 8.2 | 7.8 | 7.88 |
+| Ours, old | 6.5 | 6.8 | 7.8 | 7.5 | 6.2 | 6.8 | 7.5 | 7.2 | 7.03 |
+| Competitor average | 6.6 | 5.9 | 4.7 | 5.8 | 5.8 | 8.1 | 6.9 | 6.4 | 6.28 |
+| Best competitor | 8.2 | 7.0 | 8.0 | 8.8 | 7.2 | 9.2 | 8.5 | 8.0 | |
+
+The new version lost on Simplicity (7.0 against 7.8). All four reviewers gave the same reason. The old opener let you try two sliders on the home page. The new dashboard only offered a button, and on phones the status rows pushed the chart below the fold.
+
+### Fix between rounds
+
+- The dashboard hero gained a "Look ahead" control (3 months, 1 year, 3 years). Choosing one re-runs the real simulation (GBM, 10,000 paths, seed 42) over that horizon.
+- The plain English verdict ("In 77 of 100 simulated paths SPY ends higher after 1 year...") now sits above the chart, using the same `verdictText` as the simulator.
+- "Run simulation" carries the symbol and horizon into the simulator, which then shows the same numbers.
+- On phones, "Latest run" and "Model status" move to their own panel below the watchlist, so the first screen is the button, the control, the verdict and the chart.
+
+### Round 2 (same reviewers re-scored only the updated letter; earlier scores were not changed)
+
+| Site | First impression | Colour | Simplicity | Interactivity | Motion | Polish | Credibility | Mobile | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| **Ours, new** | **8.5** | **8.5** | **8.0** | **8.2** | **7.0** | **8.0** | **8.2** | **8.0** | **8.06** |
+| Ours, old | 6.5 | 6.8 | 7.8 | 7.5 | 6.2 | 6.8 | 7.5 | 7.2 | 7.03 |
+| Competitor average | 6.6 | 5.9 | 4.7 | 5.8 | 5.8 | 8.1 | 6.9 | 6.4 | 6.28 |
+| Best competitor | 8.2 | 7.0 | 8.0 | 8.8 | 7.2 | 9.2 | 8.5 | 8.0 | |
+
+Per reviewer, new version, round 2: r1 9 9 8 9 7 8 8 8; r2 9 8 8 8 7 8 9 8; r3 8 8 8 8 7 8 8 8; r4 8 9 8 8 7 8 8 8.
+
+**Result against the goal**
+- New beats old in every category (smallest margin: Simplicity, +0.2; largest: First impression, +2.0).
+- New beats the competitor average on appeal (First impression +1.9, Colour +2.6), Simplicity (+3.3) and Interactivity (+2.4).
+- New has the highest mean of the 8 sites (8.06; the best competitor is 7.00).
+- Still behind: Polish against the marketing sites (8.0 against 9.2). Motion (7.0) is only inferred from stills, so reviewers held it at 7. Interactivity is still below the best charting terminal (8.2 against 8.8).
+
+**Limits of round 2:** the reviewers knew one letter had been updated, which may bias them toward a change. Two of the four also raised no score beyond Simplicity, and one held Mobile at 8 because the chart labels are small on phones.

@@ -14,6 +14,7 @@ vi.mock('plotly.js-dist-min', () => {
 
 import { setMotionInTest } from '../../src/components/motion'
 import { SimChart } from '../../src/charts/sim'
+import { MORPH_MIN_GAP_MS } from '../../src/charts/sim/SimChart'
 import { fixture } from '../sim/helpers'
 
 const BOX = { w: 800, h: 420 }
@@ -196,6 +197,20 @@ describe('morph between runs', () => {
   }
   const yRestyles = () => mocks.restyle.mock.calls.filter((c) => (c as unknown[])[1] && 'y' in ((c as unknown[])[1] as object))
 
+  test('a run that lands within MORPH_MIN_GAP_MS of the previous one (a live drag) swaps in without a morph', async () => {
+    setMotionInTest(true)
+    rafClock()
+    const { rerender } = render(<SimChart {...props()} />)
+    await flush()
+    const reacts = mocks.react.mock.calls.length
+    rerender(<SimChart {...props({ runId: 'run-2', quantiles: quantiles(1.1) })} />)
+    await flush()
+    await flush(400)
+    await flush()
+    expect(yRestyles()).toHaveLength(0)
+    expect(mocks.react.mock.calls.length).toBe(reacts + 1)
+  })
+
   test('a rerun with the same steps restyles the band traces (y only) and redraws once at the end', async () => {
     setMotionInTest(true)
     rafClock()
@@ -203,7 +218,11 @@ describe('morph between runs', () => {
     await flush()
     expect(yRestyles()).toHaveLength(0)
     const reacts = mocks.react.mock.calls.length
+    // the next run lands well after the first (a run in quick succession swaps without a morph; see the next test)
+    const now = performance.now()
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(now + MORPH_MIN_GAP_MS + 1)
     rerender(<SimChart {...props({ runId: 'run-2', quantiles: quantiles(1.1) })} />)
+    clock.mockRestore()
     await flush() // the old bands draw, the tween arms at the end of this act
     await flush(400) // the frames run
     await flush() // the final redraw

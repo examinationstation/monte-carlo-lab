@@ -93,7 +93,7 @@ export function pct(a: number[], p: number): number {
 /** Scroll a locator fully into the viewport and return its box (mouse coordinates must be inside the viewport). */
 export async function rectOf(loc: Locator) {
   await loc.scrollIntoViewIfNeeded()
-  await loc.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await loc.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })) // instant: the app scrolls smoothly, and a box read mid-scroll misses the target
   const b = await loc.boundingBox()
   if (!b) throw new Error('no box')
   return b

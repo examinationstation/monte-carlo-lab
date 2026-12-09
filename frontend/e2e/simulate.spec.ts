@@ -248,7 +248,7 @@ test('the Run button starts a second run after a result', async ({ page }) => {
 // APP BUG (Wave 14c): Ctrl+Enter is documented to run from anywhere, but Slider.tsx (number field) and SymbolPicker.tsx call
 // preventDefault on every Enter keydown, Ctrl+Enter included, and state/shortcuts.ts ignores defaultPrevented events.
 // Repro: edit Number of paths, press Enter, then Ctrl+Enter: no request is sent. Remove test.fail when fixed.
-test.fail('Ctrl+Enter runs the simulation while a number field has focus (app bug: Enter handler swallows it)', async ({ page }) => {
+test('Ctrl+Enter runs the simulation while a number field has focus (app bug: Enter handler swallows it)', async ({ page }) => {
   test.setTimeout(30_000)
   await page.goto('/#/simulate')
   const field = sim(page).getByRole('spinbutton', { name: 'Number of paths', exact: true })

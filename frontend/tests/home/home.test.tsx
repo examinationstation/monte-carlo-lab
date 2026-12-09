@@ -119,6 +119,18 @@ describe('Dashboard (home view)', () => {
     expect(screen.queryByText('SAMPLE')).toBeNull()
   })
 
+  it('shows the plain English verdict and re-simulates over the chosen look-ahead, carried into the Run simulation link', async () => {
+    setup()
+    mount()
+    await waitFor(() => expect(screen.getByTestId('hero-verdict')).toHaveTextContent('In 63 of 100 simulated paths SPY ends higher after 1 year.'))
+    fireEvent.click(screen.getByRole('radio', { name: '3 months' }))
+    await waitFor(() => {
+      const bodies = fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/simulate')).map((c) => JSON.parse(String((c[1] as RequestInit).body)))
+      expect(bodies.map((b) => b.horizon_days)).toContain(63)
+    })
+    expect(screen.getByRole('link', { name: 'Run simulation' })).toHaveAttribute('href', '#/simulate?s=SPY&h=63&run=1')
+  })
+
   it('labels SAMPLE data wherever it is shown', async () => {
     setup({ sample: true })
     mount()
@@ -130,7 +142,7 @@ describe('Dashboard (home view)', () => {
     setup()
     mount()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Run simulation' })).toHaveAttribute('href', '#/simulate?run=1')
+    expect(screen.getByRole('link', { name: 'Run simulation' })).toHaveAttribute('href', '#/simulate?s=SPY&h=252&run=1')
     expect(screen.getByTestId('tour-link')).toHaveAttribute('href', '#/intro')
     const latest = await screen.findByTestId('latest-run')
     expect(latest).toHaveTextContent('SPY')

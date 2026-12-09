@@ -8,7 +8,7 @@ import {
 } from './screens/_helpers'
 
 const LABELS: Record<ViewId, string> = {
-  home: 'Home', simulate: 'Path Fan', distribution: 'Distribution', compare: 'Engine Compare', forecast: 'Forecast Lab', backtest: 'Backtest Studio',
+  home: 'Dashboard', simulate: 'Path Fan', distribution: 'Distribution', compare: 'Engine Compare', forecast: 'Forecast Lab', backtest: 'Backtest Studio',
   optimiser: 'Optimiser', regime: 'Regime', convergence: 'Convergence', gallery: 'Gallery', history: 'Run History', console: 'Console',
 }
 
@@ -57,7 +57,7 @@ test('view intro: loads by hash, heading and illustration label visible, no cons
   await expect(page.locator('[data-view]')).toHaveCount(1)
 })
 
-test('the bare URL lands on Home', async ({ page }) => {
+test('the bare URL lands on the Dashboard', async ({ page }) => {
   await backendReady(page)
   await page.goto('/')
   await expect(view(page, 'home')).toBeVisible()
@@ -70,7 +70,7 @@ test('every view loads by nav click', async ({ page }) => {
     await expect(view(page, id)).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`#/${id}$`))
   }
-  await navTo(page, 'home', 'Home')
+  await navTo(page, 'home', 'Dashboard')
   await expect(view(page, 'home')).toBeVisible()
 })
 

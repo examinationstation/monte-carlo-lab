@@ -73,6 +73,8 @@ test('(b) slider drag with live re-run', async ({ page }) => {
   await openAndRun(page, 's=SPY&src=sample&n=10000&h=252&seed=7')
   await page.waitForTimeout(1500)
   const range = sim(page).getByTestId('slider-drift-range')
+  // The drift slider stays disabled until the fit for the asset has loaded (a separate request); a drag before then does nothing.
+  await expect(range).toBeEnabled({ timeout: 30_000 })
   const b = await rectOf(range)
   const y = b.y + b.height / 2
   const x0 = b.x + b.width * 0.5
@@ -89,7 +91,9 @@ test('(b) slider drag with live re-run', async ({ page }) => {
   await page.mouse.up()
   await page.waitForTimeout(1500)
   await stop(page, '(b) drift slider drag, live update on, 10,000 x 252')
-  extra.push(`Slider drag sent ${live} simulate request(s) (live re-runs while dragging, plus the commit).`)
+  // The scenario only measures something if the live re-run fired during the drag.
+  expect(live, 'live re-runs during the drag').toBeGreaterThan(1)
+  extra.push(`Slider drag sent ${live} simulate request(s) (Wave 14e throttles the live re-run while dragging, so several requests per drag are expected; the last one is the commit).`)
   await expectResult(page)
 })
 
@@ -141,8 +145,10 @@ test('(d) largest Paths view the UI allows: 100,000 x 500, long tasks after the 
   expect(s.longest).toBeLessThan(FROZEN_MS)
 })
 
-test.afterAll(() => {
+test.afterAll(({}, info) => {
   const cpus = os.cpus()
+  const base = String(info.project.use.baseURL ?? '')
+  const server = base.includes(':5173') ? 'Vite dev server (React development mode, not a production build)' : `production build served by vite preview at ${base}`
   const rows = results.map((s) => {
     const ok = s.p50 <= P50_TARGET && s.p95 <= P95_TARGET
     return `| ${s.name} | ${s.frames} | ${s.p50.toFixed(1)} | ${s.p95.toFixed(1)} | ${s.max.toFixed(1)} | ${s.fps.toFixed(0)} | ${s.longTasks} | ${s.longest.toFixed(0)} | ${ok ? 'met' : 'NOT met'} |`
@@ -150,7 +156,7 @@ test.afterAll(() => {
   const md = [
     '# Wave 14 performance',
     '',
-    `Measured ${new Date().toISOString()} by \`frontend/e2e/wave14/perf.spec.ts\` in headless Microsoft Edge (Playwright, channel msedge), Vite dev server (not a production build), backend on :8000.`,
+    `Measured ${new Date().toISOString()} by \`frontend/e2e/wave14/perf.spec.ts\` in headless Microsoft Edge (Playwright, channel msedge), ${server}, backend on :8000.`,
     `Machine: ${cpus[0]?.model.trim() ?? 'unknown CPU'}, ${cpus.length} logical cores, ${(os.totalmem() / 2 ** 30).toFixed(0)} GB RAM, ${os.platform()} ${os.release()}. Headless, software or default GPU, no vsync guarantee: treat as indicative.`,
     '',
     `Method: requestAnimationFrame deltas are the frame times; long tasks come from a PerformanceObserver (tasks over 50 ms). The hard assertion is that no task exceeds ${FROZEN_MS} ms (no frozen tab). The 60 fps target is judged as p50 <= ${P50_TARGET} ms and p95 <= ${P95_TARGET} ms.`,
@@ -161,7 +167,7 @@ test.afterAll(() => {
     '',
     ...extra.map((e) => `- ${e}`),
     '',
-    'Reading the numbers: the headless rAF rate here is above 60 Hz (about 6 ms per frame when idle), so p50 and p95 pass the 60 fps judgement easily; the worst frame and longest task columns are the honest weak spot. Single main thread blocks of 200 to 760 ms (Plotly redraws, WebGL upload of the path cloud, the response parse) are visible as hitches on this machine even though none comes near the 1000 ms frozen tab limit. The target is met for sustained animation and NOT met for the worst single frame during a draw in or a view switch. A real 60 Hz display and the production build are expected to differ.',
+    `Reading the numbers: p50 and p95 are computed from requestAnimationFrame deltas; the idle rAF rate here is about ${Math.min(...results.map((s) => s.p50)).toFixed(1)} ms per frame. Across the four scenarios the worst single frame is ${Math.max(...results.map((s) => s.max)).toFixed(0)} ms and the longest task is ${Math.max(...results.map((s) => s.longest)).toFixed(0)} ms (limit for a frozen tab: ${FROZEN_MS} ms). Scenarios meeting the p50 and p95 target: ${results.filter((s) => s.p50 <= P50_TARGET && s.p95 <= P95_TARGET).length} of ${results.length}. Single main thread blocks (Plotly redraws, WebGL upload of the path cloud, the response parse) show as hitches in the worst frame and longest task columns even where the percentiles pass. A real 60 Hz display and the production build are expected to differ.`,
     '',
   ].join('\n')
   fs.mkdirSync(path.dirname(REPORT), { recursive: true })
