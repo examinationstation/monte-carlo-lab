@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { plainWords } from '../../lib/words'
 import { Icon, type LucideIcon } from '../icons'
 import { Reveal } from './Reveal'
@@ -60,7 +60,7 @@ export interface SectionProps {
 }
 
 /**
- * A major block of a view, introduced by a label tab on a ruled shelf (the page's "labels for each section").
+ * A major block of a view, introduced by a label on a hairline rule (the page's "labels for each section").
  * It registers itself so the page header's Jump to dropdown can list it, scrolls into view smoothly, and reveals on
  * scroll. Layout (grid, gap) of the content goes in `className` (it applies to the content, not the tab).
  */
@@ -69,6 +69,7 @@ export function Section({ id, title, children, className = '', reveal = true, ic
   const ctx = useContext(SectionsCtx)
   const register = ctx?.register
   const label = plainWords(title)
+  const headId = `${useId()}-h`
   useEffect(() => {
     const el = ref.current
     if (!el || !register) return
@@ -77,13 +78,13 @@ export function Section({ id, title, children, className = '', reveal = true, ic
   const cls = `grid min-w-0 gap-4 ${className}`
   const inner = reveal ? <Reveal className={cls}>{children}</Reveal> : <div className={cls}>{children}</div>
   return (
-    <section id={id} ref={ref} tabIndex={-1} data-section={id} className="grid min-w-0 scroll-mt-28 content-start gap-3 outline-none">
+    <section id={id} ref={ref} tabIndex={-1} aria-labelledby={tab ? headId : undefined} data-section={id} className="grid min-w-0 scroll-mt-28 content-start gap-3 outline-none">
       {tab && (
-        <div className="shelf" data-testid="section-tab">
-          <span className="shelf-tab" aria-hidden="true">
-            {icon ? <Icon icon={icon} size={14} className="text-accent" /> : <span className="size-1.5 rounded-full" style={{ background: 'var(--grad)' }} />}
+        <div className="flex items-center gap-2 border-0 border-b border-solid border-line pb-2" data-testid="section-tab">
+          <h2 id={headId} className="m-0 flex items-center gap-2 text-base font-semibold text-ink">
+            {icon && <Icon icon={icon} size={16} className="text-muted" aria-hidden="true" />}
             <span>{label}</span>
-          </span>
+          </h2>
         </div>
       )}
       <SectionLabelledCtx.Provider value={tab}>{inner}</SectionLabelledCtx.Provider>

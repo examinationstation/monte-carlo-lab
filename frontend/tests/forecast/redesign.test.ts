@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { analyseSignificance, countBeating, crpsImprovement, dmPhrase, pitMaxGap, sortScores } from '../../src/charts/forecast/helpers'
-import { FAN_LEVELS, bandWidths, fanSummary, quantileFan2dFigure, quantileFan3dFigure, quantileFanGrid } from '../../src/charts/forecast/fan3d'
+import { FAN_LEVELS, bandWidths, fanSummary, quantileFan2dFigure, quantileFanGrid } from '../../src/charts/forecast/fan'
 import { DEEP_MODELS, groupModels, groupOf, isDeepModel, modelIcon } from '../../src/charts/forecast/models'
-import { readThemeTokens, surfaceLighting } from '../../src/charts/plotTheme'
+import { fanColors, readThemeTokens } from '../../src/charts/plotTheme'
 import { ARIMA, DRIFT, LGBM, RW, makeForecast, score } from './fixture'
 
 const SERIES = {
@@ -46,22 +46,21 @@ describe('quantile fan grid (known answers)', () => {
     expect(fanSummary('x', null)).toContain('no data')
   })
 
-  it('3D figure is a surface plus a point-forecast line with the grid as z; 2D has five bands/lines', () => {
+  it('2D figure has four band lines plus the point forecast, no 3D traces, and the grid rows as y', () => {
     const t = readThemeTokens()
     const g = quantileFanGrid(SERIES)!
-    const f3 = quantileFan3dFigure('drift', g, t)!
-    expect(f3.data[0].type).toBe('surface')
-    expect(f3.data[0].z).toBe(g.z)
-    expect(f3.data[0].x).toEqual([1, 2, 3])
-    expect(f3.data[0].y).toEqual(g.levels)
-    expect(f3.data[1].type).toBe('scatter3d')
-    expect(f3.data[1].z).toEqual([100, 101, 102])
-    expect(f3.layout.scene.yaxis.tickvals).toEqual(g.levels)
-    expect(f3.layout.scene.zaxis.title.text).toBe('Forecast price')
     const f2 = quantileFan2dFigure('drift', g, t)!
     expect(f2.data).toHaveLength(5)
+    expect(f2.data.map((d) => d.type)).toEqual(['scatter', 'scatter', 'scatter', 'scatter', 'scatter'])
+    expect(f2.data[0].y).toEqual(g.z[4])
+    expect(f2.data[1].y).toEqual(g.z[0])
+    expect(f2.data[1].fill).toBe('tonexty')
+    expect(f2.data[1].fillcolor).toBe(fanColors(t).outer)
+    expect(f2.data[3].fillcolor).toBe(fanColors(t).inner)
     expect(f2.data[4].y).toEqual([100, 101, 102])
-    expect(quantileFan3dFigure('x', null)).toBeNull()
+    expect(f2.data[4].x).toEqual(g.dates)
+    expect(f2.layout.xaxis.showspikes).toBe(true)
+    expect(JSON.stringify(f2)).not.toMatch(/scatter3d|surface/)
     expect(quantileFan2dFigure('x', null)).toBeNull()
   })
 })
@@ -128,13 +127,13 @@ describe('model groups', () => {
   })
 })
 
-describe('lit 3D (Wave 9)', () => {
-  it('applies surfaceLighting to the quantile-fan surface', () => {
+describe('model colours', () => {
+  it('never use the outcome colours c3 (good), c4 (caution) or c6 (bad)', async () => {
+    const { modelStyle } = await import('../../src/charts/forecast/ForecastCharts')
+    const { readThemeTokens } = await import('../../src/charts/plotTheme')
     const t = readThemeTokens()
-    const fig = quantileFan3dFigure('drift', quantileFanGrid(SERIES), t)!
-    const surf = fig.data[0] as Record<string, unknown>
-    expect(surf.type).toBe('surface')
-    expect(surf.lighting).toEqual(surfaceLighting(t).lighting)
-    expect(surf.lightposition).toEqual(surfaceLighting(t).lightposition)
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const reserved = [t.c[2], t.c[3], t.c[5]]
+    for (const n of names) expect(reserved).not.toContain(modelStyle(n, names, t).color)
   })
 })

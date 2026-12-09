@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { Icon, InfoTip } from '../../components'
+import { fmtInt } from '../../lib/format'
 import { paramLabel } from './catalog'
 
 export const MAX_GRID_CONFIGS = 2000
@@ -96,7 +97,7 @@ export function GridEditor({
   const total = rows.reduce((n, k) => n * Math.max(distinct(grid[k] ?? []).length, 1), 1)
   const used = rows.filter((k) => (grid[k]?.length ?? 0) > 0).length
   return (
-    <fieldset className="grid min-w-0 gap-2.5" style={{ gridColumn: '1 / -1' }} data-testid="grid-editor">
+    <fieldset className="grid min-w-0 gap-3" style={{ gridColumn: '1 / -1' }} data-testid="grid-editor">
       <legend className="flex items-center gap-1 text-xs font-medium text-muted">
         Parameter grid
         <InfoTip text="The values to try for each parameter. Leave every row empty to use the strategy defaults." label="About the parameter grid" />
@@ -107,20 +108,20 @@ export function GridEditor({
         const label = paramLabel(k)
         const def = defaults?.[k]
         return (
-          <div key={k} className="glass grid min-w-0 gap-2 p-3" data-testid={`grid-row-${k}`}>
+          <div key={k} className="card grid min-w-0 gap-2 !p-3" data-testid={`grid-row-${k}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-sm font-semibold">{label}</span>
               {Array.isArray(def) && def.length > 0 && <span className="num text-xs text-muted">{`Default: ${def.join(', ')}`}</span>}
             </div>
-            <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1.5 p-0" aria-label={`Values for ${label}`}>
+            <ul className="m-0 flex min-w-0 list-none flex-wrap items-center gap-2 p-0" aria-label={`Values for ${label}`}>
               {list.map((v, i) => (
                 <li key={`${String(v)}-${i}`}>
-                  <span className="num inline-flex items-center gap-1 rounded-full border border-line-strong bg-hover py-0.5 pl-2.5 pr-1 text-sm">
+                  <span className="num inline-flex items-center gap-1 rounded-md border border-line-strong bg-surface-2 py-1 pl-2 pr-1 text-sm">
                     {String(v)}
                     <button
                       type="button"
                       aria-label={`Remove ${String(v)} from ${label}`}
-                      className="grid size-5 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-muted hover:bg-[color-mix(in_srgb,var(--down)_20%,transparent)] hover:text-ink"
+                      className="grid size-5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted hover:bg-loss-soft hover:text-loss"
                       onClick={() => remove(k, i)}
                     >
                       <Icon icon={X} size={12} />
@@ -130,7 +131,7 @@ export function GridEditor({
               ))}
               {list.length === 0 && <li className="text-xs text-muted">Uses default</li>}
             </ul>
-            {errors[k] && <p role="alert" className="m-0 text-xs text-down" data-testid={`grid-error-${k}`}>{errors[k]}</p>}
+            {errors[k] && <p role="alert" className="m-0 text-xs text-loss" data-testid={`grid-error-${k}`}>{errors[k]}</p>}
             <div className="flex min-w-0 items-center gap-2">
               <input
                 className="field !w-auto min-w-0 flex-1"
@@ -149,7 +150,7 @@ export function GridEditor({
               <button
                 type="button"
                 aria-label={`Add to ${label}`}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full border border-line-strong bg-hover px-3 text-sm font-medium hover:bg-[color-mix(in_srgb,var(--accent-1)_16%,transparent)]"
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-control bg-surface px-3 text-sm font-medium hover:bg-accent-soft"
                 onClick={() => add(k)}
               >
                 <Icon icon={Plus} size={14} />
@@ -160,10 +161,10 @@ export function GridEditor({
         )
       })}
       {total > MAX_GRID_CONFIGS && (
-        <p role="alert" className="text-xs text-down" data-testid="grid-too-big">{`This grid has ${total.toLocaleString()} combinations, more than the ${MAX_GRID_CONFIGS.toLocaleString()} the backend allows. Remove some values.`}</p>
+        <p role="alert" className="text-xs text-loss" data-testid="grid-too-big">{`This grid has ${fmtInt(total)} combinations, more than the ${fmtInt(MAX_GRID_CONFIGS)} the backend allows. Remove some values.`}</p>
       )}
       {used > 0 && (
-        <p className="num text-xs text-muted" data-testid="grid-count">{`${used} ${used === 1 ? 'parameter' : 'parameters'} tuned, ${total.toLocaleString()} ${total === 1 ? 'combination' : 'combinations'} per tuning window.`}</p>
+        <p className="num text-xs text-muted" data-testid="grid-count">{`${used} ${used === 1 ? 'parameter' : 'parameters'} tuned, ${fmtInt(total)} ${total === 1 ? 'combination' : 'combinations'} per tuning window.`}</p>
       )}
     </fieldset>
   )

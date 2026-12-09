@@ -3,6 +3,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom'
 import { useReducedMotion } from './hooks'
 import { Icon } from './icons'
+import { MENU_ITEM, POPOVER } from './styles'
+import { Button } from './Button'
 import { useSections, type SectionEntry } from './motion/Section'
 
 /**
@@ -89,10 +91,9 @@ export function JumpMenu() {
 
   return (
     <>
-      <button
+      <Button
         ref={btn}
-        type="button"
-        className="btn btn-sm"
+        size="sm"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -111,8 +112,8 @@ export function JumpMenu() {
       >
         <Icon icon={ListTree} size={15} />
         Jump to
-        <Icon icon={ChevronDown} size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
+        <Icon icon={ChevronDown} size={14} className={open ? 'rotate-180' : ''} />
+      </Button>
       {open &&
         createPortal(
           <ul
@@ -121,7 +122,7 @@ export function JumpMenu() {
             role="menu"
             aria-label="Sections on this page"
             data-testid="jump-menu"
-            className="panel fixed z-[75] m-0 grid min-w-52 max-w-[calc(100vw-1rem)] list-none gap-0.5 p-1.5"
+            className={`${POPOVER} fixed z-[75] m-0 grid min-w-52 max-w-[calc(100vw-1rem)] list-none gap-0.5 p-1`}
             style={{ top: pos.top, right: pos.right }}
           >
             {entries.map((e, i) => (
@@ -132,9 +133,8 @@ export function JumpMenu() {
                   tabIndex={i === idx ? 0 : -1}
                   onKeyDown={(ev) => onItemKey(ev, i)}
                   onClick={() => go(e)}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-sm text-ink hover:bg-hover focus-visible:bg-hover"
+                  className={MENU_ITEM}
                 >
-                  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: 'var(--grad)' }} />
                   <span className="min-w-0">{e.title}</span>
                 </button>
               </li>

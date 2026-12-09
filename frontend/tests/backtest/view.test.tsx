@@ -107,31 +107,32 @@ describe('pickers and help', () => {
     expect(screen.getByTestId('sizing-section')).not.toHaveAttribute('open')
     expect(screen.getByTestId('costs-section')).toHaveTextContent('1 basis points commission')
   })
-  it('every metric has a plain-English tooltip', () => {
-    render(<MetricGrid r={makeResult()} />)
+  it('shows 4 headline cards with tooltips, and every metric in the table with its meaning', () => {
+    render(<Results r={makeResult()} />)
+    const tiles = within(screen.getByTestId('metric-grid')).getAllByTestId('metric-card')
+    expect(tiles).toHaveLength(4)
+    for (const [t, label] of tiles.map((t, i) => [t, ['Compound Annual Growth Rate', 'Maximum Drawdown', 'Sharpe', 'Probability of Backtest Overfitting'][i]] as const)) expect(t.textContent).toContain(label)
+    for (const t of tiles) expect(within(t).getByRole('button', { name: /About|More information/ })).toBeInTheDocument()
+    const table = screen.getByTestId('metrics-table')
     for (const [label, text] of [
       ['Sharpe', /per unit of risk/], ['PSR', /chance that the true Sharpe/], ['DSR', /how many variations were tried/],
       ['MinTRL (bars)', /how many bars of history/], ['PBO', /bottom half out of sample/], ['Max drawdown', /deepest fall from a peak to a trough/], ['Turnover', /traded per year/],
     ] as const) {
-      expect(screen.getAllByText(text).length, label).toBeGreaterThanOrEqual(1)
+      expect(within(table).getAllByText(text).length, label).toBeGreaterThanOrEqual(1)
     }
-    const tiles = screen.getAllByTestId('metric-card')
-    expect(tiles.length).toBe(28)
-    // each tile carries an info button
-    for (const t of tiles) expect(within(t).getByRole('button', { name: 'More information' })).toBeInTheDocument()
+    expect(within(table).getAllByRole('row').length).toBeGreaterThanOrEqual(29)
   })
 })
 
-describe('equity-band terrain', () => {
-  it('mc_paths offers a 3D terrain toggle and it is disabled without WebGL', () => {
+describe('equity fan', () => {
+  it('mc_paths shows the 2D equity fan card with no 3D toggle or WebGL note', () => {
     render(<Results r={mcResult()} />)
     const card = screen.getByTestId('sec-bands')
-    const three = within(card).getByRole('radio', { name: /3D terrain/ })
-    expect(three).toBeDisabled() // jsdom has no WebGL
-    expect(card).toHaveTextContent('Needs WebGL')
-    expect(within(card).getByRole('radio', { name: /2D bands/ })).toHaveAttribute('aria-checked', 'true')
+    expect(within(card).queryByRole('radio', { name: /3D/ })).toBeNull()
+    expect(card).not.toHaveTextContent('Needs WebGL')
+    expect(within(card).getByRole('img', { name: /Equity fan over 3 bars/ })).toBeInTheDocument()
   })
-  it('runs without bands show no terrain card at all', () => {
+  it('runs without bands show no equity fan card at all', () => {
     render(<Results r={makeResult()} />)
     expect(screen.queryByTestId('sec-bands')).toBeNull()
   })
@@ -225,7 +226,7 @@ describe('Wave 9 form', () => {
 describe('results', () => {
   it('walk-forward: all metric groups, benchmark toggle, charts drawn', () => {
     render(<Results r={makeResult()} />)
-    for (const g of ['Return', 'Risk', 'Trades', 'Overfitting']) expect(screen.getByRole('heading', { name: g })).toBeInTheDocument()
+    expect(within(screen.getByTestId('metric-grid')).getAllByTestId('metric-card')).toHaveLength(4)
     expect(screen.getByText('Show benchmark equity')).toBeInTheDocument()
     expect(mocks.react).toHaveBeenCalled()
     // no CV or MC panels for a plain run
@@ -239,7 +240,7 @@ describe('results', () => {
     expect(screen.getByTestId('bt-pbo-hist')).toBeInTheDocument()
     expect(screen.getByTestId('sharpe-dist-title')).toHaveTextContent('Cross validation path Sharpes')
     expect(screen.getByTestId('dsr-note')).toHaveTextContent('Deflated Sharpe unavailable: only 1 trial logged.')
-    const dsr = screen.getAllByTestId('metric-card').find((c) => c.textContent?.startsWith('Deflated Sharpe Ratio'))!
+    const dsr = within(screen.getByTestId('metrics-table')).getByText('Deflated Sharpe Ratio').closest('tr')!
     expect(dsr).toHaveTextContent('Not available')
     // folds: net_return null reads Not available
     const rows = within(screen.getByRole('table', { name: 'Folds' })).getAllByRole('row')
@@ -283,14 +284,14 @@ describe('metrics with nulls', () => {
   it('reads Not available for every undefined metric', () => {
     const base = makeResult()
     const nulls = Object.fromEntries(Object.entries(base.metrics).map(([k, v]) => [k, typeof v === 'number' && ['n_trades', 'n_obs', 'n_trials'].includes(k) ? v : null]))
-    render(<MetricGrid r={makeResult({ metrics: nulls as BacktestResult['metrics'] })} />)
-    const dashes = screen.getAllByTestId('metric-card').filter((c) => c.textContent?.includes('Not available'))
+    render(<Results r={makeResult({ metrics: nulls as BacktestResult['metrics'] })} />)
+    const dashes = within(screen.getByTestId('metrics-table')).getAllByRole('row').filter((c) => c.textContent?.includes('Not available'))
     expect(dashes.length).toBeGreaterThanOrEqual(20)
     expect(screen.getByTestId('dsr-note')).toHaveTextContent(/undefined/)
   })
   it('MinTRL compares to n_obs', () => {
     render(<MetricGrid r={makeResult()} />)
-    expect(screen.getByText('500 vs 1000 observations')).toBeInTheDocument()
+    expect(screen.getByTestId('mintrl-note')).toBeInTheDocument()
     expect(screen.getByTestId('mintrl-note')).toHaveTextContent('long enough')
     cleanup()
     const r = makeResult()
@@ -300,7 +301,8 @@ describe('metrics with nulls', () => {
   it('explains the three n_trials', () => {
     render(<MetricGrid r={makeResult()} />)
     expect(screen.getByTestId('ntrials-explain').querySelectorAll('li')).toHaveLength(3)
-    expect(screen.getByText('Number of Trials Logged').closest('[data-testid="metric-card"]')).toHaveAttribute('title', expect.stringMatching(/three meanings/))
+    render(<Results r={makeResult()} />)
+    expect(within(screen.getByTestId('metrics-table')).getByText('Number of Trials Logged').closest('tr')).toHaveTextContent(/three meanings/)
   })
 })
 

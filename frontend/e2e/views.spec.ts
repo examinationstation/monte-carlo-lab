@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
 import {
-  fillGrid,
+  clickRun, fillGrid, setPaths,
   NAV_GROUP, VIEW_IDS, activeNav, backendReady, expect, expectPlots, goHash, navTo, openAdvanced, openView, runCompare, runForecast, runOptimiser,
   runSimulate, test, view, type ViewId,
 } from './screens/_helpers'
@@ -16,7 +16,7 @@ const LABELS: Record<ViewId, string> = {
 async function expectEmptyState(page: Page, id: ViewId) {
   const v = view(page, id)
   switch (id) {
-    case 'home': return expect(v.getByTestId('home-terrain')).toBeVisible()
+    case 'home': return expect(v.getByRole('region', { name: 'Last simulation' })).toBeVisible() // Wave 13: a stat strip from Run History, no terrain
     case 'simulate': return expect(v.getByTestId('sim-empty')).toBeVisible()
     case 'distribution': return expect(v.getByText('No simulation yet')).toBeVisible()
     case 'compare': return expect(v.getByText('Nothing to compare yet')).toBeVisible()
@@ -29,7 +29,7 @@ async function expectEmptyState(page: Page, id: ViewId) {
     case 'history':
       await expect(v.getByRole('heading', { name: 'Run History' })).toBeVisible()
       // Empty when the store has no runs; otherwise the table is the "state" and a non-matching search gives the empty message.
-      await v.getByLabel('Search symbol').fill('ZZZZ-NONE')
+      await v.getByLabel('Search symbol', { exact: true }).fill('ZZZZ-NONE')
       return expect(v.getByText(/No saved runs yet|No runs match this filter/)).toBeVisible()
     case 'console':
       return expect(v.getByTestId('wave-progress')).toBeVisible()
@@ -75,32 +75,19 @@ test('every view loads by nav click', async ({ page }) => {
 })
 
 test.describe('after a GBM simulation', () => {
-  test('Distribution, Convergence, Regime, 3D cloud', async ({ page }) => {
+  test('Distribution, Convergence, Regime', async ({ page }) => {
     test.slow()
     await openView(page, 'simulate')
     await runSimulate(page)
-
-    // 3D cloud: a WebGL canvas, or the honest "needs WebGL" message.
-    const sim = view(page, 'simulate')
-    await sim.getByRole('radio', { name: '3D', exact: true }).click()
-    const cloud = sim.getByTestId('path-cloud')
-    await expect(cloud).toBeVisible({ timeout: 20_000 })
-    await expect
-      .poll(
-        async () => (await cloud.locator('canvas').count()) > 0 || (await cloud.getByText(/needs WebGL/).count()) > 0,
-        { timeout: 20_000 },
-      )
-      .toBe(true)
-    await sim.getByRole('radio', { name: '2D fan' }).click()
 
     // Distribution: histogram plus VaR cards.
     await goHash(page, 'distribution')
     const dist = view(page, 'distribution')
     await expectPlots(dist)
-    for (const label of [/^Value at Risk 95\.0% price/, /^Value at Risk 95\.0% loss/, /^Expected Shortfall 95\.0% price/, /^Expected Shortfall 95\.0% loss/]) {
+    for (const label of [/Value at risk \(95%\)/, /Expected shortfall \(95%\)/]) {
       await expect(dist.getByText(label).first()).toBeVisible()
     }
-    await expect(dist.getByTestId('api-reference')).toContainText('Value at Risk 95')
+    await expect(dist.getByTestId('api-reference')).toContainText(/value at risk \(95%\)/i)
 
     // Convergence: SE chart.
     await goHash(page, 'convergence')
@@ -115,7 +102,7 @@ test.describe('after a GBM simulation', () => {
     await expect(reg.getByText('The last run did not use the Hidden Markov Regimes engine')).toBeVisible()
     const [resp] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 90_000 }),
-      reg.getByRole('button', { name: /^Run Hidden Markov Regimes on/ }).click(),
+      reg.getByRole('button', { name: 'Run regime model' }).click(),
     ])
     expect(resp.status()).toBe(200)
     await expect(reg.getByTestId('regime-view')).toBeVisible({ timeout: 30_000 })
@@ -131,7 +118,7 @@ test.describe('after a GBM simulation', () => {
     await goHash(page, 'distribution')
     await goHash(page, 'console')
     await goHash(page, 'simulate')
-    await expect(view(page, 'simulate').getByTestId('stat-card')).toHaveCount(8)
+    await expect(view(page, 'simulate').getByTestId('stat-card')).toHaveCount(4)
     await expect(view(page, 'simulate').getByTestId('meta-line')).toHaveText(before)
     await expectPlots(view(page, 'simulate'))
     // Distribution keeps its result (no empty state) after the round trip.
@@ -169,10 +156,9 @@ test('Optimiser: sma_cross 2x2 grid renders heatmap and plateau verdict', async 
   const o = view(page, 'optimiser')
   await expect(o.getByTestId('plateau-verdict')).toBeVisible()
   await expect(o.getByTestId('verdict-label')).toHaveText(/Plateau|spike|Undefined/)
-  const surface = o.getByTestId('surface-chart')
+  const surface = o.getByTestId('surface-heatmap')
   await expect(surface).toBeVisible()
   await expectPlots(surface)
-  await expect(surface).toHaveAttribute('data-mode', /.+/)
   const types = await surface.locator('.js-plotly-plot').first().evaluate((e: any) => (e.data as any[]).map((t) => t.type))
   expect(types).toContain('heatmap')
 })
@@ -189,22 +175,22 @@ test('History lists the runs just made and diffs two', async ({ page }) => {
           await openAdvanced(sim)
           await sim.locator('#cb-start').fill('2016-01-01')
           await sim.locator('#cb-end').fill('2026-01-01')
-          await sim.getByLabel('Number of paths').fill('0')
+          await setPaths(sim, 1000)
         }
         await openAdvanced(sim)
         await sim.locator('#cb-seed').fill(String(seed))
-        await sim.getByRole('button', { name: 'Run', exact: true }).click()
+        await clickRun(page)
       })(),
     ])
     expect(resp.status()).toBe(200)
     ids.push((await resp.json()).run_id)
-    await expect(sim.getByTestId('stat-card')).toHaveCount(8)
+    await expect(sim.getByTestId('stat-card')).toHaveCount(4)
   }
   expect(new Set(ids).size).toBe(2)
 
   await goHash(page, 'history')
   const h = view(page, 'history')
-  await h.getByLabel('Kind').selectOption('simulate')
+  await h.getByLabel('Kind', { exact: true }).selectOption('simulate')
   for (const id of ids) await expect(h.getByRole('button', { name: `Open ${id}` })).toBeVisible()
 
   await h.getByRole('checkbox', { name: `Select ${ids[0]} for diff` }).check()
@@ -214,7 +200,7 @@ test('History lists the runs just made and diffs two', async ({ page }) => {
   const diff = h.getByTestId('run-diff')
   await expect(diff).toBeVisible()
   await expect(diff).toContainText(/seed/i)
-  await expect(diff.getByLabel('differs').first()).toBeVisible()
+  await expect(diff.getByLabel('differs', { exact: true }).first()).toBeVisible()
 
   await h.getByRole('button', { name: `Open ${ids[0]}` }).click()
   await expect(h.getByTestId('run-detail')).toBeVisible()

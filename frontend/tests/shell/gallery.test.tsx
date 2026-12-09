@@ -118,12 +118,12 @@ test('a camera move or resize (same gd.data) creates nothing new; new data creat
   expect(store.addToGallery.mock.calls.length).toBeLessThanOrEqual(2)
 })
 
-test('3D figures are flagged is3d', async () => {
-  const p = fakePlot([{ type: 'surface', z: [[1, 2], [3, 4]] }])
-  render(<Host plot={p.el} title="Probability terrain" />)
+test('captures are never flagged is3d (there are no 3D charts)', async () => {
+  const p = fakePlot([{ type: 'scatter', x: [1, 2], y: [3, 4] }])
+  render(<Host plot={p.el} title="Path fan" />)
   p.fire()
   await settle()
-  expect((store.addToGallery.mock.calls[0][0] as unknown as { is3d: boolean }).is3d).toBe(true)
+  expect((store.addToGallery.mock.calls[0][0] as unknown as { is3d: boolean }).is3d).toBe(false)
 })
 
 test('nothing is captured when Plotly has not really drawn (the jsdom mock has no _fullLayout)', async () => {

@@ -1,34 +1,28 @@
 import { BadgeCheck, ChartColumn, Crosshair, Mountain, OctagonX, Scale, ShieldAlert, SlidersHorizontal, TrendingDown, TrendingUp, Waypoints } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  Advanced, ChartCard, InfoTip, ControlCard, EmptyState, Field, FormSection, Icon, NumberField, PageHeader, SampleBadge, Section, Segmented, StatGrid, StatTile, WarningList,
-  type ChartMode,
+  Advanced, ChartCard, InfoTip, ControlCard, EmptyState, FormSection, Icon, NumberField, PageHeader, SampleBadge, Section, Segmented, SliderField, StatCard, StatGrid, WarningList,
 } from '../../components'
-import { DensitySurfaceChart } from '../../charts/distribution/DensitySurfaceChart'
+import { DensityHeatmapChart } from '../../charts/distribution/DensityHeatmapChart'
 import { DistributionChart } from '../../charts/distribution/DistributionChart'
 import { histBinWidth, targetStopProbs, varCvar } from '../../charts/distribution/histMath'
-import { detectWebGL } from '../../charts/usePlotly'
-import { MISSING, engineName, minus, plainWords } from '../../lib/words'
+import { fmtInt, fmtNumber, fmtPct, fmtPrice } from '../../lib/format'
+import { engineName, plainWords } from '../../lib/words'
 import { useResultStore } from '../../state/resultStore'
 
-const fmtPrice = (v: number) => (Number.isFinite(v) ? minus(v.toLocaleString('en-US', { maximumFractionDigits: 2 })) : MISSING)
-const fmtPct = (v: number | null | undefined, digits = 2) => (v == null || !Number.isFinite(v) ? MISSING : minus(`${(v * 100).toFixed(digits)}%`))
 const PRESETS = [
   { value: '90', label: '90%' },
   { value: '95', label: '95%' },
   { value: '99', label: '99%' },
 ]
 const HIST_H = 400
-const SURFACE_H = 460
+const HEATMAP_H = 440
 
 export default function DistributionView() {
   const sim = useResultStore((s) => s.lastSim)
   const [confPct, setConfPct] = useState(95)
   const [target, setTarget] = useState<number | null>(null)
   const [stop, setStop] = useState<number | null>(null)
-  const [surfaceMode, setSurfaceMode] = useState<ChartMode>('3d')
-  const surfaceRef = useRef<HTMLDivElement | null>(null)
-  const webgl = useMemo(() => detectWebGL(), [])
 
   const hist = sim?.terminal_hist
   const S0 = sim?.S0 ?? NaN
@@ -37,7 +31,7 @@ export default function DistributionView() {
 
   if (!sim || !hist || !vc || !probs) {
     return (
-      <section aria-label="Distribution" className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <section aria-label="Distribution" className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <PageHeader view="distribution" />
         <EmptyState
           icon={ChartColumn}
@@ -58,14 +52,14 @@ export default function DistributionView() {
     ? Math.abs(vc.varLoss - apiRef.v) * S0 <= binW / 2 && Math.abs(vc.cvarLoss - apiRef.c) * S0 <= binW / 2
     : null
   const touchSet = sim.request.target != null || sim.request.stop != null
-  const c = confPct.toFixed(1)
-  const tail = (100 - confPct).toFixed(1)
+  const pctDp = (v: number) => fmtNumber(v, { dp: Number.isInteger(Math.round(v * 10) / 10) && Math.round(v * 10) % 10 === 0 ? 0 : 1 })
+  const c = pctDp(confPct)
+  const tail = pctDp(100 - confPct)
   const isSample = sim.data.is_sample
-  const surfaceFlat = surfaceMode === '2d' || !webgl
-  const origin = { symbol: sim.data.symbol, runLabel: `${engineName(sim.engine)}, ${sim.n_paths.toLocaleString('en-US')} paths, ${sim.horizon_days} days` }
+  const origin = { symbol: sim.data.symbol, runLabel: `${engineName(sim.engine)}, ${fmtInt(sim.n_paths)} paths, ${sim.horizon_days} days` }
 
   return (
-    <section aria-label="Distribution" className="stagger grid min-w-0 max-w-full gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+    <section aria-label="Distribution" className="grid min-w-0 max-w-full gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeader
         view="distribution"
         chips={isSample ? <SampleBadge /> : undefined}
@@ -85,45 +79,45 @@ export default function DistributionView() {
               value={PRESETS.some((p) => Number(p.value) === confPct) ? String(confPct) : ''}
               onChange={(v) => setConfPct(Number(v))}
             />
-            <div className="min-w-[220px] flex-1">
-              <Field label="Confidence level" htmlFor="dist-conf" help="Tab here, then use the arrow keys (0.1% steps).">
-                <div className="flex items-center gap-3">
-                  <input
-                    id="dist-conf"
-                    type="range"
-                    min={80}
-                    max={99.9}
-                    step={0.1}
-                    value={confPct}
-                    onChange={(e) => setConfPct(Number(e.target.value))}
-                    className="h-9 min-w-0 flex-1 cursor-pointer accent-[var(--accent-1)]"
-                  />
-                  <output aria-live="polite" data-testid="conf-readout" className="num w-16 shrink-0 text-right text-sm font-semibold">{confPct.toFixed(1)}%</output>
-                </div>
-              </Field>
+            <div className="flex min-w-[240px] flex-1 items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <SliderField
+                  label="Confidence level"
+                  value={confPct}
+                  onChange={(v) => setConfPct(Math.min(99.9, Math.max(80, Math.round(v * 10) / 10)))}
+                  min={80}
+                  max={99.9}
+                  step={0.1}
+                  unit="%"
+                  format={(v) => fmtNumber(v, { dp: 1 }) + '%'}
+                  help="Use the arrow keys for 0.1% steps."
+                  testId="conf"
+                />
+              </div>
+              <output aria-live="off" data-testid="conf-readout" className="num w-16 shrink-0 pb-1 text-right text-sm font-semibold">{fmtNumber(confPct, { dp: 1 })}%</output>
             </div>
           </div>
         </FormSection>
         <Advanced persistKey="distribution-form" defaultOpen={touchSet}>
         <FormSection title="Levels" icon={Crosshair} help="Enter prices to read off how likely the simulation ends at or beyond them.">
-          <div className="grid min-w-0 gap-1.5">
+          <div className="grid min-w-0 gap-2">
             <NumberField label="Target price" value={target} onChange={setTarget} min={0} step="any" hint={`Today ${fmtPrice(S0)}`} help="Chance estimates come from the histogram." />
             <div data-testid="p-target" className="text-sm" title="Chance the price ends at or above the target, estimated from the histogram">
-              At or above target: <strong className="num text-up">{fmtPct(probs.pAbove, 1)}</strong>
+              At or above target: <strong className="num text-gain">{fmtPct(probs.pAbove)}</strong>
             </div>
           </div>
-          <div className="grid min-w-0 gap-1.5">
+          <div className="grid min-w-0 gap-2">
             <NumberField label="Stop price" value={stop} onChange={setStop} min={0} step="any" />
             <div data-testid="p-stop" className="text-sm" title="Chance the price ends at or below the stop, estimated from the histogram">
-              At or below stop: <strong className="num text-down">{fmtPct(probs.pBelow, 1)}</strong>
+              At or below stop: <strong className="num text-loss">{fmtPct(probs.pBelow)}</strong>
             </div>
           </div>
           {touchSet && (
-            <div className="glass lozenge p-3 text-sm" data-testid="api-touch" style={{ gridColumn: '1 / -1' }}>
+            <div className="rounded-md border border-line bg-surface-2 p-3 text-sm" data-testid="api-touch" style={{ gridColumn: '1 / -1' }}>
               <strong>Touch chance</strong>
               <InfoTip text="Exact, path based, from the run. Touching at any step makes these at least as large as the end of horizon chances above." />
-              {sim.request.target != null && <> target {fmtPrice(sim.request.target)}: {fmtPct(sim.stats.p_touch_target, 1)}.</>}
-              {sim.request.stop != null && <> stop {fmtPrice(sim.request.stop)}: {fmtPct(sim.stats.p_touch_stop, 1)}.</>}
+              {sim.request.target != null && <> target {fmtPrice(sim.request.target)}: {fmtPct(sim.stats.p_touch_target)}.</>}
+              {sim.request.stop != null && <> stop {fmtPrice(sim.request.stop)}: {fmtPct(sim.stats.p_touch_stop)}.</>}
             </div>
           )}
         </FormSection>
@@ -133,45 +127,37 @@ export default function DistributionView() {
 
       <Section id="dist-key" title="Key numbers" icon={Scale} reveal={false}>
       <StatGrid>
-        <StatTile
-          testId="metric-card" label={`Value at Risk ${c}% price`} value={fmtPrice(vc.varPrice)} icon={ShieldAlert} tone="down"
-          help={`Value at Risk as a price: only ${tail} in 100 simulated paths end below it. Read from the histogram, so approximate.`}
+        <StatCard
+          testId="metric-card" label={`Value at risk (${c}%)`} value={vc.varLoss} format={(v) => fmtPct(v, { dp: 1 })} icon={TrendingDown} tone="loss"
+          help={`The loss against today's price that only ${tail} in 100 simulated paths do worse than: today's price minus the Value at Risk price, divided by today's price. Positive means a loss, the same sign as the API. Read from the histogram, so approximate.`}
         />
-        <StatTile
-          testId="metric-card" label={`Value at Risk ${c}% loss`} value={fmtPct(vc.varLoss)} icon={TrendingDown} tone="down"
-          help="The same cut off as a loss against today's price: today's price minus the Value at Risk price, divided by today's price. Positive means a loss, the same sign as the API."
+        <StatCard
+          testId="metric-card" label={`Expected shortfall (${c}%)`} value={vc.cvarLoss} format={(v) => fmtPct(v, { dp: 1 })} icon={OctagonX} tone="loss"
+          help="The average loss in the worst paths, those at or below the Value at Risk price, as a share of today's price. It shows how deep the bad cases go."
         />
-        <StatTile
-          testId="metric-card" label={`Expected Shortfall ${c}% price`} value={fmtPrice(vc.cvarPrice)} icon={OctagonX} tone="down"
-          help="The average end price over the worst paths, those at or below the Value at Risk price. It shows how deep the bad cases go."
-        />
-        <StatTile
-          testId="metric-card" label={`Expected Shortfall ${c}% loss`} value={fmtPct(vc.cvarLoss)} icon={TrendingDown} tone="down"
-          help="The average loss in the worst paths, as a share of today's price."
-        />
-        <StatTile
-          label="Median end price" value={fmtPrice(sim.stats.median_terminal)} icon={Scale} tone="accent"
+        <StatCard
+          label="Median end price" value={sim.stats.median_terminal} format={(v) => fmtPrice(v)} icon={Scale}
           help="The middle end price from the simulation: half of the paths finish above it and half below. From all simulated paths."
         />
-        <StatTile
-          label="Chance of a gain" value={fmtPct(sim.stats.p_up, 1)} icon={TrendingUp} tone="up"
+        <StatCard
+          label="Chance of a gain" value={sim.stats.p_up} format={(v) => fmtPct(v)} icon={TrendingUp}
           help="The chance of finishing higher than today: the share of simulated paths that end above the starting price."
         />
       </StatGrid>
       </Section>
 
-      <Section id="dist-histogram" title="Where paths end" icon={ChartColumn} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="dist-histogram" title="Where paths end" icon={ChartColumn} reveal={false} className="grid min-w-0 gap-4">
       <ChartCard
         title="Terminal price distribution"
-        subtitle={`${sim.data.symbol} · ${sim.horizon_days} days · ${sim.n_paths.toLocaleString('en-US')} paths`}
+        subtitle={`${sim.data.symbol} · ${sim.horizon_days} days · ${fmtInt(sim.n_paths)} paths`}
         icon={ChartColumn}
         info="Taller bars mean more paths ended at that price. The dashed line is Value at Risk and the long dashed line is Expected Shortfall. Drag the Value at Risk line to change the confidence level."
-        summary={`Value at Risk ${c}% price ${fmtPrice(vc.varPrice)}, Expected Shortfall ${c}% price ${fmtPrice(vc.cvarPrice)}, today ${fmtPrice(S0)}.`}
+        summary={`Value at risk (${c}%) price ${fmtPrice(vc.varPrice)}, expected shortfall (${c}%) price ${fmtPrice(vc.cvarPrice)}, today ${fmtPrice(S0)}.`}
         galleryOrigin={origin}
         isSample={isSample}
         height={HIST_H}
         testId="panel-distribution"
-        footer={<span data-testid="hist-note">Histogram estimate, bin width {fmtPrice(binW)}</span>}
+        footer={<span data-testid="hist-note">Value at risk price {fmtPrice(vc.varPrice)}, expected shortfall price {fmtPrice(vc.cvarPrice)}. Histogram estimate, bin width {fmtPrice(binW)}</span>}
       >
         {({ height }) => (
           <div style={{ width: '100%', maxWidth: '100%', minWidth: 0, overflow: 'hidden' }}>
@@ -189,13 +175,13 @@ export default function DistributionView() {
         )}
       </ChartCard>
 
-      <div className="glass lozenge flex min-w-0 items-start gap-3 p-4 text-sm" data-testid="api-reference">
-        <Icon icon={BadgeCheck} size={18} className="mt-0.5 shrink-0 text-accent" />
+      <div className="card flex min-w-0 items-start gap-3 text-sm" data-testid="api-reference">
+        <Icon icon={BadgeCheck} size={16} className="mt-1 shrink-0 text-accent" />
         <div className="min-w-0">
           {apiRef ? (
             <>
-              <strong>API exact:</strong> Value at Risk {apiRef.tag}% {fmtPct(apiRef.v)}, Expected Shortfall {apiRef.tag}% {fmtPct(apiRef.c)}.{' '}
-              <span data-testid="agree" className={agree ? 'text-up' : 'text-warn'} title={`Tolerance plus or minus ${fmtPrice(binW / 2)} (half a bin width)`}>
+              <strong>API exact:</strong> value at risk ({apiRef.tag}%) {fmtPct(apiRef.v, { dp: 1 })}, expected shortfall ({apiRef.tag}%) {fmtPct(apiRef.c, { dp: 1 })}.{' '}
+              <span data-testid="agree" className={agree ? 'text-gain' : 'text-warning'} title={`Tolerance plus or minus ${fmtPrice(binW / 2)} (half a bin width)`}>
                 {agree ? 'Histogram agrees within half a bin.' : 'Histogram differs by more than half a bin.'}
               </span>
             </>
@@ -207,24 +193,18 @@ export default function DistributionView() {
 
       </Section>
 
-      <Section id="dist-surface" title="Density over time" icon={Mountain} reveal={false} className="grid min-w-0 gap-5">
+      <Section id="dist-surface" title="Density over time" icon={Mountain} reveal={false} className="grid min-w-0 gap-4">
       <ChartCard
         title="Density across horizons"
         icon={Mountain}
-        info="Each slice is the spread of returns at one horizon: tall and narrow early, flat and wide later. The surface line follows the median return; dotted floor lines are the 5th and 95th percentiles. Return is the end price over the starting price, minus 1, per horizon, from the display paths. Drag to rotate, scroll to zoom."
-        summary="Surface of return density by horizon, computed from the displayed simulation paths."
+        info="Each row is one horizon. Colour shows how many paths end near each price: the stronger the colour, the more paths. The solid line follows the median price; dotted lines are the 5th and 95th percentiles. Built from the display paths."
+        summary="Heatmap of end price by horizon, computed from the displayed simulation paths."
         galleryOrigin={origin}
-        mode={webgl ? surfaceMode : '2d'}
-        onModeChange={setSurfaceMode}
-        modeLabels={{ '2d': '2D heatmap', '3d': '3D surface' }}
-        disable3d={webgl ? false : 'Needs WebGL'}
-        cameraRef={surfaceRef}
-        cameraPresets
         isSample={isSample}
-        height={SURFACE_H}
-        testId="panel-density-surface"
+        height={HEATMAP_H}
+        testId="panel-density-heatmap"
       >
-        {({ height }) => <DensitySurfaceChart paths={sim.display_paths} S0={S0} height={height} flat={surfaceFlat} cameraRef={surfaceRef} />}
+        {({ height }) => <DensityHeatmapChart paths={sim.display_paths} S0={S0} height={height} />}
       </ChartCard>
 
       <WarningList warnings={(sim.warnings ?? []).map((w) => plainWords(w))} />

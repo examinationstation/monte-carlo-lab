@@ -79,31 +79,34 @@ describe('empty and hero', () => {
   test('hero counts charts, tables and saved items', async () => {
     await seed(chart('One'), chart('Two'), table('Leaderboard'))
     await show()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your gallery')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Gallery')
     expect(screen.getByTestId('gallery-count-charts')).toHaveTextContent('2charts')
     expect(screen.getByTestId('gallery-count-tables')).toHaveTextContent('1table')
     expect(screen.getByTestId('gallery-count-saved')).toHaveTextContent('0saved')
   })
 })
 
-describe('minimal look', () => {
-  test('the hero is a title and one line, and the old warm colours and bevels are gone', async () => {
+describe('plain look', () => {
+  test('the header is a title and one line with the Research only chip, and the styles hold tokens only', async () => {
     await show()
     const hero = screen.getByTestId('gallery-hero')
-    expect(hero.querySelectorAll('p.gx-lede')).toHaveLength(1)
-    expect((hero.querySelector('p.gx-lede')?.textContent ?? '').trim().split(/\s+/).length).toBeLessThanOrEqual(12)
+    expect(within(hero).getByRole('heading', { level: 1 })).toHaveTextContent('Gallery')
     expect(hero).toHaveTextContent('Research only')
-    expect(GALLERY_CSS).not.toMatch(/#f59e0b|#ec4899|rgb\(251 146 60|rgb\(251 191 36|rgb\(244 114 182|glass-edge-lo|inset -1\.5px/)
-    expect(GALLERY_CSS).not.toMatch(/border-radius: \d+px \d+px \d+px \d+px/)
+    expect(GALLERY_CSS).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|gradient|backdrop-filter|box-shadow|accent-2|violet/)
+    expect(GALLERY_CSS).toMatch(/var\(--surface\)/)
+    expect(GALLERY_CSS).toMatch(/var\(--border\)/)
   })
 
-  test('filter groups are labelled by icons with accessible names', async () => {
+  test('tiles are plain interactive cards', async () => {
     await seed(chart('Alpha fan'))
     await show()
-    for (const name of ['Show', 'View', 'Ticker']) {
-      const g = screen.getByRole('group', { name })
-      expect(g.querySelector('.gx-caption')?.textContent).toBe('')
-    }
+    expect(tiles()[0]).toHaveClass('card', 'card-interactive')
+  })
+
+  test('filters are Segmented radio groups with accessible names', async () => {
+    await seed(chart('Alpha fan'))
+    await show()
+    for (const name of ['Show', 'View', 'Ticker']) expect(screen.getByRole('radiogroup', { name })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Clear unsaved items' })).toBeInTheDocument()
   })
 })
@@ -114,18 +117,18 @@ describe('filters', () => {
     await show()
     expect(titles()).toEqual(['Gamma leaderboard', 'Beta histogram', 'Alpha fan'])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Prediction tables' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Prediction tables' }))
     expect(titles()).toEqual(['Gamma leaderboard'])
-    fireEvent.click(screen.getByRole('button', { name: 'Charts' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Charts' }))
     expect(titles()).toEqual(['Beta histogram', 'Alpha fan'])
 
-    fireEvent.click(within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name: 'Distribution' }))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'View' })).getByRole('radio', { name: 'Distribution' }))
     expect(titles()).toEqual(['Beta histogram'])
-    fireEvent.click(screen.getByRole('button', { name: 'Every view' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Every view' }))
 
-    fireEvent.click(within(screen.getByRole('group', { name: 'Ticker' })).getByRole('button', { name: 'SPY' }))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Ticker' })).getByRole('radio', { name: 'SPY' }))
     expect(titles()).toEqual(['Alpha fan'])
-    fireEvent.click(screen.getByRole('button', { name: 'Every ticker' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Every ticker' }))
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the gallery' }), { target: { value: 'histogram' } })
     expect(titles()).toEqual(['Beta histogram'])
@@ -145,7 +148,7 @@ describe('filters', () => {
     await show()
     fireEvent.click(screen.getByRole('button', { name: 'Save Alpha fan' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Alpha fan from saved' })).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: 'Saved' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Saved' }))
     expect(titles()).toEqual(['Alpha fan'])
     expect(screen.getByTestId('gallery-pin-badge')).toHaveTextContent('Saved')
     cleanup()
@@ -178,11 +181,11 @@ describe('tiles', () => {
     expect(screen.getByTestId('gallery-view').textContent).not.toMatch(/_|[–—]/)
   })
 
-  test('chart tiles without a thumbnail show decorative art, table tiles a mini ledger', async () => {
+  test('chart tiles without a thumbnail show a plain placeholder, table tiles a mini ledger', async () => {
     await seed({ ...chart('Terrain'), is3d: true } as GalleryCapture, table('Leaderboard'))
     await show()
     expect(screen.getAllByTestId('gallery-cover')).toHaveLength(1)
-    expect(screen.getByText('3D')).toBeInTheDocument()
+    expect(screen.getByText('Old format')).toBeInTheDocument()
     const t = tiles().find((x) => x.getAttribute('data-kind') === 'table')!
     expect(t).toHaveTextContent('Random Walk')
     expect(t).toHaveTextContent('−0.12')

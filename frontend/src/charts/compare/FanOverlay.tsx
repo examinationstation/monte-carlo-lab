@@ -1,5 +1,5 @@
 import { usePlotly, type PlotSpec } from '../usePlotly'
-import { plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from '../plotTheme'
+import { categorical, crosshairX, dashFor, fullTokens, plotBaseLayout, readThemeTokens, useThemeVersion, withAlpha, type ThemeTokens } from '../plotTheme'
 import { PlotFrame, rowsToCsv } from '../common'
 import type { SimResult } from '../../api/client'
 import { engineName } from '../../lib/words'
@@ -9,13 +9,12 @@ export interface FanOverlayProps {
   height?: number
 }
 
-export const OKABE_ITO = ['#8b8cff', '#b49cff', '#34d399', '#fbbf24', '#7dd3fc', '#fb7185', '#f0abfc']
+/** Colour of the i-th engine: the categorical tokens c1 to c8 (wraps after eight). */
+export const engineColor = (t: ThemeTokens, i: number) => categorical(t, i)
 
-/** Colour for the i-th engine: the theme tokens c1..c7 (Midnight Indigo); the constant is only a fallback. */
-export const engineColor = (t: ThemeTokens, i: number) => t.c[i % 7] ?? OKABE_ITO[i % 7]
-
-export function fanOverlayFigure(p: FanOverlayProps, t: ThemeTokens = readThemeTokens()): PlotSpec | null {
+export function fanOverlayFigure(p: FanOverlayProps, tokens: ThemeTokens = readThemeTokens()): PlotSpec | null {
   if (p.results.length === 0) return null
+  const t = fullTokens(tokens)
   const base = plotBaseLayout(t)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any[] = []
@@ -25,9 +24,9 @@ export function fanOverlayFigure(p: FanOverlayProps, t: ThemeTokens = readThemeT
     const q = r.quantiles
     const label = engineName(r.engine)
     const common = { type: 'scatter', mode: 'lines', x, legendgroup: r.engine }
-    data.push({ ...common, y: q.p95, name: `${label}, 95th percentile`, showlegend: false, line: { color: withAlpha(col, 0.95), width: 1.25, dash: 'dash' }, hovertemplate: `${label}, 95th percentile: %{y:,.2f}<extra></extra>` })
-    data.push({ ...common, y: q.p05, name: `${label}, 5th percentile`, showlegend: false, fill: 'tonexty', fillcolor: withAlpha(col, 0.2), line: { color: withAlpha(col, 0.95), width: 1.25, dash: 'dash' }, hovertemplate: `${label}, 5th percentile: %{y:,.2f}<extra></extra>` })
-    data.push({ ...common, y: q.p50, name: label, showlegend: true, line: { color: col, width: 2.5 }, hovertemplate: `${label}, median: %{y:,.2f}<extra></extra>` })
+    data.push({ ...common, y: q.p95, name: `${label}, 95th percentile`, showlegend: false, line: { color: withAlpha(col, 0.6), width: 1 }, hovertemplate: `${label}, 95th percentile: %{y:,.2f}<extra></extra>` })
+    data.push({ ...common, y: q.p05, name: `${label}, 5th percentile`, showlegend: false, fill: 'tonexty', fillcolor: withAlpha(col, 0.15), line: { color: withAlpha(col, 0.6), width: 1 }, hovertemplate: `${label}, 5th percentile: %{y:,.2f}<extra></extra>` })
+    data.push({ ...common, y: q.p50, name: label, showlegend: true, line: { color: col, width: 2, dash: dashFor(i) }, hovertemplate: `${label}, median: %{y:,.2f}<extra></extra>` })
   })
   return {
     data,
@@ -38,8 +37,8 @@ export function fanOverlayFigure(p: FanOverlayProps, t: ThemeTokens = readThemeT
       showlegend: true,
       legend: { ...base.legend, orientation: 'h', y: -0.18 },
       margin: { l: 64, r: 24, t: 16, b: 64 },
-      xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' },
-      yaxis: { ...base.yaxis, title: { text: 'Price', font: { color: t.textDim } } },
+      xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', hoverformat: '%d %B %Y' },
+      yaxis: { ...base.yaxis, tickprefix: '$', tickformat: ',.0f', title: { text: 'Price', font: { color: t.textDim } } },
       uirevision: 'compare-fans',
     },
   }

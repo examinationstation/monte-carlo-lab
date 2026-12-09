@@ -124,6 +124,6 @@ test('minus uses the true minus sign U+2212', () => {
 test('expandAbbreviations spells out whole-word jargon only', async () => {
   const { expandAbbreviations } = await import('../../src/lib/words')
   expect(expandAbbreviations('DSR/PBO and CVaR beat VaR; ODSR stays')).toBe(
-    'Deflated Sharpe Ratio/Probability of Backtest Overfitting and Expected Shortfall beat Value at Risk; ODSR stays',
+    'Deflated Sharpe Ratio/Probability of Backtest Overfitting and Expected shortfall beat Value at risk; ODSR stays',
   )
 })

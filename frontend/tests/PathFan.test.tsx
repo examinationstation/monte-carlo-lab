@@ -175,5 +175,11 @@ describe('PathFan', () => {
     const h = lastData().find((t) => t.name === 'history')
     expect(h.x).toEqual(['2024-01-03', '2024-01-05'])
     expect(h.y[1]).toBe(100)
-  })})
+  })
 
+  it('layer chips use design tokens, never raw colours or the old cyan', () => {
+    render(<PathFan {...makeSampleFan(10, 10)} />)
+    const chip = screen.getByRole('button', { name: 'Paths' })
+    expect(chip.className).not.toMatch(/cyan|violet|#[0-9a-fA-F]{3,8}|rgba?\(/)
+  })
+})

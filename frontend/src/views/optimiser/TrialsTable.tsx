@@ -4,14 +4,15 @@ import { downloadText } from '../../charts/common'
 import { ApiError } from '../../api/client'
 import { Button, Icon, TableCard } from '../../components'
 import type { TableColumn } from '../../gallery/types'
-import { MISSING, minus } from '../../lib/words'
+import { fmtRatio } from '../../lib/format'
+import { MISSING } from '../../lib/words'
 import { paramLabel } from '../backtest/catalog'
-import { fetchTrialMatrixCsv, normaliseTrials, paramKeys, trialsCsv } from './trials'
+import { fetchTrialMatrixCsv, fmtParam, normaliseTrials, paramKeys, trialsCsv } from './trials'
 
 const PAGE = 20
 /** The gallery keeps the best trials, not every one of thousands. */
 const GALLERY_ROWS = 50
-const show = (v: unknown) => (typeof v === 'number' ? minus(String(+v.toPrecision(6))) : String(v))
+const show = fmtParam
 
 export function TrialsTable({
   trials, runId, isSample, origin,
@@ -45,7 +46,7 @@ export function TrialsTable({
   }
   const th = (col: string, text: string) => (
     <th key={col} scope="col" aria-sort={sort.col === col ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] text-[inherit] uppercase tracking-[inherit] hover:text-accent" onClick={() => toggle(col)}>
+      <button type="button" className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-[inherit] text-inherit uppercase tracking-[inherit] hover:text-accent" onClick={() => toggle(col)}>
         {text}
         {sort.col === col && <Icon icon={sort.dir === 1 ? ArrowUp : ArrowDown} size={12} />}
       </button>
@@ -66,7 +67,7 @@ export function TrialsTable({
     return best.map((r, i) => ({
       rank: String(i + 1),
       ...Object.fromEntries(keys.map((k) => [`p_${k}`, r.params[k] === undefined ? MISSING : show(r.params[k])])),
-      value: r.value == null ? MISSING : show(r.value),
+      value: r.value == null ? MISSING : fmtRatio(r.value, 3),
     }))
   }, [rows, keys])
 
@@ -102,7 +103,7 @@ export function TrialsTable({
           </Button>
         </div>
       {dl.error && (
-        <p role="alert" className="mb-2 text-sm text-down">
+        <p role="alert" className="mb-2 text-sm text-loss">
           Trial matrix download failed: {dl.error}
         </p>
       )}
@@ -127,7 +128,7 @@ export function TrialsTable({
                       </td>
                     ))}
                     <td className="num-cell font-semibold" title={r.value == null ? 'undefined' : undefined}>
-                      {r.value == null ? MISSING : show(r.value)}
+                      {r.value == null ? MISSING : fmtRatio(r.value, 3)}
                     </td>
                   </tr>
                 ))}

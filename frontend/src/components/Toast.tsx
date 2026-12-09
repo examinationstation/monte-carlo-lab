@@ -1,9 +1,10 @@
 import { CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import { useEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import type { Tone } from './Badge'
+import { TONE_TEXT, type Tone } from './Badge'
 import { exitDurationMs } from './hooks'
 import { Icon } from './icons'
+import { SURFACE } from './styles'
 
 interface ToastItem {
   id: number
@@ -26,10 +27,10 @@ const subscribe = (f: () => void) => {
 const snapshot = () => items
 
 /** How long a toast stays on screen. */
-export const TOAST_MS = 3200
+const TOAST_MS = 3200
 
 /** Show a small confirmation. Safe to call from anywhere (a store, an effect, a click handler). */
-export function toast(message: string, tone: Tone = 'up'): number {
+export function toast(message: string, tone: Tone = 'gain'): number {
   const id = nextId++
   items = [...items, { id, message, tone }].slice(-3)
   emit()
@@ -40,7 +41,7 @@ export function toast(message: string, tone: Tone = 'up'): number {
 const EXIT_MS = 160
 
 /** Remove a toast. With motion it fades out first (data-state="closing"); under reduced motion and in tests it goes at once. */
-export function dismissToast(id: number) {
+function dismissToast(id: number) {
   const t = items.find((x) => x.id === id)
   if (!t || t.closing) return
   const d = exitDurationMs(EXIT_MS)
@@ -61,8 +62,7 @@ export function clearToasts() {
   emit()
 }
 
-const ICON = { up: CircleCheck, down: TriangleAlert, warn: TriangleAlert, info: Info, accent: Info, neutral: Info } as const
-const TONE_TEXT_VAR: Record<Tone, string> = { up: 'var(--up)', down: 'var(--down)', warn: 'var(--warn)', info: 'var(--info)', accent: 'var(--accent)', neutral: 'var(--accent)' }
+const ICON = { gain: CircleCheck, loss: TriangleAlert, warning: TriangleAlert, accent: Info, neutral: Info } as const
 
 /** Mount once (App does). Toasts appear bottom centre, in a live region, through a portal. */
 export function ToastHost() {
@@ -70,15 +70,15 @@ export function ToastHost() {
   useEffect(() => () => clearToasts(), [])
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div aria-live="polite" role="status" data-testid="toast-host" className="pointer-events-none fixed inset-x-0 bottom-5 z-[95] flex flex-col items-center gap-2 px-4">
+    <div aria-live="polite" role="status" data-testid="toast-host" className="pointer-events-none fixed bottom-4 right-4 z-[95] flex flex-col items-end gap-2">
       {list.map((t) => (
         <div
           key={t.id}
           data-testid="toast"
           data-state={t.closing ? 'closing' : 'open'}
-          className="toast glass pointer-events-auto flex max-w-md items-center gap-2.5 px-4 py-2.5 text-sm font-medium"
+          className={`toast pointer-events-auto flex max-w-md items-center gap-2 ${SURFACE} px-4 py-2 text-sm text-ink`}
         >
-          <Icon icon={ICON[t.tone]} size={17} style={{ color: TONE_TEXT_VAR[t.tone] }} />
+          <Icon icon={ICON[t.tone]} size={16} className={TONE_TEXT[t.tone]} />
           <span>{t.message}</span>
         </div>
       ))}

@@ -57,14 +57,14 @@ test('seeding works, a filter narrows the tiles, and the lightbox draws the char
   await expect(tiles(page)).toHaveCount(3)
 
   // a filter works
-  await page.getByRole('button', { name: 'Prediction tables' }).click()
+  await page.getByRole('radio', { name: 'Prediction tables' }).click()
   await expect(tiles(page)).toHaveCount(1)
-  await page.getByRole('button', { name: 'Charts' }).click()
+  await page.getByRole('radio', { name: 'Charts' }).click()
   await expect(tiles(page)).toHaveCount(2)
   await page.getByRole('searchbox', { name: 'Search the gallery' }).fill('distribution')
   await expect(tiles(page)).toHaveCount(1)
   await page.getByRole('searchbox', { name: 'Search the gallery' }).fill('')
-  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await page.getByRole('radio', { name: 'All', exact: true }).click()
   await expect(tiles(page)).toHaveCount(3)
 
   // thumbnails arrive in idle time for 2D charts

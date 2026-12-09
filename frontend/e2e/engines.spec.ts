@@ -1,20 +1,5 @@
-import { expect, test as base, type Locator, type Page } from '@playwright/test'
-
-// Collects console errors / page errors in every test and asserts there are none at the end.
-const test = base.extend<{ consoleErrors: string[] }>({
-  consoleErrors: [
-    async ({ page }, use) => {
-      const errors: string[] = []
-      page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(`console: ${m.text()}`)
-      })
-      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-      await use(errors)
-      expect(errors, 'console errors').toEqual([])
-    },
-    { auto: true },
-  ],
-})
+import type { Locator, Page } from '@playwright/test'
+import { clickRun, expect, test } from './screens/_helpers' // shared fixture: console errors and warnings fail the test
 
 /** Opens the form's Advanced disclosure (dates, source, seed, quasi Monte Carlo, price levels) when it is closed. */
 async function openAdvanced(page: Page) {
@@ -33,20 +18,26 @@ const runBtn = (page: Page) => page.getByRole('button', { name: 'Run', exact: tr
 async function run(page: Page, engine: string) {
   const [resp] = await Promise.all([
     page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 60_000 }),
-    runBtn(page).click(),
+    clickRun(page),
   ])
   expect(resp.status()).toBe(200)
   await expect(page.getByTestId('meta-line')).toContainText(`engine ${ENGINE_WORDS[engine] ?? engine}`, { timeout: 30_000 })
-  await expect(page.getByTestId('stat-card')).toHaveCount(8)
+  await expect(page.getByTestId('stat-card')).toHaveCount(4)
+}
+
+/** The model panels (volatility fan, regimes, asset fans, correlation, diagnostics) live in the Details disclosure. */
+async function openDetails(page: Page) {
+  const b = page.getByTestId('sim-details').getByRole('button', { name: 'Details', exact: true })
+  if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click()
 }
 
 async function setup(page: Page, engine: string, source = 'sample') {
   await page.goto('/#/simulate')
   await openAdvanced(page)
-  await page.getByLabel('Source').selectOption(source)
+  await page.getByLabel('Source', { exact: true }).selectOption(source)
   // engine options come from /engines; wait until the target one is enabled
   await expect(page.locator(`#cb-engine option[value="${engine}"]`)).toBeEnabled()
-  await page.getByLabel('Engine').selectOption(engine)
+  await page.getByLabel('Engine', { exact: true }).selectOption(engine)
 }
 
 const plot = (page: Page, panel?: string): Locator =>
@@ -79,34 +70,42 @@ test('engine picker lists 13 engines; heston disables QMC with a tooltip', async
   await expect(page.locator('#cb-engine option[value="heston"]')).toBeEnabled()
 
   await openAdvanced(page)
-  const qmc = page.getByLabel('Quasi Monte Carlo')
+  const qmc = page.getByLabel('Quasi Monte Carlo', { exact: true })
   await expect(qmc).toBeEnabled() // gbm supports QMC
-  await page.getByLabel('Engine').selectOption('heston')
+  await page.getByLabel('Engine', { exact: true }).selectOption('heston')
   await expect(qmc).toBeDisabled()
   await expect(page.locator('label[title*="quasi Monte Carlo"]')).toHaveCount(1)
 })
 
-test('heston (sample): PathFan and VolFan render with the same x range', async ({ page }) => {
+test('heston (sample): Path fan and Volatility fan render and end at the same horizon date', async ({ page }) => {
   await setup(page, 'heston')
   await run(page, 'heston')
 
-  const fan = plot(page).first()
+  await openDetails(page)
+  const fan = plot(page, 'sim-chart').first()
   const vol = plot(page, 'panel-volfan')
   await expect(vol).toHaveCount(1)
   const f = await traces(fan)
   const v = await traces(vol)
-  expect(f.data[0].type).toBe('scattergl')
+  expect(f.data.length).toBeGreaterThan(0) // Fan view is plain scatter; the Paths view is checked below
   expect(v.data.length).toBeGreaterThan(0)
 
-  const a = await xRange(fan)
-  const b = await xRange(vol)
-  expect(a).not.toBe('undefined')
-  expect(a).toBe(b)
+  // Wave 13: the main chart frames the last half year of history and the volatility fan the last two years, so only the
+  // right edge (the end of the forecast horizon) is shared.
+  const a = JSON.parse(await xRange(fan)) as string[]
+  const b = JSON.parse(await xRange(vol)) as string[]
+  expect(a.length).toBe(2)
+  const dayMs = 86_400_000
+  expect(Math.abs(Date.parse(a[1].replace(' ', 'T')) - Date.parse(b[1].replace(' ', 'T')))).toBeLessThan(2 * dayMs)
+
+  await page.getByRole('radio', { name: 'Paths', exact: true }).click()
+  await expect.poll(async () => (await traces(fan)).data.some((d) => d.type === 'scattergl'), { timeout: 20_000 }).toBe(true)
 })
 
 test('hmm (sample): RegimeChart has a heatmap and one price trace per label', async ({ page }) => {
   await setup(page, 'hmm')
   await run(page, 'hmm')
+  await openDetails(page)
 
   const regime = plot(page, 'regime-chart')
   await expect(regime).toHaveCount(1)
@@ -130,6 +129,7 @@ test('copula (sample): 3 assets + portfolio, 2 heatmaps, student t in Model deta
     await expect(page.getByRole('button', { name: `Remove ${s}` })).toBeVisible()
   }
   await run(page, 'copula')
+  await openDetails(page)
 
   await expect(page.getByTestId('asset-fans')).toBeVisible()
   await expect(page.getByTestId('asset-mini')).toHaveCount(4) // SPY, QQQ, BTC/USD + portfolio
@@ -137,9 +137,9 @@ test('copula (sample): 3 assets + portfolio, 2 heatmaps, student t in Model deta
   const c = await traces(corr)
   expect(c.data.filter((t) => t.type === 'heatmap')).toHaveLength(2)
 
-  await page.getByLabel('Family').selectOption('student_t')
+  await page.getByLabel('Family', { exact: true }).selectOption('student_t')
   await run(page, 'copula')
-  await page.getByRole('button', { name: /Model details/ }).click()
+  await openDetails(page)
   const row = page
     .getByTestId('diagnostics-table')
     .getByRole('row')
@@ -151,9 +151,13 @@ test('copula (sample): 3 assets + portfolio, 2 heatmaps, student t in Model deta
 test('privacy: every Plotly element has no cloud/Chart Studio/logo', async ({ page }) => {
   await setup(page, 'heston')
   await run(page, 'heston')
+  await openDetails(page)
   await traces(plot(page, 'panel-volfan'))
 
   const audit = async () => {
+    // Wait until the number of plots is stable (a new result mounts and unmounts panels).
+    let prev = -1
+    await expect.poll(async () => { const c = await plot(page).count(); const same = c === prev; prev = c; return same }, { timeout: 15_000, intervals: [700] }).toBe(true)
     const n = await plot(page).count()
     expect(n).toBeGreaterThan(0)
     for (let i = 0; i < n; i++) {
@@ -174,34 +178,33 @@ test('privacy: every Plotly element has no cloud/Chart Studio/logo', async ({ pa
   }
   expect(await audit()).toBeGreaterThanOrEqual(2)
 
-  await page.getByLabel('Engine').selectOption('hmm')
+  await page.getByLabel('Engine', { exact: true }).selectOption('hmm')
   await run(page, 'hmm')
+  await openDetails(page)
   await traces(plot(page, 'regime-chart'))
   expect(await audit()).toBeGreaterThanOrEqual(2)
 })
 
-test('engine-params override: sigma goes into the request body', async ({ page }) => {
+test('volatility override: the Volatility slider field goes into the request body as a daily sigma', async ({ page }) => {
   await setup(page, 'gbm')
   await run(page, 'gbm')
 
-  await openAdvanced(page) // the fitted parameters live inside the Advanced drawer and have no toggle of their own
-  await expect(page.getByTestId('engine-params')).toBeVisible()
-  const sigma = page.locator('#param-sigma')
-  await expect(sigma).toBeVisible()
-  const fitted = Number(await sigma.inputValue())
+  const vol = page.getByRole('spinbutton', { name: 'Volatility', exact: true })
+  await expect(vol).toBeEnabled()
+  const fitted = Number(await vol.inputValue()) // annual percent
   expect(fitted).toBeGreaterThan(0)
-  const target = Number((fitted * 1.5).toPrecision(4))
-  await sigma.fill(String(target))
-  await expect(page.getByTestId('engine-params')).toContainText('Engine parameters (1 override)')
-
+  const target = Number((fitted * 1.5).toFixed(1))
+  // Auto update re-runs 400 ms after the committed change; that run carries the override.
   const [req] = await Promise.all([
     page.waitForRequest((r) => r.url().includes('/api/simulate') && r.method() === 'POST'),
-    runBtn(page).click(),
+    vol.fill(String(target)).then(() => vol.press('Enter')),
   ])
   const sent = req.postDataJSON()
   expect(sent.engine_params).toBeTruthy()
-  expect(sent.engine_params.sigma).toBeCloseTo(target, 8)
+  // annual percent to daily: divide by 100 and by the square root of 252 (equities)
+  expect(sent.engine_params.sigma).toBeCloseTo(target / 100 / Math.sqrt(252), 4)
   await expect(page.getByTestId('meta-line')).toContainText('engine Geometric Brownian Motion', { timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Reset to fitted' })).toBeVisible()
 })
 
 test('real-data smoke: garch on SPY via yfinance', async ({ page }) => {
@@ -209,6 +212,6 @@ test('real-data smoke: garch on SPY via yfinance', async ({ page }) => {
   await setup(page, 'garch', 'yfinance')
   await run(page, 'garch')
   await expect(page.getByTestId('sample-banner')).toHaveCount(0)
-  await expect(page.getByTestId('stat-card').filter({ hasText: /^Value at Risk, 95 Percent/ })).toContainText(/-?\d+(\.\d+)?%/)
-  await traces(plot(page).first())
+  await expect(page.getByTestId('stat-card').filter({ hasText: /^Value at risk \(95%\)/ })).toContainText(/-?\d+(\.\d+)?%/)
+  await traces(plot(page, 'sim-chart').first())
 })

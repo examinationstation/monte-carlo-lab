@@ -1,4 +1,5 @@
 import type { RunKind, RunStatus } from '../../api/client'
+import { fmtInt, fmtNumber } from '../../lib/format'
 import {
   ENGINE_NAMES, METHOD_NAMES, MISSING, MODE_NAMES, MODEL_NAMES, STRATEGY_NAMES, engineName, fmtDateTime, metricName, modeName,
   modelName, paramName, plainWords, runKindName, runStatusName, strategyName, titleCase,
@@ -28,13 +29,19 @@ export const STATUS_LABEL: Record<RunStatus, string> = {
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 
 export function fmtNum(x: unknown, digits = 4): string {
-  return isNum(x) ? x.toFixed(digits) : MISSING
+  return isNum(x) ? fmtNumber(x, { dp: digits }) : MISSING
 }
 
 /** "1.2 seconds" or "420 milliseconds". */
 export function fmtRuntime(ms: number | null | undefined): string {
   if (!isNum(ms)) return MISSING
-  return ms < 1000 ? `${Math.round(ms)} milliseconds` : `${(ms / 1000).toFixed(1)} seconds`
+  return ms < 1000 ? `${fmtInt(Math.round(ms))} milliseconds` : `${fmtNumber(ms / 1000, { dp: 1 })} seconds`
+}
+
+/** The History table's short time: "39 ms", "1.0 s". */
+export function fmtRuntimeShort(ms: number | null | undefined): string {
+  if (!isNum(ms)) return MISSING
+  return ms < 1000 ? `${fmtInt(Math.round(ms))} ms` : `${fmtNumber(ms / 1000, { dp: 1 })} s`
 }
 
 /** A long date with the time: "20 November 2026 at 10:00". */

@@ -28,11 +28,32 @@ export interface SimFormState {
   overrides: Record<string, number>
 }
 
+/** Main chart mode: the percentile fan or the individual display paths. */
+export type ViewMode = 'fan' | 'paths'
+
+/**
+ * UI only state of the simulator. It lives in this store so the view survives a switch of page, but it is NEVER read by
+ * `toRequest()`: changing any of it cannot change a request body.
+ */
+export interface SimUiState {
+  viewMode: ViewMode
+  /** Percentile marked on the outcome histogram (5, 25, 50, 75, 95 or any value from 1 to 99). */
+  percentile: number
+  /** Price level the histogram reports the chance of ending below. null: use the request target, if any. */
+  outcomeTarget: number | null
+  /** Re run 400 ms after the last committed change (never for background sized runs). */
+  autoUpdate: boolean
+}
+
 export type CopulaFamily = NonNullable<SimRequest['copula_family']>
 export const COPULA_MAX_EXTRA = 9
 export const MULTI_ASSET_ENGINE: EngineName = 'copula'
 
 export interface SimActions {
+  setViewMode: (v: ViewMode) => void
+  setPercentile: (v: number) => void
+  setOutcomeTarget: (v: number | null) => void
+  setAutoUpdate: (v: boolean) => void
   addCopulaSymbol: (v: string) => void
   removeCopulaSymbol: (v: string) => void
   setCopulaFamily: (v: CopulaFamily) => void
@@ -55,7 +76,10 @@ export interface SimActions {
   toRequest: () => SimRequest
 }
 
-export const initialSimState: SimFormState = {
+export const initialUiState: SimUiState = { viewMode: 'fan', percentile: 50, outcomeTarget: null, autoUpdate: true }
+
+export const initialSimState: SimFormState & SimUiState = {
+  ...initialUiState,
   symbol: 'SPY',
   start: null,
   end: null,
@@ -74,8 +98,12 @@ export const initialSimState: SimFormState = {
   overrides: {},
 }
 
-export const useSimStore = create<SimFormState & SimActions>()((set, get) => ({
+export const useSimStore = create<SimFormState & SimUiState & SimActions>()((set, get) => ({
   ...initialSimState,
+  setViewMode: (viewMode) => set({ viewMode }),
+  setPercentile: (percentile) => set({ percentile }),
+  setOutcomeTarget: (outcomeTarget) => set({ outcomeTarget }),
+  setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
   addCopulaSymbol: (v) => {
     const sym = v.trim().toUpperCase()
     const { copulaSymbols, symbol } = get()

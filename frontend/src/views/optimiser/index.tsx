@@ -144,7 +144,7 @@ export default function OptimiserView() {
   }
 
   return (
-    <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimiser-view">
+    <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimiser-view">
       <PageHeader view="optimiser" />
       <Section id="settings" title="Setup" icon={SlidersHorizontal} reveal={false}>
       <ControlCard
@@ -166,7 +166,7 @@ export default function OptimiserView() {
       >
         <FormSection title="Data" icon={Database} help="Prices to optimise on.">
           <TextField label="Symbol" help="The ticker to optimise, for example SPY, Apple or Bitcoin." value={symbol} onChange={(e) => setSymbol(e.target.value)} />
-          <div className="flex flex-wrap gap-1.5" style={{ gridColumn: '1 / -1' }} role="group" aria-label="Quick tickers">
+          <div className="flex flex-wrap gap-2" style={{ gridColumn: '1 / -1' }} role="group" aria-label="Quick tickers">
             {POPULAR_SYMBOLS.map((s) => (
               <Chip key={s} mono selected={symbol.trim().toUpperCase() === s} onClick={() => setSymbol(s)}>
                 {s}
@@ -181,7 +181,7 @@ export default function OptimiserView() {
           </div>
         </FormSection>
         {catalogueError && (
-          <p role="alert" className="text-sm text-down">
+          <p role="alert" className="text-sm text-loss">
             Could not load strategy defaults: {catalogueError}
           </p>
         )}
@@ -298,7 +298,7 @@ export default function OptimiserView() {
           icon={BarChart3}
           title="No optimisation yet"
           hint="Pick a strategy and search space, then run. The surface, plateau, out of sample result, Deflated Sharpe Ratio and Probability of Backtest Overfitting appear here."
-          actions={[{ label: 'Reset defaults', icon: Play, onClick: quick }]}
+          actions={[{ label: 'Run with defaults', icon: Play, variant: 'secondary', onClick: quick }]}
         />
       )}
       {job.status === 'done' && job.result && <OptimiseResults r={job.result} />}

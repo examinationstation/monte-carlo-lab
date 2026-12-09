@@ -1,0 +1,108 @@
+{
+  "goal": "Every accepted finding in docs/review/wave13-editor-{design,a11y,code}.md is fixed in the owner's files, with tsc, lint (0 errors), vitest and build green, and no change to any API request body or simulation output.",
+  "final_verify": [
+    "cd frontend && npx tsc --noEmit -p tsconfig.app.json",
+    "cd frontend && npm run lint",
+    "cd frontend && npx vitest run",
+    "cd frontend && npm run build && npm run check:bundle"
+  ],
+  "waves": [
+    {
+      "wave": 1,
+      "tasks": [
+        {
+          "id": "fix-kit",
+          "title": "Kit, shell, theme and Plotly host fixes",
+          "owns": [
+            "frontend/src/components/**",
+            "frontend/src/theme.css",
+            "frontend/src/charts/usePlotly.ts",
+            "frontend/src/App.tsx",
+            "frontend/src/snapshot/**",
+            "frontend/tests/shell/**",
+            "frontend/tests/kit/**"
+          ],
+          "instructions": "See brief section fix-kit.",
+          "verify": "npx vitest run tests/shell tests/components",
+          "hard": true
+        },
+        {
+          "id": "fix-sim",
+          "title": "Simulator fixes",
+          "owns": [
+            "frontend/src/views/simulate/**",
+            "frontend/src/views/SimulateView.tsx",
+            "frontend/src/charts/sim/**",
+            "frontend/tests/sim/**",
+            "frontend/tests/SimulateView.test.tsx"
+          ],
+          "instructions": "See brief section fix-sim.",
+          "verify": "npx vitest run tests/sim",
+          "hard": true
+        },
+        {
+          "id": "fix-analysis",
+          "title": "Distribution, convergence, compare, regime, console, words",
+          "owns": [
+            "frontend/src/views/distribution/**",
+            "frontend/src/charts/distribution/**",
+            "frontend/src/views/convergence/**",
+            "frontend/src/charts/convergence/**",
+            "frontend/src/views/compare/**",
+            "frontend/src/charts/compare/**",
+            "frontend/src/views/regime/**",
+            "frontend/src/charts/regime/**",
+            "frontend/src/views/console/**",
+            "frontend/src/lib/words.ts",
+            "frontend/tests/distribution/**",
+            "frontend/tests/convergence/**",
+            "frontend/tests/compare/**",
+            "frontend/tests/regime/**",
+            "frontend/tests/console/**"
+          ],
+          "instructions": "See brief section fix-analysis.",
+          "verify": "npx vitest run",
+          "hard": false
+        },
+        {
+          "id": "fix-run-views",
+          "title": "Forecast, backtest, optimiser",
+          "owns": [
+            "frontend/src/views/forecast/**",
+            "frontend/src/charts/forecast/**",
+            "frontend/src/views/backtest/**",
+            "frontend/src/charts/backtest/**",
+            "frontend/src/views/optimiser/**",
+            "frontend/src/charts/optimiser/**",
+            "frontend/tests/forecast/**",
+            "frontend/tests/backtest/**",
+            "frontend/tests/optimiser/**"
+          ],
+          "instructions": "See brief section fix-run-views.",
+          "verify": "npx vitest run",
+          "hard": false
+        },
+        {
+          "id": "fix-records",
+          "title": "History, home, gallery, format helper",
+          "owns": [
+            "frontend/src/views/history/**",
+            "frontend/src/views/home/**",
+            "frontend/src/views/gallery/**",
+            "frontend/src/gallery/**",
+            "frontend/src/views/EngineParams.tsx",
+            "frontend/src/charts/DiagnosticsTable.tsx",
+            "frontend/src/lib/format.ts",
+            "frontend/tests/lib/**",
+            "frontend/tests/history/**",
+            "frontend/tests/home/**",
+            "frontend/tests/gallery/**"
+          ],
+          "instructions": "See brief section fix-records.",
+          "verify": "npx vitest run",
+          "hard": false
+        }
+      ]
+    }
+  ]
+}

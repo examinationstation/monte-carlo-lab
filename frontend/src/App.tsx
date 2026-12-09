@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Keyboard, Moon, Sun, Tag } from 'lucide-react'
-import { Backdrop, CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, PointerSheen, ShortcutHelp, ToastHost, TopBar, type PaletteItem } from './components'
+import { PAGE_MAX } from './components/styles'
+import { CommandPalette, GLOBAL_SYMBOL_ID, POPULAR_SYMBOLS, ShortcutHelp, ToastHost, TopBar, buttonClass, type PaletteItem } from './components'
 import { useUiStore } from './state/uiStore'
 import { useResultStore } from './state/resultStore'
 import { useSimStore } from './state/simStore'
@@ -101,14 +102,11 @@ function Shell() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="app-bg" aria-hidden="true" />
-      <Backdrop group={current.group} />
-      <PointerSheen />
       <ToastHost />
       <div className="flex min-w-0 flex-1 flex-col">
         <button
           type="button"
-          className="btn sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90]"
+          className={`${buttonClass('secondary', 'md')} sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90]`}
           onClick={() => mainRef.current?.focus()}
         >
           Skip to content
@@ -128,13 +126,13 @@ function Shell() {
           tabIndex={-1}
           id="main-content"
           aria-label={current.label}
-          className="mx-auto flex w-full min-w-0 max-w-[1680px] flex-1 flex-col gap-4 px-3 py-5 outline-none sm:px-6 sm:py-7"
+          className={`mx-auto flex w-full min-w-0 ${PAGE_MAX} flex-1 flex-col gap-6 px-4 py-6 outline-none sm:px-6 sm:py-8`}
         >
           <SimContext.Provider value={sim}>
             <ViewHost id={view} />
           </SimContext.Provider>
         </main>
-        <footer className="p-5 text-center text-sm text-muted">Research and education tool. Not investment advice.</footer>
+        <footer className="border-0 border-t border-solid border-line px-4 py-4 text-center text-xs text-muted">Research and education tool. Not investment advice.</footer>
       </div>
       {help && <ShortcutHelp onClose={() => setHelp(false)} />}
       {palette && <CommandPalette items={paletteItems} onClose={() => setPalette(false)} />}

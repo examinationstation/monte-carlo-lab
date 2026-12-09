@@ -56,7 +56,7 @@ test('every card has an icon, the full name, its one line question and its Alt d
   expect(cards[0].querySelector('svg')).not.toBeNull()
   expect(cards[0]).toHaveAttribute('aria-current', 'page')
   expect(cards[1]).not.toHaveAttribute('aria-current')
-  expect(within(panel).getByTestId('mega-art')).toHaveAttribute('aria-hidden', 'true') // the decorative art preview
+  expect(within(panel).queryByTestId('mega-art')).toBeNull() // plain list, no art preview
 })
 
 test('hover opens after a delay (not at once), and moving away closes it unless the pointer enters the panel', () => {
@@ -140,7 +140,7 @@ test('arrow keys: Down on a trigger enters the panel, arrows move between cards 
   expect(document.activeElement).toBe(bar().getByRole('link', { name: 'Home' }))
 })
 
-test('the bar lists exactly Home, Gallery and the four menu groups, and the sliding pill follows the current view', () => {
+test('the bar lists exactly Home, Gallery and the four menu groups, and the active pill follows the current view', () => {
   expect(MENU_GROUPS).toEqual(['Simulate', 'Predict', 'Strategy', 'Workspace'])
   const { rerender } = render(<TopBar {...props} current="gallery" />)
   expect(bar().getAllByRole('button').map((b) => b.textContent?.trim())).toEqual([...MENU_GROUPS])
@@ -153,7 +153,7 @@ test('the bar lists exactly Home, Gallery and the four menu groups, and the slid
 test('the bar carries the ticker picker, the palette button, the theme switch and the help button', () => {
   render(<TopBar {...props} />)
   expect(screen.getByLabelText('Ticker')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Search commands' }))
   expect(props.onPalette).toHaveBeenCalled()
   expect(screen.getByRole('button', { name: 'Toggle theme' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))

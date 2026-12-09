@@ -1,4 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+import { expect, setField, test } from './screens/_helpers' // shared fixture: console errors and warnings fail the test
 
 /**
  * Section 9.3 edge cases in the UI: the API `detail` reaches the screen for a bad symbol, a
@@ -42,6 +43,12 @@ async function openSimulate(page: Page) {
 
 const run = (sim: ReturnType<Page['locator']>) => sim.getByRole('button', { name: 'Run', exact: true })
 const failed = (sim: ReturnType<Page['locator']>) => sim.getByRole('alert').filter({ hasText: 'Simulation failed' })
+
+// This spec fabricates failing responses (404, 422, 502, aborted requests) on purpose, and the browser itself logs each failed
+// request as a console error ("Failed to load resource", "net::ERR_..."). Those lines are expected here and nowhere else.
+test.beforeEach(async ({ allowConsole }) => {
+  allowConsole.push(/Failed to load resource|net::ERR_|Failed to fetch|NetworkError/i)
+})
 
 test.describe('Simulate: bad symbol', () => {
   test('404 detail is shown verbatim', async ({ page }) => {
@@ -102,9 +109,8 @@ test.describe('Simulate: huge request', () => {
     page.on('request', (r) => {
       if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/simulate') posted++
     })
-    await sim.locator('#cb-horizon').fill('2520')
-    const slider = sim.getByLabel('Number of paths')
-    await slider.fill((await slider.getAttribute('max')) ?? '100') // max paths x 2520 days >> 50M cells
+    await setField(sim, 'Horizon', 2520)
+    await setField(sim, 'Number of paths', 100_000) // max paths x 2520 days >> 50M cells
     const hint = sim.getByTestId('size-hint')
     await expect(hint).toBeVisible()
     await expect(hint).toContainText('over the limit')

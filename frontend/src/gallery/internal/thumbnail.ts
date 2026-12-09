@@ -1,3 +1,4 @@
+import { parseColor, readThemeTokens } from '../../charts/plotTheme'
 import type { ChartCapture, GalleryItem } from '../types'
 import { asDraw } from './plotlyDraw'
 import { thinDeep } from './normalise'
@@ -19,18 +20,10 @@ function idle(fn: () => void): void {
 
 const GL_TO_SVG: Record<string, string> = { scattergl: 'scatter', heatmapgl: 'heatmap', pointcloud: 'scatter' }
 
-function themeSurface(): string {
-  try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
-    if (v) return v
-  } catch {
-    /* fall through */
-  }
-  return '#0d1322'
-}
-
+/** No paper colour, or one that is fully transparent: the thumbnail then takes the surface token. */
 function isClear(c: unknown): boolean {
-  return typeof c !== 'string' || c === '' || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c)
+  if (typeof c !== 'string' || c === '' || c === 'transparent') return true
+  return parseColor(c)?.[3] === 0
 }
 
 /** The 2D figure redrawn small: GL traces become plain traces (no WebGL context), long traces thinned, chrome removed, theme kept. */
@@ -55,7 +48,7 @@ export function thumbnailFigure(item: ChartCapture): { data: unknown[]; layout: 
   delete layout.updatemenus
   delete layout.sliders
   delete layout.uirevision
-  if (isClear(base.paper_bgcolor)) layout.paper_bgcolor = themeSurface()
+  if (isClear(base.paper_bgcolor)) layout.paper_bgcolor = readThemeTokens().surface
   return { data, layout }
 }
 

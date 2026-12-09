@@ -94,11 +94,13 @@ describe('DistributionView', () => {
     useResultStore.setState({ lastSim: makeSim({ stats: { ...makeSim().stats, var95: 0.15, cvar95: 0.1999 } }) })
     render(<DistributionView />)
     expect(mocks.react).toHaveBeenCalled()
-    expect(screen.getByLabelText('Export PNG')).toBeInTheDocument()
-    expect(screen.getByLabelText('Export CSV')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Export PNG').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByLabelText('Export CSV').length).toBeGreaterThanOrEqual(1)
     const cards = screen.getAllByTestId('metric-card').map((c) => c.textContent)
-    expect(cards[0]).toContain('85')
-    expect(cards[1]).toContain('15.00%')
+    expect(cards).toHaveLength(2)
+    expect(cards[0]).toContain('Value at risk (95%)')
+    expect(cards[0]).toContain('15.0%')
+    expect(screen.getByTestId('hist-note').textContent).toContain('$85.00')
     expect(screen.getByTestId('api-reference').textContent).toContain('API exact')
     expect(screen.getByTestId('agree').textContent).toContain('agrees within half a bin')
     expect(screen.getByTestId('agree')).toHaveAttribute('title', expect.stringContaining('half a bin width'))
@@ -109,7 +111,7 @@ describe('DistributionView', () => {
     useResultStore.setState({ lastSim: makeSim({ stats: { ...makeSim().stats, var95: 0.5 } }) })
     render(<DistributionView />)
     expect(screen.getByTestId('agree').textContent).toContain('differs')
-    fireEvent.change(screen.getByLabelText('Confidence level'), { target: { value: '97.5' } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Confidence level' }), { target: { value: '97.5' } })
     expect(screen.getByTestId('conf-readout').textContent).toBe('97.5%')
     expect(screen.getByTestId('api-reference').textContent).toContain('only at 95% and 99%')
   })
@@ -145,7 +147,7 @@ describe('slider performance path', () => {
     useResultStore.setState({ lastSim: makeSim() })
     render(<DistributionView />)
     const reactCalls = mocks.react.mock.calls.length
-    fireEvent.change(screen.getByLabelText('Confidence level'), { target: { value: '92' } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Confidence level' }), { target: { value: '92' } })
     await new Promise((r) => setTimeout(r, 50))
     expect(mocks.react.mock.calls.length).toBe(reactCalls)
     expect(mocks.relayout).toHaveBeenCalled()
@@ -154,17 +156,28 @@ describe('slider performance path', () => {
   })
 })
 
-describe('density-over-horizon surface in the view', () => {
-  it('renders a surface card computed from the display paths, with tooltips on every metric tile', () => {
+describe('density heatmap in the view', () => {
+  it('renders a 2D heatmap card computed from the display paths, with tooltips on every metric tile', () => {
     window.location.hash = '#/distribution'
     useResultStore.setState({ lastSim: makeSim() })
     render(<DistributionView />)
-    const card = screen.getByRole('region', { name: 'Density across horizons' })
-    expect(card).toBeInTheDocument()
-    expect(screen.getByTestId('density-surface')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Density across horizons' })).toBeInTheDocument()
+    expect(screen.getByTestId('panel-density-heatmap')).toBeInTheDocument()
+    expect(screen.getByTestId('density-heatmap')).toBeInTheDocument()
+    expect(screen.queryByTestId('panel-density-surface')).toBeNull()
+    expect(screen.queryByRole('radio', { name: /3D/ })).toBeNull()
     expect(screen.getByRole('img', { name: /Return density by horizon: 2 simulated paths/ })).toBeInTheDocument()
     for (const tile of screen.getAllByTestId('metric-card')) {
-      expect(tile.querySelector('button[aria-label="More information"]')).not.toBeNull()
+      expect(tile.querySelector('button[aria-label^="About "]')).not.toBeNull()
     }
+  })
+
+  it('draws the heatmap, never a 3D trace', async () => {
+    useResultStore.setState({ lastSim: makeSim() })
+    render(<DistributionView />)
+    await screen.findByTestId('density-heatmap')
+    const types = mocks.react.mock.calls.flatMap((c) => ((c as unknown as [unknown, { type: string }[]])[1] ?? []).map((d) => d.type))
+    expect(types).toContain('heatmap')
+    expect(types.some((t) => /3d|surface/.test(t))).toBe(false)
   })
 })

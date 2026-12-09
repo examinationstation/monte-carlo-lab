@@ -32,9 +32,9 @@ export function renderInline(text: string): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (part === '') return null
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2)
-      return <code key={i} className="rounded bg-hover px-1 font-mono text-[0.9em]">{plainText(part.slice(1, -1))}</code>
+      return <code key={i} className="rounded-sm bg-surface-2 px-1 font-mono text-xs">{plainText(part.slice(1, -1))}</code>
     if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__')))
-      return <strong key={i}>{plainText(part.slice(2, -2))}</strong>
+      return <strong key={i} className="font-semibold">{plainText(part.slice(2, -2))}</strong>
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2)
       return <em key={i}>{plainText(part.slice(1, -1))}</em>
     return <Fragment key={i}>{plainText(part)}</Fragment>
@@ -88,7 +88,7 @@ export function renderMarkdown(source: string): ReactNode {
       }
       i++ // closing fence (or end of input)
       out.push(
-        <pre key={k} className="overflow-x-auto rounded-[16px_4px_16px_4px] bg-hover p-3 font-mono text-xs shadow-[inset_0_2px_6px_rgb(0_0_0/0.25)]">
+        <pre key={k} className="overflow-x-auto rounded-md border border-line bg-surface-2 p-3 font-mono text-xs">
           <code>{plainCode(body.join('\n'))}</code>
         </pre>,
       )
@@ -98,7 +98,7 @@ export function renderMarkdown(source: string): ReactNode {
     const h = HEADING.exec(line)
     if (h) {
       const tag = HEADINGS[Math.min(h[1].length, 6) - 1]
-      out.push(createElement(tag, { key: k, className: 'mt-3 font-display font-semibold' }, renderInline(h[2])))
+      out.push(createElement(tag, { key: k, className: 'mt-3 text-base font-semibold text-ink' }, renderInline(h[2])))
       i++
       continue
     }
@@ -117,7 +117,7 @@ export function renderMarkdown(source: string): ReactNode {
             <thead>
               <tr>
                 {header.map((c, j) => (
-                  <th key={j} scope="col" style={{ minWidth: "5rem" }}>
+                  <th key={j} scope="col" className="font-semibold" style={{ minWidth: "5rem" }}>
                     {renderInline(c)}
                   </th>
                 ))}
@@ -152,9 +152,9 @@ export function renderMarkdown(source: string): ReactNode {
       }
       out.push(
         ordered ? (
-          <ol key={k} className="grid list-decimal gap-1 pl-5 text-sm">{items}</ol>
+          <ol key={k} className="grid list-decimal gap-1 pl-6 text-sm">{items}</ol>
         ) : (
-          <ul key={k} className="grid list-disc gap-1 pl-5 text-sm">{items}</ul>
+          <ul key={k} className="grid list-disc gap-1 pl-6 text-sm">{items}</ul>
         ),
       )
       continue

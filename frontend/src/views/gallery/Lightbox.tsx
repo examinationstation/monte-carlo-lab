@@ -1,12 +1,12 @@
 import { ArrowUpRight, ChevronLeft, ChevronRight, Download, Pin, PinOff, Trash, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Button, Icon, IconButton, SampleBadge } from '../../components'
+import { createPortal } from 'react-dom'
+import { Button, Dialog, Icon, IconButton, Notice, SampleBadge } from '../../components'
 import { asDraw, type PlotlyDraw } from '../../gallery/internal/plotlyDraw'
 import { rethemeFigure } from '../../gallery/internal/retheme'
 import type { GalleryItem } from '../../gallery/types'
 import { viewName } from './filters'
 import { cellText, downloadBlob, fileBaseName, longDate, tableToCsv, tidy } from './format'
-import { Modal } from './Modal'
 
 type ChartItem = GalleryItem & { kind: 'chart' }
 type TableItem = GalleryItem & { kind: 'table' }
@@ -54,7 +54,7 @@ function LiveFigure({ item, plotRef, onDrawn }: { item: ChartItem; plotRef: { cu
       alive = false
       plotRef.current = null
       if (P && el) {
-        // Same safe purge and GL disarm as usePlotly: a gl scene may still be starting up.
+        // Same safe purge as usePlotly.
         if (purge) purge(el)
       }
     }
@@ -94,7 +94,7 @@ function FullLedger({ item }: { item: TableItem }) {
 }
 
 export function Lightbox({
-  item, position, total, onClose, onStep, onTogglePin, onDelete, fallbackFocus,
+  item, position, total, onClose, onStep, onTogglePin, onDelete,
 }: {
   item: GalleryItem
   /** 1 based position in the filtered list. */
@@ -104,7 +104,6 @@ export function Lightbox({
   onStep: (dir: -1 | 1) => void
   onTogglePin: (item: GalleryItem) => void
   onDelete: (item: GalleryItem) => void
-  fallbackFocus?: () => HTMLElement | null
 }) {
   const titleId = useId()
   const plotRef = useRef<LivePlot | null>(null)
@@ -116,12 +115,13 @@ export function Lightbox({
   const canPrev = position > 1
   const canNext = position < total
 
-  const onKey = (e: KeyboardEvent): boolean | void => {
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined)
+  keyRef.current = (e) => {
     if (e.key === 'Escape' && confirming) {
       e.preventDefault()
       e.stopPropagation()
       setConfirming(false)
-      return true
+      return
     }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) {
       const t = e.target as HTMLElement | null
@@ -129,9 +129,14 @@ export function Lightbox({
       e.preventDefault()
       if (e.key === 'ArrowLeft' && canPrev) onStep(-1)
       if (e.key === 'ArrowRight' && canNext) onStep(1)
-      return true
     }
   }
+  // Capture phase on window: runs before the dialog's own Escape handler, so Escape can cancel the delete question first.
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e)
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }, [])
 
   const downloadImage = async () => {
     const live = plotRef.current
@@ -151,8 +156,8 @@ export function Lightbox({
     onClose()
   }
 
-  return (
-    <Modal label={title} onClose={onClose} onKey={onKey} fallbackFocus={fallbackFocus}>
+  return createPortal(
+    <Dialog label={title} onClose={onClose} width="max-w-[1180px]" initialFocus="[data-autofocus]">
       <div className="gx-head">
         <div className="min-w-0 flex-1">
           <h2 id={titleId}>{title}</h2>
@@ -172,12 +177,21 @@ export function Lightbox({
       <div className="gx-stage" data-testid="gallery-stage">
         <IconButton icon={ChevronLeft} label="Previous item" className="gx-step gx-prev" disabled={!canPrev} onClick={() => onStep(-1)} variant="secondary" />
         <IconButton icon={ChevronRight} label="Next item" className="gx-step gx-next" disabled={!canNext} onClick={() => onStep(1)} variant="secondary" />
-        {item.kind === 'chart' ? <LiveFigure key={item.id} item={item} plotRef={plotRef} onDrawn={setDrawn} /> : <FullLedger item={item} />}
+        {item.kind === 'chart' && item.is3d ? (
+          <div className="p-6" data-testid="gallery-old-format">
+            <Notice tone="warning" role="alert">
+              <p className="m-0">This chart was saved in an old 3D format and can no longer be drawn.</p>
+              <div className="mt-2">
+                <Button icon={Trash} variant="danger" size="sm" onClick={() => onDelete(item)}>Delete this item</Button>
+              </div>
+            </Notice>
+          </div>
+        ) : item.kind === 'chart' ? <LiveFigure key={item.id} item={item} plotRef={plotRef} onDrawn={setDrawn} /> : <FullLedger item={item} />}
       </div>
       {item.kind === 'table' && item.note && <p className="mx-6 mt-3 text-sm text-muted">{tidy(item.note)}</p>}
       <div className="gx-actions">
         {item.kind === 'chart' ? (
-          <Button icon={Download} variant="primary" onClick={() => void downloadImage()} disabled={!drawn}>Download image</Button>
+          <Button icon={Download} variant="primary" onClick={() => void downloadImage()} disabled={!drawn || !!item.is3d}>Download image</Button>
         ) : (
           <Button icon={Download} variant="primary" onClick={downloadCsv}>Download table</Button>
         )}
@@ -194,6 +208,7 @@ export function Lightbox({
           <Button icon={Trash} variant="ghost" onClick={() => setConfirming(true)}>Delete</Button>
         )}
       </div>
-    </Modal>
+    </Dialog>,
+    document.body,
   )
 }

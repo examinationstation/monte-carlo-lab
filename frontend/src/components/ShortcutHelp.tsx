@@ -1,7 +1,7 @@
-import { Keyboard, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { IconButton } from './Button'
 import { Dialog } from './Dialog'
-import { Icon } from './icons'
+import { KBD } from './styles'
 
 export const SHORTCUTS: [string, string][] = [
   ['Ctrl+K', 'Search views and commands'],
@@ -15,10 +15,9 @@ export const SHORTCUTS: [string, string][] = [
 export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   return (
     <Dialog onClose={onClose} labelledBy="shortcut-title" initialFocus="button[data-close]">
-      <div className="grid gap-4 p-5 sm:p-6">
+      <div className="grid gap-4 p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="shortcut-title" className="flex items-center gap-2 text-lg font-medium">
-            <Icon icon={Keyboard} size={20} className="text-accent" />
+          <h2 id="shortcut-title" className="text-base font-semibold text-ink">
             Keyboard shortcuts
           </h2>
           <span data-close-wrap>
@@ -29,13 +28,13 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
           {SHORTCUTS.map(([k, d]) => (
             <div key={k} className="grid gap-1 sm:grid-cols-[11rem_1fr] sm:gap-3">
               <dt>
-                <kbd className="kbd">{k}</kbd>
+                <kbd className={`${KBD} inline-flex`}>{k}</kbd>
               </dt>
-              <dd className="text-muted">{d}</dd>
+              <dd className="text-ink-2">{d}</dd>
             </div>
           ))}
         </dl>
-        <a href="#/intro" data-testid="help-welcome" onClick={onClose} className="text-sm text-accent no-underline hover:underline">
+        <a href="#/intro" data-testid="help-welcome" onClick={onClose} className="text-sm text-accent hover:underline">
           What is this lab?
         </a>
         <p className="text-xs text-muted">Research and education only. Never places trades. Not investment advice.</p>

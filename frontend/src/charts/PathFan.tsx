@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadPlotly, plotConfig, plotlyIfLoaded, usePlotly, type PlotSpec } from './usePlotly'
 import { downloadText } from './common'
+import { fmtPrice } from '../lib/format'
 import { Download, ImageDown } from 'lucide-react'
 import { SampleBadge } from '../components/Badge'
 import { IconButton } from '../components/Button'
@@ -184,7 +185,7 @@ export function buildFanFigure(p: PathFanProps, o: BuildOpts): PlotSpec {
     })
     annotations.push({
       xref: 'paper', x: 1, xanchor: 'right', y: v, yanchor: 'bottom', yref: 'y',
-      text: `${name} ${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
+      text: `${name} ${fmtPrice(v)}`,
       showarrow: false, font: { color, size: 11 },
     })
   }
@@ -270,12 +271,12 @@ export function PathFan(props: PathFanProps) {
   return (
     <div style={{ position: 'relative' }} data-testid={hasData ? 'path-fan' : 'path-fan-empty'}>
       {hiddenHtml && (
-        <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' }}>
+        <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-2)' }}>
           No simulation yet
         </div>
       )}
       {hasData && !webgl && (
-        <div role="status" style={{ fontSize: 12, color: 'var(--text-dim)', padding: '4px 8px' }}>
+        <div role="status" style={{ fontSize: 12, color: 'var(--text-2)', padding: '4px 8px' }}>
           WebGL unavailable: using slower SVG rendering. Path cloud may be less smooth.
         </div>
       )}
@@ -289,7 +290,7 @@ export function PathFan(props: PathFanProps) {
                   key={g.id}
                   type="button"
                   aria-pressed={on}
-                  className={`inline-flex min-h-7 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold transition-colors ${on ? 'border-cyan/60 bg-cyan/15 text-accent' : 'border-line-strong text-muted line-through decoration-1 hover:text-ink'}`}
+                  className={`inline-flex min-h-7 cursor-pointer items-center rounded-sm border px-3 text-xs font-medium transition-colors duration-(--dur-fast) ${on ? 'border-transparent bg-accent-soft text-accent' : 'border-control text-muted hover:text-ink'}`}
                   onClick={() =>
                     setHidden((h) => {
                       const n = new Set(h)

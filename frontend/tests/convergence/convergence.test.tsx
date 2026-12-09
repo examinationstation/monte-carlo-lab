@@ -17,7 +17,7 @@ vi.mock('../../src/views/useEngines', () => ({ useEngines: () => mocks.engines }
 import { api, ApiError, type EngineInfo, type SimRequest, type SimResult } from '../../src/api/client'
 import { useResultStore } from '../../src/state/resultStore'
 import ConvergenceView, { compareRows, seedMetrics, seedRequests, variantRequest } from '../../src/views/convergence'
-import { meanBandFigure, referenceSE, seFigure, seedFigure, spread, tailStdError, varianceReduction } from '../../src/charts/convergence/figures'
+import { compareFigure, meanBandFigure, referenceSE, seFigure, seedFigure, spread, tailStdError, varianceReduction } from '../../src/charts/convergence/figures'
 
 const NS = [128, 256, 512, 1024, 2048, 4096]
 const convergence = (se1: number, mean = 100) => NS.map((n) => ({ n, mean, std_error: se1 / Math.sqrt(n) }))
@@ -88,6 +88,13 @@ describe('maths', () => {
     const sf = seedFigure(seedMetrics([sim(), sim({ mean: 101 })]))!
     expect(sf.data).toHaveLength(3)
     expect(sf.data[1].xaxis).toBe('x2')
+  })
+  it('compare figure: series i uses categorical token i and dash pattern i', () => {
+    const pts = convergence(5)
+    const f = compareFigure([{ name: 'a', points: pts }, { name: 'b', points: pts }, { name: 'c', points: pts }])!
+    expect(f.data.map((d) => d.line.dash)).toEqual(['solid', 'dot', 'dash'])
+    expect(new Set(f.data.map((d) => d.line.color)).size).toBe(3)
+    expect(compareFigure([])).toBeNull()
   })
   it('compareRows computes the factor against the pseudo run; requests keep symbol/engine/horizon', () => {
     const rows = compareRows({ pseudo: sim({ se1: 20 }), antithetic: sim({ se1: 10 }), qmc: sim({ se1: 5 }) })

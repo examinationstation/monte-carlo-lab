@@ -1,7 +1,8 @@
 import { Download, Table2 } from 'lucide-react'
 import { IconButton } from '../components/Button'
 import { TableCard } from '../components/TableCard'
-import { MISSING, minus, paramName, plainWords } from '../lib/words'
+import { MINUS, MISSING, fmtPct, fmtSig } from '../lib/format'
+import { minus, paramName, plainWords } from '../lib/words'
 import { downloadText, rowsToCsv } from './common'
 
 export interface DiagnosticsTableProps {
@@ -54,7 +55,7 @@ export function fmtNum(x: number): string {
   if (Number.isInteger(x)) return String(x)
   const a = Math.abs(x)
   if (a !== 0 && (a < 1e-3 || a >= 1e6)) return x.toExponential(3)
-  return String(Number(x.toPrecision(5)))
+  return fmtSig(x, 5)
 }
 
 export function fmtValue(v: unknown): string {
@@ -74,7 +75,7 @@ export function fmtValue(v: unknown): string {
 }
 
 export function fmtAnnualised(a: Annualised): string {
-  const one = (x: number) => `${(x * 100).toFixed(2)}%`
+  const one = (x: number) => fmtPct(x, { dp: 2 })
   const v = Array.isArray(a.value) ? `[${a.value.slice(0, 8).map(one).join(', ')}${a.value.length > 8 ? ', …' : ''}]` : one(a.value)
   return a.kind === 'vol' ? `${v} volatility` : `${v} a year`
 }
@@ -103,7 +104,9 @@ export function diagnosticRows(
 }
 
 export function diagnosticsCsv(rows: DiagRow[]): string {
-  return rowsToCsv([['section', 'key', 'value', 'annualised'], ...rows.map((r) => [r.section, r.key, r.value, r.annualised ?? ''])])
+  // The file keeps plain ASCII minus signs so spreadsheets read the numbers; the screen uses the true minus.
+  const ascii = (s: string) => s.split(MINUS).join('-')
+  return rowsToCsv([['section', 'key', 'value', 'annualised'], ...rows.map((r) => [r.section, r.key, ascii(r.value), r.annualised ? ascii(r.annualised) : ''])])
 }
 
 /** A number written with a true minus sign, also inside an exponent ("1.2e−5"). */

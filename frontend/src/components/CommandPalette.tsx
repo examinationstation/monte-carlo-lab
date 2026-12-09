@@ -2,6 +2,7 @@ import { CornerDownLeft, Search } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Dialog } from './Dialog'
 import { Icon, type LucideIcon } from './icons'
+import { KBD } from './styles'
 
 export interface PaletteItem {
   id: string
@@ -92,9 +93,9 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
               run(results[idx])
             }
           }}
-          className="h-14 w-full bg-transparent text-base text-ink outline-none placeholder:text-muted"
+          className="h-12 w-full bg-transparent text-base text-ink outline-none placeholder:text-muted"
         />
-        <span className="kbd shrink-0">Esc</span>
+        <span className={`${KBD} inline-flex shrink-0`}>Esc</span>
       </div>
       <ul ref={listRef} id={listId} role="listbox" aria-label="Commands" className="max-h-[50vh] overflow-auto p-2">
         {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">No matching command.</li>}
@@ -103,19 +104,18 @@ export function CommandPalette({ items, onClose }: { items: PaletteItem[]; onClo
           lastGroup = it.group
           return (
             <li key={it.id} role="presentation">
-              {header && q.trim() === '' && <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted">{it.group}</p>}
+              {header && q.trim() === '' && <p className="px-3 pb-1 pt-3 text-xs font-medium text-ink-2">{it.group}</p>}
               <div
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === idx}
-                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${i === idx ? 'bg-hover text-ink' : 'text-ink'}`}
-                style={i === idx ? { boxShadow: 'inset 2px 0 0 var(--accent-1)' } : undefined}
+                className={`flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm text-ink ${i === idx ? 'bg-accent-soft' : ''}`}
                 onMouseMove={() => setIdx(i)}
                 onClick={() => run(it)}
               >
-                {it.icon && <Icon icon={it.icon} size={17} className="shrink-0 text-accent" />}
+                {it.icon && <Icon icon={it.icon} size={16} className="shrink-0 text-ink-2" />}
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.hint && <span className="kbd shrink-0">{it.hint}</span>}
+                {it.hint && <span className={`${KBD} inline-flex shrink-0`}>{it.hint}</span>}
                 {i === idx && <Icon icon={CornerDownLeft} size={14} className="shrink-0 text-muted" />}
               </div>
             </li>

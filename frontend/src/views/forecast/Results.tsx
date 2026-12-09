@@ -1,7 +1,8 @@
-import { Activity, BarChart3, Clock, Crown, Database, GitCompareArrows, History, Info, ListOrdered, Rows3, Scale, ShieldCheck, Sparkles, Target, TriangleAlert } from 'lucide-react'
+import { Activity, BarChart3, Clock, Crown, Database, GitCompareArrows, Info, ListOrdered, Rows3, Scale, ShieldCheck, Sparkles, Target, TriangleAlert } from 'lucide-react'
 import type { Forecast } from '../../api/client'
-import { Badge, ChartCard, Icon, Notice, Plate, SampleBadge, Section, StatGrid, StatTile, TableCard, WarningList } from '../../components'
-import { fmtRange, minus, modelName, sourceName } from '../../lib/words'
+import { Badge, ChartCard, Card, Icon, Notice, SampleBadge, Section, StatCard, StatGrid, TableCard, WarningList } from '../../components'
+import { fmtRange, modelName, sourceName } from '../../lib/words'
+import { fmtInt, fmtNumber, fmtPct } from '../../lib/format'
 import { CrpsHorizonChart, ModelsVsActualChart, PitChart } from '../../charts/forecast/ForecastCharts'
 import { ExportTable } from '../../charts/forecast/ExportTable'
 import { QuantileFanCard } from '../../charts/forecast/QuantileFan'
@@ -10,8 +11,6 @@ import {
 } from '../../charts/forecast/helpers'
 import { Drilldown } from './Drilldown'
 import { Leaderboard, rankingRows } from './Leaderboard'
-
-const FACE = 'grid min-w-0 gap-3 !p-4 !pt-8 sm:!p-5 sm:!pt-9'
 
 export function Results({ f }: { f: Forecast }) {
   const scores = sortScores(f.scores)
@@ -26,47 +25,47 @@ export function Results({ f }: { f: Forecast }) {
   const origin = { symbol: f.data.symbol, runLabel: forecastRunLabel(f) }
   const ranking = rankingRows(scores, sig)
   return (
-    <div className="grid min-w-0 gap-5" data-testid="forecast-results" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-      <Section id="key-numbers" title="Key numbers" icon={Crown} className="grid min-w-0 gap-5">
+    <div className="grid min-w-0 gap-4" data-testid="forecast-results" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+      <Section id="key-numbers" title="Key numbers" icon={Crown} className="grid min-w-0 gap-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
           <Badge tone="accent" icon={Database}>{f.data.symbol}</Badge>
-          <span className="num min-w-0 [overflow-wrap:anywhere]">{sourceName(f.data.source)} · {fmtRange(f.data.first, f.data.last)} · {f.data.n_bars.toLocaleString()} bars</span>
+          <span className="num min-w-0 [overflow-wrap:anywhere]">{sourceName(f.data.source)} · {fmtRange(f.data.first, f.data.last)} · {fmtInt(f.data.n_bars)} bars</span>
           {f.data.is_sample && <SampleBadge />}
-          <span className="num inline-flex items-center gap-1"><Icon icon={Clock} size={14} />{`${(f.runtime_ms / 1000).toFixed(1)} seconds`}</span>
+          <span className="num inline-flex items-center gap-1"><Icon icon={Clock} size={14} />{`${fmtNumber(f.runtime_ms / 1000, { dp: 1 })} seconds`}</span>
         </div>
         <StatGrid>
-          <StatTile
-            testId="stat-best" label="Best model" icon={Crown} tone={rwWins ? 'warn' : 'accent'} value={best ? modelName(best.model) : null}
+          <StatCard
+            testId="stat-best" label="Best model" icon={Crown} tone={rwWins ? 'warning' : 'accent'} value={best ? modelName(best.model) : null}
             hint={best ? <span className="num">{`Score ${fmt(best.crps)}`}</span> : undefined}
             help="Best by Continuous Ranked Probability Score. It judges the whole forecast range, not just the middle: lower means the probabilities were closer to what happened."
           />
-          <StatTile
-            testId="stat-beating" label="Beating Random Walk" icon={ShieldCheck} tone={counts.beating > 0 ? 'up' : 'warn'}
+          <StatCard
+            testId="stat-beating" label="Beating Random Walk" icon={ShieldCheck} tone={counts.beating > 0 ? 'gain' : 'warning'}
             value={counts.compared > 0 ? `${counts.beating} of ${counts.compared}` : null}
             help="A lower score than Random Walk, which says tomorrow looks like today. That is the minimum bar; most models fail it."
           />
-          <StatTile
-            testId="stat-significant" label="Significantly better" icon={Scale} tone={counts.significant > 0 ? 'up' : 'neutral'}
+          <StatCard
+            testId="stat-significant" label="Significantly better" icon={Scale} tone={counts.significant > 0 ? 'gain' : 'neutral'}
             value={counts.compared > 0 ? `${counts.significant} of ${counts.compared}` : null}
             help="A lower score can be luck. The Diebold Mariano test (p value under 0.05) asks whether the gap is bigger than luck would explain."
           />
-          <StatTile
-            testId="stat-gain" label="Best gain" icon={Target} tone={gain && gain.value > 0 ? 'up' : 'warn'}
-            value={gain ? gain.value : null} format={(n) => minus(`${n >= 0 ? '+' : ''}${(n * 100).toFixed(1)}%`)}
+          <StatCard
+            testId="stat-gain" label="Best gain" icon={Target} tone={gain && gain.value > 0 ? 'gain' : 'warning'}
+            value={gain ? gain.value : null} format={(n) => fmtPct(n, { sign: 'always' })}
             hint={gain ? <span className="num">{modelName(gain.model)}</span> : undefined}
             help="How much lower the best model's score is than Random Walk's. Negative means even the best model lost."
           />
         </StatGrid>
       </Section>
 
-      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-4" reveal={false}>
         <WarningList warnings={warnings} defaultOpen />
         <Notice icon={Info} testId="honesty-note">
           <strong className="text-ink">Random walk is the baseline, and most models do not beat it.</strong> One holdout is not proof of skill.
         </Notice>
       </Section>
 
-      <Section id="forecasts" title="Forecasts" icon={Activity} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="forecasts" title="Forecasts" icon={Activity} className="grid min-w-0 gap-4" reveal={false}>
         <ChartCard
           title="Models versus actual"
           icon={Activity}
@@ -83,7 +82,7 @@ export function Results({ f }: { f: Forecast }) {
         <QuantileFanCard series={f.series} isSample={f.data.is_sample} symbol={origin.symbol} runLabel={origin.runLabel} />
       </Section>
 
-      <Section id="leaderboard" title="Leaderboard" icon={ListOrdered} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="leaderboard" title="Leaderboard" icon={ListOrdered} className="grid min-w-0 gap-4" reveal={false}>
         <TableCard
           title="Model ranking"
           icon={ListOrdered}
@@ -99,7 +98,7 @@ export function Results({ f }: { f: Forecast }) {
           </p>
           {scores.length > 0 && <Leaderboard scores={scores} sig={sig} />}
           {weights.length > 0 && (
-            <p className="num text-xs text-muted">Ensemble weights: {weights.map(([k, v]) => `${modelName(k)} ${v.toFixed(3)}`).join(', ')}</p>
+            <p className="num text-xs text-muted">Ensemble weights: {weights.map(([k, v]) => `${modelName(k)} ${fmtNumber(v, { dp: 3 })}`).join(', ')}</p>
           )}
         </TableCard>
 
@@ -109,8 +108,8 @@ export function Results({ f }: { f: Forecast }) {
         />
       </Section>
 
-      <Section id="calibration" title="Calibration" icon={BarChart3} className="grid min-w-0 gap-5" reveal={false}>
-        <div className="grid min-w-0 gap-5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', minWidth: 0 }}>
+      <Section id="calibration" title="Calibration" icon={BarChart3} className="grid min-w-0 gap-4" reveal={false}>
+        <div className="grid min-w-0 gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', minWidth: 0 }}>
           <ChartCard
             title="Calibration histogram"
             ariaLabel="Probability integral transform histogram (PIT histogram)"
@@ -140,9 +139,9 @@ export function Results({ f }: { f: Forecast }) {
           info="Needs at least 20 prior origins; earlier ones are scored raw." isSample={f.data.is_sample} galleryOrigin={origin}
         />
 
-        <Plate label="Origins" icon={History} level={3} bodyClassName={FACE}>
+        <Card title="Origins" level={3} className="grid min-w-0 gap-3">
           <Drilldown key={f.run_id} runId={f.run_id} models={models} />
-        </Plate>
+        </Card>
       </Section>
     </div>
   )

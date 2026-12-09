@@ -1,4 +1,4 @@
-import { lerpColor, plotBaseLayout, readThemeTokens, type ThemeTokens } from '../plotTheme'
+import { crosshairX, dashFor, fullTokens, lerpColor, plotBaseLayout, readThemeTokens, sequentialScale, type ThemeTokens } from '../plotTheme'
 import { cellAnnotations, rowsToCsv } from '../common'
 import { regimeColor, regimeName, stateSegment } from '../RegimeChart'
 import type { PlotSpec } from '../usePlotly'
@@ -81,36 +81,37 @@ export function stateRows(info: RegimeInfo, periodsPerYear: number): StateRow[] 
   })
 }
 
-export function regimePriceFigure(h: AlignedHistory, labels: string[], t: ThemeTokens = readThemeTokens()): PlotSpec | null {
+export function regimePriceFigure(h: AlignedHistory, labels: string[], tokens: ThemeTokens = readThemeTokens()): PlotSpec | null {
   if (h.dates.length === 0 || labels.length === 0) return null
+  const t = fullTokens(tokens)
   const base = plotBaseLayout(t)
   const colors = labels.map((l, i) => regimeColor(l, i, t))
   const names = labels.map(regimeName)
-  const dash = ['solid', 'dash', 'dot', 'dashdot', 'longdash', 'longdashdot']
   const data = names.map((l, s) => ({
     type: 'scatter', mode: 'lines', name: l, x: h.dates, y: stateSegment(h.close, h.states, s), connectgaps: false,
     // dash pattern as well as colour, so state is never encoded by colour alone
-    line: { color: colors[s], width: 2, dash: dash[s % dash.length] },
+    line: { color: colors[s], width: 2, dash: dashFor(s) },
     hovertemplate: `${l}: %{y:,.2f}<extra></extra>`,
   }))
   const layout = {
     ...base, autosize: true, hovermode: 'x unified', showlegend: true,
     legend: { ...base.legend, orientation: 'h', x: 0, y: 1.12 },
-    xaxis: { ...base.xaxis, type: 'date', hoverformat: '%d %B %Y' },
-    yaxis: { ...base.yaxis, tickformat: ',.0f', title: { text: 'Adjusted close price', font: { color: t.textDim } } },
+    xaxis: { ...base.xaxis, ...crosshairX(t), type: 'date', hoverformat: '%d %B %Y' },
+    yaxis: { ...base.yaxis, tickprefix: '$', tickformat: ',.0f', title: { text: 'Adjusted close price', font: { color: t.textDim } } },
     uirevision: 'regime-price',
   }
   return { data, layout }
 }
 
-export function transitionFigure(matrix: number[][], labels: string[], t: ThemeTokens = readThemeTokens()): PlotSpec | null {
+export function transitionFigure(matrix: number[][], labels: string[], tokens: ThemeTokens = readThemeTokens()): PlotSpec | null {
   if (matrix.length === 0 || labels.length === 0) return null
+  const t = fullTokens(tokens)
   const base = plotBaseLayout(t)
-  const fill = (v: number) => lerpColor(t.bg, t.accent, v)
+  const fill = (v: number) => lerpColor(t.surface2, t.accent, v)
   const names = labels.map(regimeName)
   const data = [{
     type: 'heatmap', name: 'transition', x: names, y: names, z: matrix, zmin: 0, zmax: 1, showscale: false,
-    colorscale: [[0, t.bg], [1, t.accent]], xgap: 2, ygap: 2,
+    colorscale: sequentialScale(t), xgap: 2, ygap: 2,
     hovertemplate: 'from %{y} to %{x}: %{z:.3f}<extra></extra>',
   }]
   const layout = {

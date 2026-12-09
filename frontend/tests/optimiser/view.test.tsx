@@ -68,9 +68,9 @@ describe('Optimiser view', () => {
 
   it('validates lo < hi for random and hides n_iter for grid', async () => {
     await ready()
-    expect(screen.queryByLabelText(/Iterations/)).toBeNull()
+    expect(screen.queryByLabelText('Iterations')).toBeNull()
     click(screen.getByRole('radio', { name: 'Random Search' }))
-    expect(screen.getByLabelText(/Iterations/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Iterations')).toBeInTheDocument()
     expect(screen.queryByTestId('cell-count')).toBeNull()
     fireEvent.change(screen.getByLabelText('Fast Window low'), { target: { value: '50' } })
     fireEvent.change(screen.getByLabelText('Fast Window high'), { target: { value: '10' } })
@@ -92,9 +92,9 @@ describe('Optimiser view', () => {
     expect(req.data.symbol).toBe('SPY')
     expect(screen.queryByTestId('overfit-banner')).toBeNull()
     expect(screen.getByTestId('verdict-label')).toHaveTextContent('Plateau')
-    expect(screen.getByTestId('plateau-score')).toHaveTextContent('0.78')
+    expect(screen.getByTestId('plateau-score')).toHaveTextContent('0.780')
     expect(screen.getByText(/median neighbour \/ best/)).toBeInTheDocument()
-    expect(screen.getByTestId('mintrl-vs-bars')).toHaveTextContent('versus 2500 bars available: enough data')
+    expect(screen.getByTestId('mintrl-vs-bars')).toHaveTextContent('versus 2,500 bars available: enough data')
     expect(screen.getByTestId('count-tried')).toHaveTextContent('Tried in this run: 16')
     expect(screen.getByTestId('count-logged')).toHaveTextContent('logged for this symbol and strategy: 21')
     expect(screen.getByTestId('count-dsr')).toHaveTextContent('Deflated by the Deflated Sharpe Ratio: 16 trials')
@@ -104,7 +104,7 @@ describe('Optimiser view', () => {
     expect(screen.queryByTestId('oos-note')).toBeNull()
     const labels = screen.getAllByTestId('metric-card').map((c) => c.textContent)
     expect(labels.some((t) => t?.includes('Deflated Sharpe Ratio') && t.includes('0.610'))).toBe(true)
-    // heatmap drawn with the 4x4 surface; toggling to 3D redraws as a surface trace
+    // heatmap drawn with the 4x4 surface (no 3D view exists)
     await waitFor(() => expect(heatmapCalls().length).toBeGreaterThan(0))
   })
 
@@ -133,33 +133,31 @@ describe('Optimiser view', () => {
     for (const l of ['Start date (optional)', 'Held out fraction', 'Commission (basis points)']) expect(screen.getByLabelText(l)).toBeInTheDocument()
   })
 
-  it('toggles to the 3D surface', async () => {
+  it('draws the surface as a 2D heatmap only: no mode toggle, no camera buttons, no 3D trace', async () => {
     vi.spyOn(api, 'optimise').mockResolvedValue(makeResult())
     await ready()
     await run()
-    await screen.findByTestId('surface-chart')
-    click(screen.getByRole('radio', { name: '3D surface' }))
-    await waitFor(() => {
-      const last = mocks.react.mock.calls.at(-1) as unknown as [unknown, { type: string }[]]
-      expect(last[1][0].type).toBe('surface')
-    })
-    expect(screen.getByTestId('surface-chart')).toHaveAttribute('data-mode', '3d')
+    const chart = await screen.findByTestId('surface-heatmap')
+    expect(chart).toHaveAttribute('role', 'img')
+    await waitFor(() => expect(heatmapCalls().length).toBeGreaterThan(0))
+    expect(screen.queryByRole('radio', { name: '3D surface' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: '2D heatmap' })).toBeNull()
+    for (const name of ['Reset camera', 'Isometric view', 'Top view', 'Side view']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.queryByTestId('surface-chart')).toBeNull()
+    expect(screen.queryByTestId('surface-plot')).toBeNull()
+    const types = (mocks.react.mock.calls as unknown as ReactCall[]).flatMap((c) => c[1]?.map((d) => d.type) ?? [])
+    expect(types.some((t) => t === 'surface' || t === 'scatter3d')).toBe(false)
   })
 
-  it('3D mode offers camera presets (reset, iso, top, side) and the cards explain every metric', async () => {
+  it('every metric card explains itself', async () => {
     vi.spyOn(api, 'optimise').mockResolvedValue(makeResult())
     await ready()
     await run()
-    await screen.findByTestId('surface-chart')
-    expect(screen.queryByRole('button', { name: 'Top view' })).toBeNull() // 2D: no camera buttons
-    click(screen.getByRole('radio', { name: '3D surface' }))
-    for (const name of ['Reset camera', 'Isometric view', 'Top view', 'Side view']) {
-      expect(screen.getByRole('button', { name })).toBeInTheDocument()
-    }
+    await screen.findByTestId('surface-heatmap')
     for (const t of [/never used for tuning/, /bottom half out of sample/, /after allowing for how many settings/]) {
       expect(screen.getAllByText(t).length).toBeGreaterThanOrEqual(1)
     }
-    for (const c of screen.getAllByTestId('metric-card')) expect(within(c).getByRole('button', { name: 'More information' })).toBeInTheDocument()
+    for (const c of screen.getAllByTestId('metric-card')) expect(within(c).getByRole('button', { name: /^(About .*|More information)$/  })).toBeInTheDocument()
   })
 
   it('strategy cards and explained method/objective pickers', async () => {

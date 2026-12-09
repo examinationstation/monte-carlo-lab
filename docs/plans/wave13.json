@@ -1,0 +1,379 @@
+{
+  "goal": "The frontend follows docs/design-system.md and docs/plans/ui_wave13_brief.md: one neutral token system in light and dark (no purple, no decorative gradients, one muted slate blue accent, gain/loss/warning semantics, AA contrast), IBM Plex Sans and Mono with a six size type scale, one number formatter (lib/format.ts), a flat kit (no backdrop, glass, tilt, magnetic, sheen or cut corner plates), every 3D chart replaced by a 2D equivalent, and a simulator with paired sliders and number fields, debounced auto update, a fan or paths chart with draw in, crosshair and tooltip, a final outcome histogram with percentile and probability readouts (chance to end at or below start, below a target), and counting stat cards. Simulation math, the backend and every request body are unchanged; snapshot replay still works; all gates are green.",
+  "final_verify": [
+    "frontend: npx tsc --noEmit -p tsconfig.app.json",
+    "frontend: npm run build",
+    "frontend: npm run lint (0 errors)",
+    "frontend: npm test (tests/setup.ts fails on any console.error or console.warn outside its allow list)",
+    "frontend: npm run check:bundle",
+    "frontend: npx playwright test (backend + frontend running), zero console errors or warnings outside the documented allow list",
+    "git diff --stat -- backend frontend/src/api frontend/src/snapshot/replay.ts is empty",
+    "frontend: node scripts/wave13/regression.mjs --compare ../docs/verify/wave13-baseline.json passes: every api entry's response hash matches and the ui request_sha256 matches; the ui response hash is compared only when data_last is equal (source auto with no end date drifts as new bars arrive; the script reports that as a WARN, not a failure)",
+    "guard test (tests/shell/guards.test.ts) passes: no hex, rgb/hsl literal, gradient, purple/violet/indigo/cyan class or token, text-[ or text-3xl and larger, font-display, or stray number formatter in frontend/src outside theme.css, the plotTheme FALLBACK and lib/format.ts",
+    "perf: tests/sim/perf.test.ts under budget; docs/verify/wave13-perf.md shows Paths first paint under 1.5 s at 100,000 paths and horizon 2520",
+    "docs/review/wave13-editor-{design,a11y,code}.md have no open blocker or major finding after w13-fix"
+  ],
+  "waves": [
+    {
+      "wave": "13a",
+      "tasks": [
+        {
+          "id": "w13-tokens-format",
+          "title": "Tokens, Tailwind aliases, fonts, lib/format.ts, chart theme, console guard in tests/setup.ts",
+          "instructions": "Read docs/design-system.md sections 1 to 6 and 10, the brief (Rules and Shared contracts: token names, Tailwind aliases, base class names and the lib/format.ts and chart theme APIs are fixed; build exactly those names because w13-kit-shell builds against them in parallel), inventory sections 1, 2 and 7, and docs/LESSONS.md. The orchestrator has already installed @fontsource-variable/ibm-plex-sans and @fontsource/ibm-plex-mono; do not edit package.json or install anything. (1) theme.css: replace the Midnight Indigo tokens with the exact light and dark values of design-system section 1 (including the band, path and histogram alphas), keep the `:root, :root[data-theme=\"dark\"]` and `:root[data-theme=\"light\"]` rule shapes (tokens.test parses them), add the legacy aliases listed in the brief, delete every gradient, mesh, glass, sheen and glow rule, make .glass, .lozenge, .plate-*, .lift, .press, .stagger, .coin, .stat-glow and .grad-text plain (flat card or no-op), add .num, .card, .card-interactive, .field, .skeleton, motion tokens and one reduced motion block. In @theme: fonts per section 2, `--text-*: initial` then the six sizes with line heights, radius sm/md/lg, and the @theme inline colour aliases from the brief (new names plus legacy ones mapped to new tokens). Body 14/20. Focus ring per section 10. (2) main.tsx and index.html: drop Inter, Space Grotesk and JetBrains Mono imports and preloads, import @fontsource-variable/ibm-plex-sans and Plex Mono 400/500 latin css only (the orchestrator removes the old packages after 13c). (3) lib/format.ts with the exact brief API (fmtProb exact option; fmtDays says 'days' for ppy 365 and 'trading days' for 252) and tests/lib/format.test.ts covering every example in design-system section 6, null/NaN/Infinity, the true minus, and drift/vol round trips. lib/words.ts may only gain re-exports. (4) charts/plotTheme.ts: FALLBACK mirrors the new dark tokens, extend ThemeTokens, plotBaseLayout per 5.1, add crosshairX, hoverLabel, fanColors, histColors (alphas from 5.4), categorical, dashFor, new sequentialScale and divergingScale (no violet); keep sceneLayout, surfaceLighting and CAMERA_PRESETS as deprecated. charts/common.tsx PlotFrame restyled. usePlotly config: displaylogo false, modebar on hover with PNG, reset axes and fullscreen only; keep the gl guard code (13c removes it). (5) tests/setup.ts: fail the running test on any console.error or console.warn (spy in beforeEach, assert in afterEach), with a small allow list in that file, each entry with a reason; run the full suite and list in your report every test that now fails because of console output (others fix their own in 13b). (6) Tests: tests/shell/tokens.test.ts to the new token names and every pair in design-system 1.8 (including the histogram bars) for both themes plus an IBM Plex font rule; tests/charts/** kept green; tests/lib/**. Do not edit src/components or views.",
+          "owns": [
+            "frontend/src/theme.css",
+            "frontend/src/main.tsx",
+            "frontend/index.html",
+            "frontend/src/lib/**",
+            "frontend/src/charts/plotTheme.ts",
+            "frontend/src/charts/usePlotly.ts",
+            "frontend/src/charts/common.tsx",
+            "frontend/tests/setup.ts",
+            "frontend/tests/shell/tokens.test.ts",
+            "frontend/tests/lib/**",
+            "frontend/tests/charts/**"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md",
+            "docs/design-research.md"
+          ],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/shell/tokens.test.ts tests/lib tests/charts; full npx vitest run with failures listed by cause",
+          "hard": true
+        },
+        {
+          "id": "w13-kit-shell",
+          "title": "Flat kit, SliderField, Switch, StatCard, ChartTooltip, shell, TopBar, snapshot banner, gimmicks to inert shims",
+          "instructions": "Read docs/design-system.md sections 4, 7, 8, 9 and 10, the brief (Rules and Shared contracts; token, Tailwind alias and class names are fixed and built in parallel by w13-tokens-format, so use them exactly as written even before they exist), inventory sections 3, 5 and 7, docs/plans/ui_kit.md and docs/LESSONS.md. Kit components do not import lib/format.ts (built in parallel): they take formatters as props and import only MINUS and MISSING from lib/words.ts. (1) Restyle every component in src/components per design-system section 7 (Button variants, inputs, Segmented, Tabs, Card/Panel, ChartCard, TableCard, Tooltip, Dialog, Badge, EmptyState, ErrorState, Notice, Skeleton, JobProgress/ProgressBar, Toast, CommandPalette, ShortcutHelp, JumpMenu, SymbolPicker, ApiHealth, ThemeToggle). (2) Add SliderField (components/Slider.tsx) with the brief API: onChange live, onCommit on release, key step, Enter or blur, never when the value is unchanged, never for empty or NaN input (show the error); id, toPosition/fromPosition and sliderMin/sliderMax supported; both roles named by the one label. Add Switch({ label, checked, onChange, testId, disabled }), StatCard (StatTile stays as an alias with the same props), ChartTooltip, and useCountUp tweening from the previous value (300 ms, off under reduced motion and IS_TEST, with a way to override IS_TEST in tests). (3) ChartCard keeps its props but ignores mode/onModeChange/modeLabels/cameraRef and renders no 2D/3D radios or camera controls. Plate becomes a plain Card; Backdrop, HeroArt, GroupArt, Tilt, Magnetic, PointerSheen, Ripple and ScrollProgress become inert shims that keep their exports (13c deletes them). Remove Backdrop and PointerSheen from App.tsx. Keep every exported name and prop signature in components/index.ts working and every data-testid in the brief. (4) TopBar and Brand: plain wordmark and monochrome mark, no mega-art or washes, active item accent-soft, mobile sheet unchanged in behaviour; footer disclaimer line in the shell; registry Suspense fallback uses Skeleton; view fade per section 4. snapshot/Banner.tsx restyled as a warning Notice with the SAMPLE badge (do not touch replay.ts). (5) Tests: update the listed tests/shell files (backdrop and motion tests assert the shims are inert), tests/kit, tests/topbar and tests/App.test.tsx; add tests/kit/slider.test.tsx (live onChange vs onCommit; no commit on unchanged value or on focus then blur; no commit and an error for empty or NaN; clamping; custom position mapping round trip 10000 -> 10000; both roles named by the label; id passes through), tests/kit/switch.test.tsx and tests/kit/statcard.test.tsx (MISSING for null, tone classes, delta sign with the true minus, count up off in tests and reaching the target with IS_TEST overridden). Do not touch views; if a view breaks the type check because of a kit change, restore compatibility in the kit instead.",
+          "owns": [
+            "frontend/src/components/**",
+            "frontend/src/App.tsx",
+            "frontend/src/snapshot/Banner.tsx",
+            "frontend/src/views/registry.tsx",
+            "frontend/src/views/Nav.tsx",
+            "frontend/src/views/meta.ts",
+            "frontend/src/state/uiStore.ts",
+            "frontend/tests/shell/audit4.test.tsx",
+            "frontend/tests/shell/backdrop.test.tsx",
+            "frontend/tests/shell/backendErrors.test.tsx",
+            "frontend/tests/shell/client.test.ts",
+            "frontend/tests/shell/components.test.tsx",
+            "frontend/tests/shell/gallery.test.tsx",
+            "frontend/tests/shell/gate.test.tsx",
+            "frontend/tests/shell/kit.test.tsx",
+            "frontend/tests/shell/motion.test.tsx",
+            "frontend/tests/shell/nav.test.tsx",
+            "frontend/tests/shell/shell.test.tsx",
+            "frontend/tests/shell/useJob.test.tsx",
+            "frontend/tests/shell/viewhost.test.tsx",
+            "frontend/tests/kit/**",
+            "frontend/tests/topbar/**",
+            "frontend/tests/App.test.tsx"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md",
+            "docs/plans/ui_kit.md"
+          ],
+          "depends_on": [],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/shell tests/kit tests/topbar tests/App.test.tsx",
+          "hard": true
+        }
+      ]
+    },
+    {
+      "wave": "13b",
+      "tasks": [
+        {
+          "id": "w13-sim",
+          "title": "Simulator: inputs panel with SliderFields, debounced auto update, 2D fan or paths chart with draw in, crosshair and tooltip, outcome histogram, counting stat cards",
+          "instructions": "Read the brief (Rules, Shared contracts and the whole Simulator specifics section, including request body safety (a) to (f), snapshot replay and the required tests), docs/design-system.md sections 5, 6, 7 and 8.1, and inventory section 4. Before changing anything, copy the ui.requests[0].request_body literal from docs/verify/wave13-baseline.json into tests/sim/request.test.tsx and record toRequest() for three edited states as JSON literals. Build the simulator template of design-system 8.1: left inputs panel (aside aria-label 'Simulation inputs', data-testid sim-inputs) with S0 read only, engine select, drift and volatility SliderFields (annual display; on commit write the DAILY value to overrides only if it differs from the fitted daily value; only for engines whose param_keys include mu or sigma; disabled before the first result), horizon SliderField keeping id cb-horizon with 1Y 3Y 5Y 10Y marks (field accepts 1 to 2520, slider range visual only), paths SliderField using SimForm nToPos/posToN as toPosition/fromPosition, seed field with New seed, Auto update Switch (off and hidden when snapshot replay is active), one primary Run simulation button, Advanced disclosure for the rest of today's fields. Store field types unchanged; display_paths stays 300 with no UI. Debounced auto update per the brief (400 ms after the last commit, cancel then run through the same useSimulate path, never for background sized runs, stale chip otherwise). New charts in src/charts/sim/: the main chart (Fan or Paths Segmented toggle, bands and median per 5.3, draw in over 300 ms, x crosshair, ChartTooltip from quantiles and display_paths, path hover highlight, keyboard crosshair (chart card focusable, ArrowRight shows the tooltip), aria-live readout; keep scattergl for paths) and the outcome histogram (terminal_hist, bar alphas per 5.4, percentile select, start and target lines, 'Chance to end at or below start' = 1 minus stats.p_up with fmtProb exact, P(end below target) from histCdf labelled as from the histogram). Use histMath from src/charts/distribution read only. Stat cards row (4) with StatCard countUp and delta, a percentile table, and a details disclosure that places the panels restyled by w13-sim-panels (import them, do not edit them). Remove the 3D cloud and terrain from this view (no lazy PathCloud, no TerrainChart, no 2D/3D Segmented); charts/cloud/** may be deleted if nothing else imports it. charts/index.ts drops no export used by a file outside your ownership until 13c. simStore: add UI only state (viewMode, percentile, outcomeTarget, autoUpdate) outside toRequest(). Replace all local number helpers with lib/format.ts. Tests: tests/sim/request.test.tsx (mount, focus and blur every field, toRequest() deep equals the baseline literal; edited states equal the recorded literals; drift commit at the fitted value writes no override), the required cases in the brief (0 display paths, 1 path, sigma 0, negative drift, empty or NaN input, n_paths 100000 at horizon 2520, Fan/Paths traces, count up with IS_TEST overridden, auto update hidden under snapshot replay, debounce), tests/sim/perf.test.ts (Paths figure for 500 paths by 2521 steps under 50 ms, median of 5 after a warm up, or a justified budget in the report); update tests/SimulateView.test.tsx (the 'slider changes do not trigger a run' test becomes: drag does not run, commit runs once after the debounce, background sized runs never auto run), tests/PathFan.test.tsx, tests/cloud/** (delete 3D cases, keep the SimForm audit cases), tests/shell/backendErrors.test.tsx. Keep the Simulate word budget where possible (w13-e2e records the final count); list any accessible name you changed (e2e uses 'Number of paths' and 'Engine'). Verify (rule 15 of the brief): your own vitest paths, then the full npx vitest run with no new failures compared with the end of 13a, npm run build, and a grep over your owned files for hex, rgb(, hsl( and gradient literals (list any non colour match). ",
+          "owns": [
+            "frontend/src/views/SimulateView.tsx",
+            "frontend/src/views/simulate/**",
+            "frontend/src/views/EngineParams.tsx",
+            "frontend/src/views/useSimulate.ts",
+            "frontend/src/views/useEngines.ts",
+            "frontend/src/views/chartLookup.tsx",
+            "frontend/src/state/simStore.ts",
+            "frontend/src/state/resultStore.ts",
+            "frontend/src/charts/sim/**",
+            "frontend/src/charts/cloud/**",
+            "frontend/src/charts/PathFan.tsx",
+            "frontend/src/charts/fixtures.ts",
+            "frontend/src/charts/index.ts",
+            "frontend/tests/SimulateView.test.tsx",
+            "frontend/tests/PathFan.test.tsx",
+            "frontend/tests/cloud/**",
+            "frontend/tests/sim/**",
+            "frontend/tests/shell/backendErrors.test.tsx"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md",
+            "docs/verify/wave13-baseline.json",
+            "frontend/src/charts/distribution/histMath.ts",
+            "frontend/src/snapshot/replay.ts",
+            "frontend/src/api/types.ts",
+            "backend/api/schemas.py"
+          ],
+          "depends_on": [
+            "w13-tokens-format",
+            "w13-kit-shell"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/SimulateView.test.tsx tests/PathFan.test.tsx tests/cloud tests/sim tests/shell/backendErrors.test.tsx; npx vitest run (no new failures); npm run build; grep -rnE \"#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|gradient\" src/views/SimulateView.tsx src/views/simulate src/views/EngineParams.tsx src/charts/sim src/charts/PathFan.tsx src/state/simStore.ts returns no colour literal",
+          "hard": true
+        },
+        {
+          "id": "w13-sim-panels",
+          "title": "Simulator detail panels restyled: VolFan, AssetFans, CorrelationHeatmap, DiagnosticsTable, RegimeChart",
+          "instructions": "Read the brief and docs/design-system.md sections 5 and 7. Restyle VolFan (bands and median per 5.3 via fanColors), AssetFans (mini fans, categorical colours), CorrelationHeatmap (divergingScale, readableOn cell text, fmtNumber), DiagnosticsTable (Table spec, lib/format.ts) and RegimeChart (categorical state colours; keep regimeColor, regimeName, regimeFigure, regimeCsv and stateSegment exports because charts/regime and views/regime import them). Keep every exported name, prop and data-testid (panel-volfan, panel-regime, panel-assets, panel-correlation, vol-fan, regime-chart, asset-fans, asset-mini, diagnostics-table). PathFan is read only (w13-sim owns it); VolFan may keep importing from it but must not rely on exports w13-sim is removing (ask through your report if unsure). Remove colour literals and local number helpers. Tests: update tests/charts2.test.tsx and add tests/panels/panels.test.tsx (figure colours come from tokens, CSV output unchanged, diagnostics rows formatted with the true minus). Verify (rule 15 of the brief): your own vitest paths, then the full npx vitest run with no new failures compared with the end of 13a, npm run build, and a grep over your owned files for hex, rgb(, hsl( and gradient literals (list any non colour match). ",
+          "owns": [
+            "frontend/src/charts/VolFan.tsx",
+            "frontend/src/charts/AssetFans.tsx",
+            "frontend/src/charts/CorrelationHeatmap.tsx",
+            "frontend/src/charts/DiagnosticsTable.tsx",
+            "frontend/src/charts/RegimeChart.tsx",
+            "frontend/tests/charts2.test.tsx",
+            "frontend/tests/panels/panels.test.tsx"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md",
+            "frontend/src/charts/PathFan.tsx"
+          ],
+          "depends_on": [
+            "w13-tokens-format",
+            "w13-kit-shell"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/charts2.test.tsx tests/panels/panels.test.tsx; npx vitest run (no new failures); npm run build; grep -rnE \"#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|gradient\" src/charts/VolFan.tsx src/charts/AssetFans.tsx src/charts/CorrelationHeatmap.tsx src/charts/DiagnosticsTable.tsx src/charts/RegimeChart.tsx returns no colour literal",
+          "hard": false
+        },
+        {
+          "id": "w13-home-intro-gallery",
+          "title": "Home, Welcome and Gallery restyled flat; HeroShot, terrain, tilt and gradients removed",
+          "instructions": "Read the brief and docs/design-system.md sections 7 and 8.3. Home: delete HeroShot and the hero-art box, the 3D terrain (useTerrain.ts and the TerrainChart import) and GroupArt use; show page title, the last run stat strip (home-stat, home-stat-pending kept) or an EmptyState, Start here Cards (card-interactive, hover border only) and recent runs. Welcome (intro): remove Tilt, Magnetic and .grad-text; text-2xl headline, max 720 px measure; keep the 2D canvas fan illustration but draw it only with token colours read from CSS variables (accent bands at the band alphas, accent median), no hex fallbacks; keep 'Illustration, not market data' and the localStorage flag. Gallery (views/gallery and src/gallery): remove hex and the violet hero gradient from styles.ts, Cover.tsx and gallery/internal (thumbnail, retheme) in favour of tokens; plain Card tiles, Segmented filters, Dialog lightbox. Replace local number helpers with lib/format.ts. Keep word caps (Home 254, intro 220). Update tests/home/** (drop terrain and hero-art cases, keep word counts), tests/intro/**, tests/gallery/** (retheme tests assert the new token colours). Verify (rule 15 of the brief): your own vitest paths, then the full npx vitest run with no new failures compared with the end of 13a, npm run build, and a grep over your owned files for hex, rgb(, hsl( and gradient literals (list any non colour match). ",
+          "owns": [
+            "frontend/src/views/home/**",
+            "frontend/src/views/intro/**",
+            "frontend/src/views/gallery/**",
+            "frontend/src/gallery/**",
+            "frontend/tests/home/**",
+            "frontend/tests/intro/**",
+            "frontend/tests/gallery/**"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md",
+            "frontend/src/views/meta.ts",
+            "frontend/src/components/**"
+          ],
+          "depends_on": [
+            "w13-tokens-format",
+            "w13-kit-shell"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/home tests/intro tests/gallery; npx vitest run (no new failures); npm run build; grep -rnE \"#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|gradient\" src/views/home src/views/intro src/views/gallery src/gallery returns no colour literal",
+          "hard": false
+        },
+        {
+          "id": "w13-analysis",
+          "title": "Distribution, Convergence, Regime and Compare restyled; density surface, regime cloud and calibration 3D map become 2D",
+          "instructions": "Read the brief and docs/design-system.md sections 5 and 8.2. Apply the analysis template to the four views. Replace gl3d charts: Distribution density surface becomes a 2D heatmap of price by horizon with sequentialScale (testid panel-density-heatmap); Regime 3D cloud becomes a 2D scatter of date by return coloured by state with categorical tokens (drop regime-cloud and its 3D toggle); Compare CalibrationMap 3D becomes a 2D scatter or heatmap; FanOverlay uses categorical(t, i) and dashFor(i) instead of the mislabelled OKABE_ITO palette. Replace the raw confidence range input in Distribution with SliderField (keep data-testid conf-readout on the readout). Remove every hard coded colour, accent-[var(--accent-1)], cyan/violet classes and local number helpers (use lib/format.ts). Keep histMath.ts exports and behaviour unchanged (the simulator reads them). RegimeChart.tsx is read only (owned by w13-sim-panels); import regimeColor from it. Update tests/distribution/** (densitySurface test becomes the heatmap figure test, perf test kept), tests/convergence/**, tests/regime/** (cloud test becomes the 2D scatter test), tests/compare/** (calibration3d becomes the 2D calibration test). Verify (rule 15 of the brief): your own vitest paths, then the full npx vitest run with no new failures compared with the end of 13a, npm run build, and a grep over your owned files for hex, rgb(, hsl( and gradient literals (list any non colour match). ",
+          "owns": [
+            "frontend/src/views/distribution/**",
+            "frontend/src/views/convergence/**",
+            "frontend/src/views/regime/**",
+            "frontend/src/views/compare/**",
+            "frontend/src/charts/distribution/**",
+            "frontend/src/charts/convergence/**",
+            "frontend/src/charts/regime/**",
+            "frontend/src/charts/compare/**",
+            "frontend/tests/distribution/**",
+            "frontend/tests/convergence/**",
+            "frontend/tests/regime/**",
+            "frontend/tests/compare/**"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md",
+            "frontend/src/charts/RegimeChart.tsx"
+          ],
+          "depends_on": [
+            "w13-tokens-format",
+            "w13-kit-shell"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/distribution tests/convergence tests/regime tests/compare; npx vitest run (no new failures); npm run build; grep -rnE \"#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|gradient\" src/views/distribution src/views/convergence src/views/regime src/views/compare src/charts/distribution src/charts/convergence src/charts/regime src/charts/compare returns no colour literal",
+          "hard": true
+        },
+        {
+          "id": "w13-forecast-backtest",
+          "title": "Forecast and Backtest restyled; 3D fan and equity terrain become 2D",
+          "instructions": "Read the brief and docs/design-system.md sections 5 and 8.2. Apply the analysis template. Forecast: delete fan3d.ts and the 3D mode of QuantileFan, keep the 2D quantile fan with bands and median per 5.3; ExportTable PNG export reads token colours via readThemeTokens instead of hex. Backtest: replace the equity terrain (and its TerrainChart import) with a 2D chart (equity fan by path quantile, or a heatmap of equity by quantile and time with sequentialScale); keep sec-* testids; Monte Carlo panel loses its 3D toggle. Remove hard coded colours, cyan/violet classes and local number helpers (use lib/format.ts); gains and losses use gain/loss tokens with signs. Keep forms and request bodies byte identical. Update tests/forecast/** (redesign.test 3D cases become 2D) and tests/backtest/** (terrain.test becomes the 2D figure test; words tests kept). Verify (rule 15 of the brief): your own vitest paths, then the full npx vitest run with no new failures compared with the end of 13a, npm run build, and a grep over your owned files for hex, rgb(, hsl( and gradient literals (list any non colour match). ",
+          "owns": [
+            "frontend/src/views/forecast/**",
+            "frontend/src/views/backtest/**",
+            "frontend/src/charts/forecast/**",
+            "frontend/src/charts/backtest/**",
+            "frontend/tests/forecast/**",
+            "frontend/tests/backtest/**"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md"
+          ],
+          "depends_on": [
+            "w13-tokens-format",
+            "w13-kit-shell"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/forecast tests/backtest; npx vitest run (no new failures); npm run build; grep -rnE \"#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|gradient\" src/views/forecast src/views/backtest src/charts/forecast src/charts/backtest returns no colour literal",
+          "hard": false
+        },
+        {
+          "id": "w13-workspace",
+          "title": "Optimiser, History and Console restyled; optimiser 3D surface becomes a 2D heatmap or contour",
+          "instructions": "Read the brief and docs/design-system.md sections 5, 7 and 8.2. Optimiser: replace the 3D surface and its top view toggle with a 2D heatmap (or contour) of the two chosen parameters with sequentialScale and readableOn cell text (testid surface-heatmap; update anything that used surface-plot or surface-chart), restyle the setup and trials table (Table spec), plateau verdict as a Notice. History: Table spec, RunDetail and RunDiff as Cards, gain/loss tokens with signs. Console: Plex Mono code blocks on surface-2, markdown.tsx colour literal and var(--grad) removed. Replace local number helpers with lib/format.ts. Keep request bodies identical. Update tests/optimiser/** (surface cases become heatmap cases), tests/history/**, tests/console/** (words tests kept). Verify (rule 15 of the brief): your own vitest paths, then the full npx vitest run with no new failures compared with the end of 13a, npm run build, and a grep over your owned files for hex, rgb(, hsl( and gradient literals (list any non colour match). ",
+          "owns": [
+            "frontend/src/views/optimiser/**",
+            "frontend/src/views/history/**",
+            "frontend/src/views/console/**",
+            "frontend/src/charts/optimiser/**",
+            "frontend/tests/optimiser/**",
+            "frontend/tests/history/**",
+            "frontend/tests/console/**"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md"
+          ],
+          "depends_on": [
+            "w13-tokens-format",
+            "w13-kit-shell"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run tests/optimiser tests/history tests/console; npx vitest run (no new failures); npm run build; grep -rnE \"#[0-9a-fA-F]{3,8}|rgba?\\(|hsla?\\(|gradient\" src/views/optimiser src/views/history src/views/console src/charts/optimiser returns no colour literal",
+          "hard": false
+        }
+      ]
+    },
+    {
+      "wave": "13c",
+      "tasks": [
+        {
+          "id": "w13-cleanup",
+          "title": "Delete 3D plumbing, shims and legacy tokens; add guard tests",
+          "instructions": "Read the brief. After 13b no view imports 3D or decorative pieces; confirm with grep, then delete: charts/terrain/**, charts/cloud/** (if still present), the gl guard and release code and setSceneCamera in usePlotly.ts, sceneLayout, surfaceLighting and CAMERA_PRESETS in plotTheme.ts, ChartCard mode/camera props and CameraControls, is3dFigure in galleryCapture, components/backdrop/**, GroupArt, Plate, Tilt, Magnetic, PointerSheen, Ripple, ScrollProgress and their exports, the legacy CSS aliases and Tailwind names (cyan, violet, up, down, warn, info, hover, elevated, accent-1, accent-2, panel, font-display) after replacing remaining uses with the new names, and dead classes in theme.css. Remove the tests that only covered deleted code (tests/terrain/**, the gl cases in tests/charts/**). Add tests/shell/guards.test.ts that scans frontend/src and fails on: hex or rgb/hsl literals outside theme.css and the plotTheme FALLBACK, any gradient, the words purple/violet/indigo/cyan in class names or tokens, text-[ or text-3xl and larger, font-display, toFixed/toLocaleString/Intl.NumberFormat outside lib/format.ts, and imports of scatter3d/surface/mesh3d trace types. Keep tests/bundle/noStaticPlotly.test.ts green and the bundle under budget. Do not change any data-testid, accessible name, element id (e.g. #cb-horizon) or DOM role. Plotly bundle: if feasible within the bundle budget, switch to a Plotly partial bundle without gl3d (only the trace types the app uses: scatter, scattergl, bar, histogram, heatmap, contour and any others found by grep) loaded lazily as today; if it needs a package that is not installed, do not install: report the package name, the measured or documented size gain and the import change, and say why not if it is not feasible. Remove legacy font family names from theme.css; package removal is the orchestrator's.",
+          "owns": [
+            "frontend/src/**",
+            "frontend/tests/**"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md"
+          ],
+          "depends_on": [
+            "w13-sim",
+            "w13-sim-panels",
+            "w13-home-intro-gallery",
+            "w13-analysis",
+            "w13-forecast-backtest",
+            "w13-workspace"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx vitest run; npm run build; npm run check:bundle",
+          "hard": true
+        }
+      ]
+    },
+    {
+      "wave": "13c2",
+      "tasks": [
+        {
+          "id": "w13-e2e",
+          "title": "Align Playwright specs, word budgets and screenshot scripts with the redesign",
+          "instructions": "Read the brief (data testids, slider roles, the 13c2 test list) and inventory section 7. Update e2e specs: collect console 'warning' as well as 'error' in every spec (one shared helper in e2e/screens/_helpers.ts or a fixture, with an allow list in that file, each entry with a reason); query sliders and number fields by role (getByRole('slider' or 'spinbutton', { name: 'Number of paths' })); drop the 3D cloud case in views.spec.ts and the home-terrain, hero-art, header-wash and mega-art checks; turn gl3d.spec.ts into a check that no view creates a gl3d scene while scattergl paths still render on Simulate; update simulate.spec.ts for the Fan/Paths toggle, hover crosshair (chart-tooltip with five percentile rows), histogram readouts ('Chance to end at or below start'), and debounced auto update: changing the drift slider and committing sends exactly one POST /api/simulate, none during the drag, and the chart, the stat cards and the histogram readouts change; keyboard only: Tab to the chart card, ArrowRight shows chart-tooltip; update engines.spec.ts canvas counts; update layout.spec.ts real pixel contrast pairs to design-system 1.8 and remove the .grad-text exclusion; keep the 375 px overflow checks. Performance: measure time from the /api/simulate response to the first paint of the Paths view at 100,000 paths and horizon 2520 (budget 1.5 s) and write the numbers and machine notes to docs/verify/wave13-perf.md. Word caps in budget.spec.ts and words.spec.ts are not raised except Simulate, which is raised to the measured count with the number and reason in a comment (approved by the orchestrator). Keep src/snapshot replay unchanged; add an e2e check that a snapshot build replays the default simulation with Auto update hidden. Do not edit frontend/src.",
+          "owns": [
+            "frontend/e2e/**",
+            "frontend/playwright.config.ts",
+            "frontend/scripts/**",
+            "docs/verify/wave13-perf.md"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "frontend/src/**"
+          ],
+          "depends_on": [
+            "w13-cleanup"
+          ],
+          "verify": "frontend: npx tsc --noEmit -p tsconfig.app.json; npm run lint; npx playwright test (backend on :8000 and frontend on :5173 running), zero console errors or warnings outside the allow list; node scripts/wave13/regression.mjs --compare ../docs/verify/wave13-baseline.json",
+          "hard": true
+        }
+      ]
+    },
+    {
+      "wave": "13d",
+      "tasks": [
+        {
+          "id": "w13-review",
+          "title": "Independent design, accessibility and code editors plus before and after screenshots (read only)",
+          "instructions": "Read only on frontend/** and backend/**. Run three separate editor passes against docs/design-system.md, the brief and docs/GOAL.md (Wave 13), each written to its own file: docs/review/wave13-editor-design.md (tokens, type scale, spacing, layout per breakpoint, no purple or gradients, chart rules, one primary action per screen), docs/review/wave13-editor-a11y.md (contrast in both themes, focus order and visibility, keyboard paths including the chart crosshair, names and roles, live regions, reduced motion, 375 px), docs/review/wave13-editor-code.md (ownership respected, request bodies and snapshot replay unchanged, no colour literals or stray formatters, dead 3D code gone, tests meaningful, console clean). Each finding: id, severity (blocker, major, minor), file and line or screen, evidence, suggested fix. Capture the after screenshots with node scripts/wave13/screens.mjs ../docs/screens/wave13/after (from frontend/, both themes, 1440 and 375 px) and add a before and after comparison table to the design report. Do not edit code.",
+          "owns": [
+            "docs/review/wave13-editor-design.md",
+            "docs/review/wave13-editor-a11y.md",
+            "docs/review/wave13-editor-code.md",
+            "docs/screens/wave13/after/**"
+          ],
+          "reads": [
+            "docs/plans/ui_wave13_brief.md",
+            "docs/design-system.md",
+            "docs/review/wave13-inventory.md",
+            "docs/LESSONS.md",
+            "docs/GOAL.md",
+            "docs/screens/wave13/before/**",
+            "frontend/**"
+          ],
+          "depends_on": [
+            "w13-cleanup",
+            "w13-e2e"
+          ],
+          "verify": "the three report files exist, every finding has severity, location and evidence; docs/screens/wave13/after holds both themes at 1440 and 375 px for every view",
+          "hard": false
+        },
+        {
+          "id": "w13-fix",
+          "title": "Placeholder: fixes for accepted editor findings",
+          "instructions": "Placeholder. The orchestrator splits accepted findings from docs/review/wave13-editor-*.md into fix tasks and assigns each its owned files (disjoint, checked with scripts/check_overlap.py) before dispatch. Until then this task owns nothing and must not run.",
+          "owns": [],
+          "reads": [
+            "docs/review/wave13-editor-design.md",
+            "docs/review/wave13-editor-a11y.md",
+            "docs/review/wave13-editor-code.md"
+          ],
+          "depends_on": [
+            "w13-review"
+          ],
+          "verify": "per assigned finding: the editor's check passes, plus the final_verify list",
+          "hard": false
+        }
+      ]
+    }
+  ]
+}

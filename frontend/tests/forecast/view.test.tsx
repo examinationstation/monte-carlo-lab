@@ -249,14 +249,15 @@ describe('Forecast view (Wave 8 redesign)', () => {
     expect(within(vis).getByText('Random Walk').closest('tr')).toHaveTextContent('Baseline')
   })
 
-  it('renders the quantile fan card; 3D is disabled with a reason when WebGL is missing (jsdom)', async () => {
+  it('renders the 2D quantile fan card with a model picker and no 3D controls', async () => {
     mocks.forecast.mockResolvedValue(makeForecast([DRIFT, RW]))
     render(<ForecastView />)
     await screen.findByRole('checkbox', { name: /Drift/ })
     fireEvent.click(screen.getByRole('button', { name: 'Run forecast' }))
     const fan = await screen.findByRole('region', { name: 'Quantile fan' })
-    expect(within(fan).getByText('needs WebGL')).toBeInTheDocument()
-    expect(within(fan).getByRole('radio', { name: /3D surface/ })).toBeDisabled()
+    expect(within(fan).queryByText('needs WebGL')).toBeNull()
+    expect(within(fan).queryByRole('radio', { name: /3D/ })).toBeNull()
+    expect(within(fan).queryByTestId('fan-3d')).toBeNull()
     expect(within(fan).getByLabelText('Fan model')).toHaveValue('drift')
     expect(within(fan).getByTestId('fan-2d')).toHaveAttribute('aria-label', expect.stringContaining('Quantile fan for Drift'))
   })

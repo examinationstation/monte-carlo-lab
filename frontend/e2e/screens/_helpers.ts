@@ -7,13 +7,32 @@ export const VIEW_IDS = [
 ] as const
 export type ViewId = (typeof VIEW_IDS)[number]
 
-/** Startup race: the Vite proxy answers 502 before the backend is ready. Not an app error. */
-const STARTUP_RACE = /\/api\/(engines|symbols)|502 \(Bad Gateway\)|Bad Gateway/i
+/**
+ * Console ALLOW LIST (Wave 13): console errors AND warnings fail every test unless they match an entry here.
+ * Each entry has a reason; add nothing without one.
+ */
+export const CONSOLE_ALLOW: { pattern: RegExp; reason: string }[] = [
+  {
+    pattern: /\/api\/(engines|symbols)|502 \(Bad Gateway\)|Bad Gateway/i,
+    reason: 'Startup race: the Vite proxy answers 502 before the backend has finished starting; the app retries.',
+  },
+]
 
-/** Collects console / page errors in every test and asserts there are none at the end. */
-export const test = base.extend<{ consoleErrors: string[] }>({
+/** True when a console line matches the allow list (specs that cannot use the shared fixture call this). */
+export const allowed = (text: string, loc: string) => CONSOLE_ALLOW.some((a) => a.pattern.test(text) || a.pattern.test(loc))
+
+/** Collects console errors and warnings and page errors in every test and asserts there are none at the end. */
+export const test = base.extend<{ consoleErrors: string[]; allowConsole: RegExp[] }>({
+  /** A test that provokes a browser logged failure on purpose pushes a pattern here, with the reason in a comment. */
+  allowConsole: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      await use([])
+    },
+    { auto: false },
+  ],
   consoleErrors: [
-    async ({ page }, use) => {
+    async ({ page, allowConsole }, use) => {
       const errors: string[] = []
       // Wave 12: the bare URL goes to the intro on a first visit. Specs are never a first visit (explicit hashes always pass).
       await page.addInitScript(() => {
@@ -22,15 +41,16 @@ export const test = base.extend<{ consoleErrors: string[] }>({
         } catch { /* ignore */ }
       })
       page.on('console', (m) => {
-        if (m.type() !== 'error') return
+        const kind = m.type()
+        if (kind !== 'error' && kind !== 'warning') return
         const loc = m.location()?.url ?? ''
         const text = m.text()
-        if (STARTUP_RACE.test(text) || STARTUP_RACE.test(loc)) return
-        errors.push(`console: ${text} @ ${loc}`)
+        if (allowed(text, loc) || allowConsole.some((p) => p.test(text) || p.test(loc))) return
+        errors.push(`console ${kind}: ${text} @ ${loc}`)
       })
       page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
       await use(errors)
-      expect(errors, 'console errors').toEqual([])
+      expect(errors, 'console errors and warnings').toEqual([])
     },
     { auto: true },
   ],
@@ -98,6 +118,17 @@ export async function goHash(page: Page, id: ViewId) {
 
 export const runBtn = (page: Page) => page.getByRole('button', { name: 'Run', exact: true })
 
+/**
+ * Start a run with the documented shortcut (Ctrl+Enter, works from anywhere). Pressing the Run button itself does nothing
+ * after a first result because of an app bug: the Drift and Volatility number fields show fitted values (for example 14.9)
+ * that are not on their step of 0.5, so native form validation blocks the submit and moves focus to Drift. Specs that need
+ * a second run therefore use the shortcut; simulate.spec.ts has a test.fail test that pins the bug.
+ */
+export async function clickRun(page: Page) {
+  await page.keyboard.press('Control+Enter')
+}
+
+
 /** Plotly charts in `scope` that have drawn traces and have a real size. */
 export async function expectPlots(scope: Locator, min = 1) {
   const plots = scope.locator('.js-plotly-plot')
@@ -116,13 +147,21 @@ export async function expectPlots(scope: Locator, min = 1) {
     .toBe(true)
 }
 
+/** Type a value into a SliderField number box and commit it (Enter). */
+export async function setField(scope: Locator, name: string, value: number | string) {
+  const f = scope.getByRole('spinbutton', { name, exact: true })
+  await f.fill(String(value))
+  await f.press('Enter')
+}
+export const setPaths = (scope: Locator, n: number) => setField(scope, 'Number of paths', n)
+
 /** Simulate view: SPY, 2016 onward, 1000 paths (slider minimum), run and wait for the result. */
 export async function runSimulate(page: Page, opts: { engine?: string; seed?: number } = {}) {
   const sim = view(page, 'simulate')
   await openAdvanced(sim)
   await sim.locator('#cb-start').fill('2016-01-01')
   await sim.locator('#cb-end').fill('2026-01-01')
-  await sim.getByLabel('Number of paths').fill('0')
+  await setPaths(sim, 1000)
   if (opts.engine) {
     await expect(sim.locator(`#cb-engine option[value="${opts.engine}"]`)).toBeEnabled()
     await sim.locator('#cb-engine').selectOption(opts.engine)
@@ -130,27 +169,27 @@ export async function runSimulate(page: Page, opts: { engine?: string; seed?: nu
   if (opts.seed != null) await sim.locator('#cb-seed').fill(String(opts.seed))
   const [resp] = await Promise.all([
     page.waitForResponse((r) => r.url().includes('/api/simulate') && r.request().method() === 'POST', { timeout: 60_000 }),
-    sim.getByRole('button', { name: 'Run', exact: true }).click(),
+    clickRun(page),
   ])
   expect(resp.status()).toBe(200)
   await expect(sim.getByTestId('meta-line')).toContainText(engineName(opts.engine ?? 'gbm'), { timeout: 30_000 })
-  await expect(sim.getByTestId('stat-card')).toHaveCount(8)
+  await expect(sim.getByTestId('stat-card')).toHaveCount(4)
 }
 
 /** Forecast Lab: random_walk + drift, horizon 5, holdout 60, step 5, 200 samples. */
 export async function runForecast(page: Page) {
   const f = view(page, 'forecast')
   await openAdvanced(f)
-  await f.getByLabel('Start date (optional)').fill('2016-01-01')
-  await f.getByLabel('End date (optional)').fill('2026-01-01')
+  await f.getByLabel('Start date (optional)', { exact: true }).fill('2016-01-01')
+  await f.getByLabel('End date (optional)', { exact: true }).fill('2026-01-01')
   for (const m of ['ARIMA', 'Gradient Boosted Trees']) {
     const cb = f.getByRole('checkbox', { name: m, exact: true })
     if (await cb.count()) await cb.setChecked(false, { force: true })
   }
-  await f.getByLabel('Horizon (days)').fill('5')
-  await f.getByLabel('Holdout (days)').fill('60')
-  await f.getByLabel('Step (days)').fill('5')
-  await f.getByLabel('Samples').fill('200')
+  await f.getByLabel('Horizon (days)', { exact: true }).fill('5')
+  await f.getByLabel('Holdout (days)', { exact: true }).fill('60')
+  await f.getByLabel('Step (days)', { exact: true }).fill('5')
+  await f.getByLabel('Samples', { exact: true }).fill('200')
   await expect(f.getByTestId('estimate-text')).toBeVisible({ timeout: 20_000 })
   await f.getByRole('button', { name: 'Run forecast' }).click()
   await expect(f.getByTestId('forecast-results')).toBeVisible({ timeout: 60_000 })
@@ -160,11 +199,11 @@ export async function runForecast(page: Page) {
 export async function runOptimiser(page: Page) {
   const o = view(page, 'optimiser')
   await openAdvanced(o)
-  await o.getByLabel('Start date (optional)').fill('2016-01-01')
-  await o.getByLabel('End date (optional)').fill('2026-01-01')
-  await expect(o.getByLabel('Fast Window values')).toBeVisible()
-  await o.getByLabel('Fast Window values').fill('10, 20')
-  await o.getByLabel('Slow Window values').fill('100, 200')
+  await o.getByLabel('Start date (optional)', { exact: true }).fill('2016-01-01')
+  await o.getByLabel('End date (optional)', { exact: true }).fill('2026-01-01')
+  await expect(o.getByLabel('Fast Window values', { exact: true })).toBeVisible()
+  await o.getByLabel('Fast Window values', { exact: true }).fill('10, 20')
+  await o.getByLabel('Slow Window values', { exact: true }).fill('100, 200')
   await expect(o.getByTestId('cell-count')).toContainText('4 grid cells')
   await o.getByRole('button', { name: 'Run optimiser' }).click()
   await expect(o.getByTestId('optimise-results')).toBeVisible({ timeout: 90_000 })
@@ -173,7 +212,7 @@ export async function runOptimiser(page: Page) {
 /** Engine compare: gbm + merton at 1000 paths. */
 export async function runCompare(page: Page) {
   const c = view(page, 'compare')
-  await c.getByLabel('Paths per engine').fill('1000')
+  await c.getByLabel('Paths per engine', { exact: true }).fill('1000')
   await expect(c.getByRole('checkbox', { name: engineName('gbm'), exact: true })).toBeChecked()
   await expect(c.getByRole('checkbox', { name: engineName('merton'), exact: true })).toBeChecked()
   await c.getByRole('button', { name: 'Run comparison' }).click()

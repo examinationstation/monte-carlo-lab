@@ -1,7 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+vi.mock('plotly.js-dist-min', () => {
+  const api = { react: vi.fn(() => Promise.resolve()), restyle: vi.fn(() => Promise.resolve()), purge: vi.fn(), downloadImage: vi.fn(), Plots: { resize: vi.fn() } }
+  return { default: api, ...api }
+})
 vi.mock('../../src/charts', () => ({
-  PathFan: () => <div data-testid="path-fan-stub" />,
   VolFan: () => <div />,
   RegimeChart: () => <div />,
   AssetFans: () => <div />,
@@ -9,7 +12,6 @@ vi.mock('../../src/charts', () => ({
   DiagnosticsTable: () => <div />,
   fanXRange: () => undefined,
 }))
-vi.mock('../../src/charts/cloud/PathCloud', () => ({ default: () => <div data-testid="cloud-stub" /> }))
 
 import { ApiError, BACKEND_DOWN, api } from '../../src/api/client'
 import { ApiHealth } from '../../src/components'
@@ -137,7 +139,7 @@ const SIM = {
   future_dates: ['2025-01-01', '2025-01-02', '2025-01-03'],
   quantiles: { p05: ROW, p25: ROW, p50: ROW, p75: ROW, p95: ROW },
   display_paths: [ROW, ROW],
-  terminal_hist: { edges: [], counts: [] }, terminal_kde: { x: [], y: [] },
+  terminal_hist: { bin_edges: [90, 100, 110], counts: [40, 60] }, terminal_kde: { x: [], y: [] },
   stats: { mean_terminal: 102, median_terminal: 102, std_terminal: 5, expected_return: 0.08, var95: 0.12, cvar95: 0.2, var99: 0.3, cvar99: 0.4, p_up: 0.56, p_touch_target: null, p_touch_stop: 0.05, max_drawdown_quantiles: { p05: 0.05, p50: 0.1, p95: 0.4 } },
   convergence: [], params: {}, history_dates: [], history_close: [], warnings: [], runtime_ms: 1, seed: 1,
 }

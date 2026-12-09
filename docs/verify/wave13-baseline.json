@@ -1,0 +1,264 @@
+{
+  "generated_at_note": "timestamp deliberately omitted so files are diffable",
+  "volatile_fields_removed": [
+    "run_id",
+    "runtime_ms"
+  ],
+  "hashing": "sha256 of JSON with recursively sorted keys; response hashes exclude volatile_fields_removed (matched by key name at any depth)",
+  "ui": {
+    "form_defaults": {
+      "symbol": "SPY",
+      "engine": "gbm",
+      "seed": "42",
+      "horizon": "252",
+      "source": "auto"
+    },
+    "status": 200,
+    "endpoints_called": [
+      "/api/simulate"
+    ],
+    "requests": [
+      {
+        "url": "/api/simulate",
+        "request_sha256": "1f189a7af43d1426a8b8be39e6d6cdc39d99d2c2d4b413b504d82c641629845b",
+        "request_body": {
+          "antithetic": false,
+          "data": {
+            "source": "auto",
+            "symbol": "SPY"
+          },
+          "display_paths": 300,
+          "engine": "gbm",
+          "horizon_days": 252,
+          "n_paths": 10000,
+          "qmc": false,
+          "seed": 42
+        }
+      }
+    ],
+    "response_sha256": "0721dc6af0a49401c115fa485213335621970d789e6c076c6687c3a09a7e5ee8",
+    "key_numbers": {
+      "S0": 728.0800170898438,
+      "n_paths": 10000,
+      "data_source": "yfinance",
+      "data_last": "2026-12-04",
+      "data_bars": 2512,
+      "median_final": 833.9365234375,
+      "p05_final": 615.3908020019531,
+      "p95_final": 1127.228204345703,
+      "stats": {
+        "mean_terminal": 848.2438496215821,
+        "median_terminal": 833.9365234375,
+        "std_terminal": 155.4176076540449,
+        "expected_return": 0.16504206915612996,
+        "var95": 0.154775865897697,
+        "cvar95": 0.2177398830047759,
+        "var99": 0.2533921958865652,
+        "cvar99": 0.3001564030033709,
+        "p_up": 0.7746,
+        "p_touch_target": null,
+        "p_touch_stop": null,
+        "max_drawdown_quantiles": {
+          "p05": 0.07930954396724701,
+          "p50": 0.14142191410064697,
+          "p95": 0.26584258675575245
+        }
+      }
+    },
+    "uses_background": false
+  },
+  "api": [
+    {
+      "engine": "gbm",
+      "seed": 42,
+      "mode": "sync",
+      "request_sha256": "10a6c852844974619362c9e0e4b21cb240eaad004d865688fa0947ae53f465c3",
+      "request_body": {
+        "data": {
+          "end": "2025-12-31",
+          "source": "auto",
+          "start": "2016-01-04",
+          "symbol": "SPY"
+        },
+        "display_paths": 50,
+        "engine": "gbm",
+        "horizon_days": 126,
+        "n_paths": 5000,
+        "seed": 42
+      },
+      "response_sha256": "b6b66cbc4b9aa3be470b648fbc37900f5df71bbda5ece8ba61565d6a6bbf0f80",
+      "key_numbers": {
+        "S0": 676.635009765625,
+        "n_paths": 5000,
+        "data_source": "yfinance",
+        "data_last": "2025-12-31",
+        "data_bars": 2514,
+        "median_final": 727.7181091308594,
+        "p05_final": 586.3432800292969,
+        "p95_final": 891.4645416259766,
+        "stats": {
+          "mean_terminal": 731.3087072692871,
+          "median_terminal": 727.7181091308594,
+          "std_terminal": 93.53963679975767,
+          "expected_return": 0.08080234796393429,
+          "var95": 0.1334422967082411,
+          "cvar95": 0.17613114591139736,
+          "var99": 0.20157353859665006,
+          "cvar99": 0.23807788985519376,
+          "p_up": 0.7096,
+          "p_touch_target": null,
+          "p_touch_stop": null,
+          "max_drawdown_quantiles": {
+            "p05": 0.05538603961467743,
+            "p50": 0.10274434089660645,
+            "p95": 0.2005912095308304
+          }
+        }
+      }
+    },
+    {
+      "engine": "merton",
+      "seed": 7,
+      "mode": "sync",
+      "request_sha256": "10567bd7021028c4ad37f80156e8de5286a32a616212ce2adb1fd44ede2f362d",
+      "request_body": {
+        "data": {
+          "end": "2025-12-31",
+          "source": "auto",
+          "start": "2016-01-04",
+          "symbol": "SPY"
+        },
+        "display_paths": 50,
+        "engine": "merton",
+        "horizon_days": 126,
+        "n_paths": 5000,
+        "seed": 7
+      },
+      "response_sha256": "cb865a67dc9035924dc0d458993b32845efed75441689b15916dc96bd08f6d64",
+      "key_numbers": {
+        "S0": 676.635009765625,
+        "n_paths": 5000,
+        "data_source": "yfinance",
+        "data_last": "2025-12-31",
+        "data_bars": 2514,
+        "median_final": 725.410400390625,
+        "p05_final": 589.73154296875,
+        "p95_final": 881.2710235595704,
+        "stats": {
+          "mean_terminal": 729.8557534606933,
+          "median_terminal": 725.410400390625,
+          "std_terminal": 89.40225761974618,
+          "expected_return": 0.07865502512721465,
+          "var95": 0.12843477730627162,
+          "cvar95": 0.17392803113263336,
+          "var99": 0.20546894602447704,
+          "cvar99": 0.23923878413002067,
+          "p_up": 0.7194,
+          "p_touch_target": null,
+          "p_touch_stop": null,
+          "max_drawdown_quantiles": {
+            "p05": 0.04921857118606567,
+            "p50": 0.09726625680923462,
+            "p95": 0.19666469395160677
+          }
+        }
+      }
+    },
+    {
+      "engine": "garch",
+      "seed": 123,
+      "mode": "sync",
+      "request_sha256": "ebb3a77ddd40df42ccc677d57e4247b0f12fa03601763294efc96f1194256c2b",
+      "request_body": {
+        "data": {
+          "end": "2025-12-31",
+          "source": "auto",
+          "start": "2016-01-04",
+          "symbol": "SPY"
+        },
+        "display_paths": 50,
+        "engine": "garch",
+        "horizon_days": 126,
+        "n_paths": 5000,
+        "seed": 123
+      },
+      "response_sha256": "446b8b276e3c22ed44b2233049d1c64bb74add538895e4a50e1ce5fb5eac45a7",
+      "key_numbers": {
+        "S0": 676.635009765625,
+        "n_paths": 5000,
+        "data_source": "yfinance",
+        "data_last": "2025-12-31",
+        "data_bars": 2514,
+        "median_final": 727.7814331054688,
+        "p05_final": 604.7410888671875,
+        "p95_final": 863.4879974365235,
+        "stats": {
+          "mean_terminal": 731.7769416625977,
+          "median_terminal": 727.7814331054688,
+          "std_terminal": 120.16944095201451,
+          "expected_return": 0.08149435234820748,
+          "var95": 0.10625214459911017,
+          "cvar95": 0.2047804984093434,
+          "var99": 0.2519260277027181,
+          "cvar99": 0.3930622953948714,
+          "p_up": 0.7824,
+          "p_touch_target": null,
+          "p_touch_stop": null,
+          "max_drawdown_quantiles": {
+            "p05": 0.028902152180671693,
+            "p50": 0.07041451334953308,
+            "p95": 0.23120986521244052
+          }
+        }
+      }
+    },
+    {
+      "engine": "bootstrap_block",
+      "seed": 2024,
+      "mode": "sync",
+      "request_sha256": "16ca90f54f89b6429414d4b36d9ce2fb38c937c073e2be9cd673d91138461740",
+      "request_body": {
+        "data": {
+          "end": "2025-12-31",
+          "source": "auto",
+          "start": "2016-01-04",
+          "symbol": "SPY"
+        },
+        "display_paths": 50,
+        "engine": "bootstrap_block",
+        "horizon_days": 126,
+        "n_paths": 5000,
+        "seed": 2024
+      },
+      "response_sha256": "dce4ab40adf90e9b4c6219596ceb97b4c7645fe9e0ca35d4186f2fb7aafb1c0e",
+      "key_numbers": {
+        "S0": 676.635009765625,
+        "n_paths": 5000,
+        "data_source": "yfinance",
+        "data_last": "2025-12-31",
+        "data_bars": 2514,
+        "median_final": 733.0254821777344,
+        "p05_final": 605.3666351318359,
+        "p95_final": 831.3404754638672,
+        "stats": {
+          "mean_terminal": 728.5631916320801,
+          "median_terminal": 733.0254821777344,
+          "std_terminal": 69.3229965064536,
+          "expected_return": 0.07674474586297586,
+          "var95": 0.10532764874001302,
+          "cvar95": 0.16103301086019575,
+          "var99": 0.1995987349075247,
+          "cvar99": 0.2494325855304913,
+          "p_up": 0.7962,
+          "p_touch_target": null,
+          "p_touch_stop": null,
+          "max_drawdown_quantiles": {
+            "p05": 0.029974398016929627,
+            "p50": 0.0840563178062439,
+            "p95": 0.22435905933380135
+          }
+        }
+      }
+    }
+  ]
+}

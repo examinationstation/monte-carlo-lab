@@ -71,6 +71,14 @@ General lessons found during the build. Proposed skill/agent updates go to the u
 - **Builders can be confidently wrong about the environment** ("pytest-timeout isn't installed"). Verify claims about tooling with one command.
 - *Proposed for fable-playbook §3:* "When a test or metric has a correction for dependence (HAC, overlap, purge), test it against a case where the correct lag is known in closed form."
 
+## Wave 13
+- **Wave 13: an "About X" info button breaks loose getByLabel.** Naming 40 info buttons "About Source" made every `getByLabel('Source')` in e2e a strict mode violation (17 failures from one change). The e2e helpers now use `{ exact: true }`; any new aria-label that contains a field label must be checked against e2e queries, as in Wave 12.
+- **Wave 13: a fix can introduce its own medium bug.** The inert background added for dialogs broke focus return (two effects, cleanup order, and in dev the StrictMode re run read the dialog's own input as the opener). A deferred microtask did not fix it; one effect that records the opener in a ref and clears inert before focusing did. Only a re-review and a live browser probe caught it; jsdom does not model inert focus.
+- **Wave 13: re-review is not optional.** Round 1 fixed most editor findings but introduced two medium issues (symbol typing blanked the chart; histogram labels collided worse). Sending the same editors back with "mark FIXED, PARTLY, OPEN and list NEW" found them in minutes.
+- **Wave 13: native form validation can disable a button silently.** A number field with step 0.5 showing a fitted 14.9 blocked the form submit, so Run did nothing after a first result; only an e2e spec clicking the real button found it. Use `step="any"` on display-precision number inputs.
+- **Wave 13: perf scales with what is drawn, not what is computed.** The Paths view cost grew with the horizon (1.26M drawn points). Decimating drawn points to 1000 per path (values still from the full data) took 19,800 x 2520 from 1.84 s to about 0.9 to 1.0 s.
+- **Wave 13: the backend can die with WinError 64** (asyncio proactor accept failure on Windows) during long sessions; restart the dev server and rerun rather than debugging the app.
+
 ## Wave 2
 - **A cross-engine sanity sweep on real data found a defect no unit test could:** GARCH/FHS used arch's Student-t *location* as the drift (SPY 27%/yr vs 14% sample), so engines differed by drift rather than by risk model. Each engine passed its own known-answer tests. Lesson: after parallel builds, compare the parts against EACH OTHER on the same real input. That's now the CLAUDE.md "Drift comparability" rule.
 - **"Fix by rounding" didn't fix non-determinism.** Rounding to 10 significant digits can't absorb a 1e-7 relative difference. The real cause was the BLAS thread count; fixed with threadpoolctl and proven by a cross-thread subprocess test. Lesson: read the size of the discrepancy before accepting a numeric fix.

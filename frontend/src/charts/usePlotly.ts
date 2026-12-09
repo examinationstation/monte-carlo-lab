@@ -105,44 +105,25 @@ export interface PlotSpec {
 export const PLOT_CONFIG = {
   responsive: false,
   displaylogo: false,
-  displayModeBar: 'hover',
+  // Off: the chart frame's own icon row is the one way to download a PNG, so no second set of icons on hover.
+  displayModeBar: false,
   showSendToCloud: false,
   showEditInChartStudio: false,
-  modeBarButtonsToRemove: ['sendDataToCloud', 'editInChartStudio', 'toImage', 'lasso2d', 'select2d'],
+  // Full screen and Save are the chart card's own buttons.
+  modeBarButtonsToRemove: [
+    'sendDataToCloud', 'editInChartStudio', 'zoom2d', 'pan2d', 'select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d',
+    'hoverClosestCartesian', 'hoverCompareCartesian', 'toggleSpikelines',
+  ],
 } as const
 
 /** Merge caller config under the privacy defaults (callers cannot re-enable cloud upload). */
 export function plotConfig(extra?: Record<string, unknown>) {
-  return { ...extra, ...PLOT_CONFIG, modeBarButtonsToRemove: [...PLOT_CONFIG.modeBarButtonsToRemove] }
+  return { ...extra, ...PLOT_CONFIG, displayModeBar: false, modeBarButtonsToRemove: [...PLOT_CONFIG.modeBarButtonsToRemove] }
 }
 
-/** Move a gl3d scene's camera (Plotly `scene.camera`); no-op until plotly has loaded and the plot exists. */
-export function setSceneCamera(el: HTMLElement | null, camera: unknown, scene = 'scene'): void {
-  const P = plotlyIfLoaded()
-  if (!el || !P) return
-  void Promise.resolve(P.relayout(el, { [`${scene}.camera`]: camera })).catch(() => undefined)
-}
-
-/**
- * Plotly's gl3d scene restarts itself after a WebGL context loss with a requestAnimationFrame loop that reads
- * scene.glplot.gl. If the plot is purged while that loop runs, glplot is null and the page throws
- * "Cannot read properties of null (reading 'gl')". We handle context loss ourselves (fall back to SVG), so
- * switch Plotly's recovery off for every scene of this plot before it can start.
- */
-export function disarmGlRecovery(el: HTMLElement | null): void {
-  const fl = (el as (HTMLElement & { _fullLayout?: Record<string, unknown> }) | null)?._fullLayout
-  if (!fl) return
-  for (const k of Object.keys(fl)) {
-    if (!/^scene\d*$/.test(k)) continue
-    const scene = (fl[k] as { _scene?: { recoverContext?: () => void } } | undefined)?._scene
-    if (scene) scene.recoverContext = () => undefined
-  }
-}
-
-/** Purge without ever throwing (a gl scene may already be torn down). */
+/** Purge without ever throwing (a gl plot may already be torn down). */
 export function safePurge(P: PlotlyApi, el: HTMLElement): void {
   try {
-    disarmGlRecovery(el)
     P.purge(el)
   } catch {
     /* already gone */
@@ -164,7 +145,7 @@ export function isHiddenForGl(el: HTMLElement): boolean {
   return hasLayout() && (!el.isConnected || el.getClientRects().length === 0 || el.offsetWidth === 0 || el.offsetHeight === 0)
 }
 
-const GL_TYPES = /^(scatter3d|surface|mesh3d|cone|streamtube|isosurface|volume|scattergl|heatmapgl|pointcloud|splom)$/
+const GL_TYPES = /^(scattergl|heatmapgl|pointcloud|splom)$/
 
 /** True when the figure needs a WebGL context. */
 export function specNeedsGl(spec: PlotSpec): boolean {
@@ -222,9 +203,9 @@ export function usePlotly(
   const [visibleTick, setVisibleTick] = useState(0)
   /** Set on unmount: no draw, resize or purge-race may touch the element afterwards. */
   const disposed = useRef(false)
-  /** Number of Plotly.react calls still running (gl scenes initialise asynchronously). */
+  /** Number of Plotly.react calls still running (gl plots initialise asynchronously). */
   const inflight = useRef(0)
-  /** Draws still running; purge waits for all of them so it never races a gl scene that is initialising. */
+  /** Draws still running; purge waits for all of them so it never races a gl plot that is initialising. */
   const pending = useRef(new Set<Promise<unknown>>())
   const settled = () => Promise.allSettled([...pending.current])
   const buildRef = useRef(build)
@@ -253,7 +234,7 @@ export function usePlotly(
       if (drawn.current) {
         const P0 = plotlyIfLoaded()
         drawn.current = false
-        // wait for an in-flight draw so purge never races a gl scene that is still initialising
+        // wait for an in-flight draw so purge never races a gl plot that is still initialising
         void settled().then(() => {
           if (!disposed.current && !drawn.current && P0) safePurge(P0, el)
         })
@@ -280,7 +261,14 @@ export function usePlotly(
       void run.then(
         () => {
           done()
-          if (!disposed.current) disarmGlRecovery(el)
+          // The plot's own svg layers carry no readable structure: the card's summary names the chart for assistive tech.
+          el.querySelectorAll('svg.main-svg').forEach((n) => n.setAttribute('aria-hidden', 'true'))
+          // A chart card with a summary names its plot with it (the summary paragraph is the text alternative).
+          const sid = el.closest('[data-chart-body]')?.getAttribute('data-summary-id')
+          if (sid) {
+            el.setAttribute('role', 'img')
+            el.setAttribute('aria-labelledby', sid)
+          }
           if (!cancelled && !disposed.current) setDrawCount((c) => c + 1)
         },
         () => {
@@ -345,7 +333,6 @@ export function usePlotly(
     const onLost = () => {
       // The browser dropped our context (usually the ~16 live-context cap). Not permanent: redraw with a new context,
       // and only fall back to SVG when repeated fresh draws keep losing it.
-      disarmGlRecovery(el)
       if (disposed.current || !glActive.current) return
       if (mayRetryGl()) retryGl()
       else setWebgl(false)

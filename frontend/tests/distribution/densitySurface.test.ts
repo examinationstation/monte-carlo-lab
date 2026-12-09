@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildDensitySurface, densitySurfaceRows, densitySurfaceSummary, gaussianKde, peakReturnBin, returnsAtStep, rowMass,
+  buildDensitySurface, densitySurfaceRows, densitySurfaceSummary, gaussianKde, peakReturnBin, quantileSorted, returnsAtStep, rowMass, sampleSteps, silvermanBandwidth,
 } from '../../src/charts/distribution/densitySurface'
-import { densitySurfaceFigure } from '../../src/charts/distribution/DensitySurfaceChart'
-import { surfaceLighting } from '../../src/charts/plotTheme'
-import { silvermanBandwidth } from '../../src/charts/terrain/terrain'
+import { densityHeatmapCsv, densityHeatmapFigure } from '../../src/charts/distribution/DensityHeatmapChart'
 
 /** Inverse normal CDF by bisection on an erf approximation (Abramowitz-Stegun 7.1.26, |err| < 1.5e-7). */
 function erf(x: number): number {
@@ -160,17 +158,41 @@ describe('summary, rows and figure', () => {
     expect(rows.length).toBe(1 + s.horizons.length * s.returns.length)
   })
 
-  it('3D figure has the surface plus median and two floor percentile lines; the fallback is a heatmap', () => {
-    const f3 = densitySurfaceFigure(s, undefined, { webgl: true })
-    expect(f3.data.map((d) => d.type)).toEqual(['surface', 'scatter3d', 'scatter3d', 'scatter3d'])
-    expect(f3.data[0].z).toBe(s.z)
-    expect(f3.layout.scene.zaxis.title.text).toBe('Probability density')
-    // Wave 9: the surface is lit with the shared helper and projects contours onto the floor.
-    expect(f3.data[0].lighting).toEqual(surfaceLighting().lighting)
-    expect(f3.data[0].lightposition).toEqual(surfaceLighting().lightposition)
-    expect(f3.data[0].contours.z.project.z).toBe(true)
-    const f2 = densitySurfaceFigure(s, undefined, { webgl: false })
-    expect(f2.data[0].type).toBe('heatmap')
-    expect(f2.layout.scene).toBeUndefined()
+  it('heatmap figure: price by horizon, sequential scale, median and 5th and 95th percentile lines, no 3D trace', () => {
+    const f = densityHeatmapFigure(s)
+    expect(f.data.map((d) => d.type)).toEqual(['heatmap', 'scatter', 'scatter', 'scatter'])
+    expect(f.data.some((d) => /3d|surface|mesh/.test(String(d.type)))).toBe(false)
+    const hm = f.data[0]
+    expect(hm.y).toEqual(s.horizons)
+    // x is the price at each return bin: S0 * (1 + r / 100)
+    expect(hm.x).toHaveLength(s.returns.length)
+    expect(hm.x[0]).toBeCloseTo(s.S0 * (1 + s.returns[0] / 100), 9)
+    // z is the surface density per 1 of price: density per percentage point times 100 / S0
+    expect(hm.z[0][3]).toBeCloseTo(s.z[0][3] * (100 / s.S0), 12)
+    expect(hm.colorscale).toHaveLength(3)
+    expect(hm.zmin).toBe(0)
+    // the median line sits at the price of the median return of each horizon
+    expect(f.data[1].name).toBe('Median')
+    expect(f.data[1].x[0]).toBeCloseTo(s.S0 * (1 + s.p50[0] / 100), 9)
+    expect(f.data[1].y).toEqual(s.horizons)
+    expect(f.layout.xaxis.title.text).toBe('End price')
+  })
+
+  it('heatmap csv: header plus horizons x bins', () => {
+    const lines = densityHeatmapCsv(s).trim().split(String.fromCharCode(10))
+    expect(lines[0]).toBe('horizon_steps,price,density_per_dollar')
+    expect(lines.length).toBe(1 + s.horizons.length * s.returns.length)
+  })
+})
+
+describe('sample helpers', () => {
+  it('quantileSorted interpolates linearly and is NaN for an empty array', () => {
+    expect(quantileSorted([1, 2, 3, 4, 5], 0.5)).toBe(3)
+    expect(quantileSorted([0, 10], 0.25)).toBe(2.5)
+    expect(Number.isNaN(quantileSorted([], 0.5))).toBe(true)
+  })
+  it('sampleSteps spreads indices evenly, ends included', () => {
+    expect(sampleSteps(10, 3)).toEqual([0, 5, 10])
+    expect(sampleSteps(0, 5)).toEqual([0])
   })
 })

@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
+import { allowed } from './screens/_helpers'
 
 /**
  * Layout checks for the "Atrium" shell (Wave 10): every view renders at the four design widths in both
  * themes with no horizontal page scroll and no uncaught page errors; there is no sidebar; the floating top bar's
  * mega menus open on hover and click and close on Esc; the theme toggle persists; the Ctrl+K palette navigates;
  * the mobile sheet slides down from the top; the disclaimer is on every view. One pass runs with motion ON.
- * Plain @playwright/test on purpose (same reason as edge.spec.ts): only uncaught page errors are asserted.
+ * Plain @playwright/test on purpose (the shared fixture marks the intro as seen, and one test here needs a first visit):
+ * uncaught page errors AND console errors and warnings (outside the allow list in screens/_helpers.ts) are asserted.
  */
 
 const VIEWS = [
@@ -30,9 +32,13 @@ test.beforeEach(async ({ page }) => {
   const errs: string[] = []
   pageErrors.set(page, errs)
   page.on('pageerror', (e) => errs.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return
+    if (!allowed(m.text(), m.location()?.url ?? '')) errs.push(`console ${m.type()}: ${m.text()}`)
+  })
 })
 test.afterEach(async ({ page }) => {
-  expect(pageErrors.get(page) ?? [], 'uncaught page errors').toEqual([])
+  expect(pageErrors.get(page) ?? [], 'uncaught page errors, console errors and warnings').toEqual([])
 })
 
 async function setTheme(page: Page, theme: Theme) {
@@ -74,13 +80,13 @@ async function checkView(page: Page, id: ViewId, theme: Theme, width: number) {
 
 test.describe('every view: no horizontal scroll, no page errors (375 and 1440, both themes)', () => {
   test.beforeAll(async ({ browser }) => {
-    // Warm up a cold Vite (dependency optimiser, lazy chunks) and the Home terrain simulation, so the first
+    // Warm up a cold Vite (dependency optimiser, lazy chunks) and the Home data, so the first
     // real test is not charged for it.
     const page = await browser.newPage({ baseURL: 'http://localhost:5173' })
     try {
       await backendReady(page)
       await page.goto('/#/home')
-      await page.getByTestId('terrain-chart').waitFor({ timeout: 90_000 }).catch(() => undefined)
+      await page.locator('[data-view="home"] h1').first().waitFor({ timeout: 90_000 }).catch(() => undefined)
     } finally {
       await page.close()
     }
@@ -369,7 +375,7 @@ async function simulateWithResults(page: Page, theme: Theme) {
   const sim = page.locator('[data-view="simulate"]')
   await expect(sim).toBeVisible()
   await sim.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(sim.getByTestId('stat-card')).toHaveCount(8, { timeout: 90_000 })
+  await expect(sim.getByTestId('stat-card')).toHaveCount(4, { timeout: 90_000 })
   await page.waitForTimeout(1200) // let the reveals finish
   return sim
 }
@@ -378,7 +384,12 @@ test.describe('page sections and Jump to (motion ON)', () => {
   for (const theme of ['dark', 'light'] as const) {
     test(`${theme}: every page has an eyebrow label above its h1, labelled section tabs, and a Jump to dropdown that scrolls; no dot rail`, async ({ page }) => {
       test.setTimeout(150_000)
-      const sim = await simulateWithResults(page, theme)
+      // Wave 13: the Simulate view is one screen and has no sections; Distribution (same result) still has section tabs.
+      await simulateWithResults(page, theme)
+      await page.evaluate(() => { location.hash = '/distribution' })
+      const sim = page.locator('[data-view="distribution"]')
+      await expect(sim).toBeVisible()
+      await page.waitForTimeout(1200)
       await expect(page.getByRole('navigation', { name: 'On this page' })).toHaveCount(0)
       await expect(sim.getByTestId('page-eyebrow')).toHaveText('Simulate')
       expect(await sim.getByTestId('section-tab').count()).toBeGreaterThanOrEqual(2)
@@ -432,34 +443,27 @@ test.describe('page sections and Jump to (motion ON)', () => {
 })
 
 test.describe('chart fullscreen', () => {
-  for (const mode of ['2D', '3D'] as const) {
-    test(`Path Fan ${mode}: Fullscreen covers the viewport, the plot is visible, Esc restores`, async ({ page }) => {
-      test.setTimeout(150_000)
-      const sim = await simulateWithResults(page, 'light')
-      const card = sim.locator('section[aria-label="Path fan"], section:has(h3:text-is("Path fan"))').first()
-      await card.scrollIntoViewIfNeeded()
-      if (mode === '3D') {
-        const r = card.getByRole('radio', { name: /3D/ })
-        await r.click()
-        await page.waitForTimeout(1500)
-      }
-      await card.getByRole('button', { name: 'Fullscreen' }).click()
-      const full = page.locator('section[data-fullscreen]')
-      await expect(full).toHaveCount(1)
-      await page.waitForTimeout(800)
-      const vp = page.viewportSize()!
-      const b = (await full.boundingBox())!
-      expect(b.width, 'width').toBeGreaterThanOrEqual(vp.width * 0.95)
-      expect(b.height, 'height').toBeGreaterThanOrEqual(vp.height * 0.95)
-      const plot = full.locator('.js-plotly-plot, [data-testid="path-cloud"]').first()
-      await expect(plot).toBeVisible()
-      const pb = (await plot.boundingBox())!
-      expect(pb.height, 'plot height').toBeGreaterThan(vp.height * 0.5)
-      await page.keyboard.press('Escape')
-      await expect(page.locator('section[data-fullscreen]')).toHaveCount(0)
-      await expect(card.getByRole('button', { name: 'Fullscreen' })).toBeVisible()
-    })
-  }
+  test('Path fan: Fullscreen covers the viewport, the plot is visible, Esc restores', async ({ page }) => {
+    test.setTimeout(150_000)
+    const sim = await simulateWithResults(page, 'light')
+    const card = sim.locator('section[aria-label="Path fan"], section:has(h3:text-is("Path fan"))').first()
+    await card.scrollIntoViewIfNeeded()
+    await card.getByRole('button', { name: 'Fullscreen' }).click()
+    const full = page.locator('section[data-fullscreen]')
+    await expect(full).toHaveCount(1)
+    await page.waitForTimeout(800)
+    const vp = page.viewportSize()!
+    const b = (await full.boundingBox())!
+    expect(b.width, 'width').toBeGreaterThanOrEqual(vp.width * 0.95)
+    expect(b.height, 'height').toBeGreaterThanOrEqual(vp.height * 0.95)
+    const plot = full.locator('.js-plotly-plot').first()
+    await expect(plot).toBeVisible()
+    const pb = (await plot.boundingBox())!
+    expect(pb.height, 'plot height').toBeGreaterThan(vp.height * 0.5)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('section[data-fullscreen]')).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Fullscreen' })).toBeVisible()
+  })
 })
 
 // ---- Real-pixel contrast on glass (Wave 9 fix round 5) ----
@@ -493,7 +497,7 @@ async function measureTextContrast(page: Page) {
       const cs = getComputedStyle(el)
       if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue
       if (el.closest('.js-plotly-plot')) continue
-      if (el.closest('.sr-only') || cs.backgroundClip === 'text' || el.closest('.grad-text')) continue // screen-reader-only and gradient text
+      if (el.closest('.sr-only') || cs.backgroundClip === 'text') continue // screen-reader-only text, and any background-clip text (none is left in the design system)
       const range = document.createRange()
       range.selectNodeContents(n)
       const m = rgba(cs.color)
@@ -507,7 +511,7 @@ async function measureTextContrast(page: Page) {
     }
     return out
   })
-  await page.addStyleTag({ content: '*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}svg{opacity:0!important}.grad-text{background:none!important}' })
+  await page.addStyleTag({ content: '*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}svg{opacity:0!important}' })
   await page.waitForTimeout(150)
   const shot = (await page.screenshot()).toString('base64')
   const probe = await page.context().newPage()
@@ -561,7 +565,6 @@ test.describe('real-pixel text contrast on glass (1440x900, animations off for a
         await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme })
         await page.goto(`/#/${id}`)
         await expect(page.locator(`[data-view="${id}"] h1`).first()).toBeVisible()
-        if (id === 'home') await page.getByTestId('terrain-chart').waitFor({ timeout: 60_000 }).catch(() => undefined)
         await page.waitForTimeout(1500)
         const res = await measureTextContrast(page)
         const bad = res.filter((r) => r.ratio < (r.size >= 24 ? 3 : 4.5)).sort((a, b) => a.ratio - b.ratio)
@@ -570,5 +573,58 @@ test.describe('real-pixel text contrast on glass (1440x900, animations off for a
         expect(bad.slice(0, 8).map((r) => `${r.ratio.toFixed(2)} "${r.text}"`), 'low-contrast text').toEqual([])
       })
     }
+  }
+})
+
+// ---- Design system 1.8: the token pairs, computed in the live page in both themes ----
+
+/** [foreground token, background token, light ratio, dark ratio, needed ratio] from docs/design-system.md section 1.8. */
+const PAIRS_1_8: [string, string, number, number, number][] = [
+  ['--text-1', '--bg', 16.59, 16.37, 4.5], ['--text-1', '--surface', 17.76, 15.18, 4.5],
+  ['--text-2', '--surface', 8.8, 9.71, 4.5], ['--text-2', '--surface-2', 7.85, 8.92, 4.5],
+  ['--text-3', '--bg', 5.49, 6.94, 4.5], ['--text-3', '--surface', 5.88, 6.44, 4.5], ['--text-3', '--surface-2', 5.25, 5.92, 4.5],
+  ['--accent', '--surface', 6.72, 6.99, 4.5], ['--accent', '--bg', 6.28, 7.54, 4.5], ['--accent', '--accent-soft', 5.8, 5.96, 4.5],
+  ['--on-accent', '--accent', 6.72, 7.54, 4.5], ['--on-accent', '--accent-hover', 8.7, 9.41, 4.5],
+  ['--gain', '--surface', 5.32, 6.86, 4.5], ['--gain', '--bg', 4.97, 7.4, 4.5],
+  ['--loss', '--surface', 5.86, 6.1, 4.5], ['--loss', '--bg', 5.48, 6.57, 4.5],
+  ['--warning', '--surface', 5.57, 8.07, 4.5], ['--warning', '--bg', 5.2, 8.71, 4.5],
+  ['--gain', '--gain-soft', 4.63, 6.04, 4.5], ['--loss', '--loss-soft', 4.98, 5.67, 4.5], ['--warning', '--warning-soft', 4.94, 7.18, 4.5],
+  ['--control-border', '--surface', 3.43, 3.82, 3], ['--control-border', '--bg', 3.21, 4.12, 3],
+  ['--accent', '--surface', 6.72, 6.99, 3], // focus ring
+  ['--c2', '--surface', 4.62, 7.41, 3], ['--c5', '--surface', 4.47, 8.33, 3], ['--c7', '--surface', 5.14, 7.83, 3], ['--c8', '--surface', 5.88, 6.44, 3],
+]
+
+test.describe('design system 1.8: measured token contrast in the live page', () => {
+  for (const theme of ['dark', 'light'] as const) {
+    test(`${theme}: every pair in section 1.8 matches its documented ratio and its requirement`, async ({ page }) => {
+      await setTheme(page, theme)
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+      await page.goto('/#/home')
+      await expect(page.locator('[data-view="home"] h1').first()).toBeVisible()
+      expect(await page.locator('html').getAttribute('data-theme')).toBe(theme)
+      const ratios = await page.evaluate((pairs) => {
+        const cc = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+        const rgb = (v: string): number[] => {
+          cc.clearRect(0, 0, 1, 1)
+          cc.fillStyle = '#000'
+          cc.fillStyle = v
+          cc.fillRect(0, 0, 1, 1)
+          return Array.from(cc.getImageData(0, 0, 1, 1).data.slice(0, 3))
+        }
+        const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
+        const lum = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+        const css = getComputedStyle(document.documentElement)
+        return pairs.map(([fg, bg]) => {
+          const a = lum(rgb(css.getPropertyValue(fg).trim()))
+          const b = lum(rgb(css.getPropertyValue(bg).trim()))
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+        })
+      }, PAIRS_1_8.map(([fg, bg]) => [fg, bg]))
+      PAIRS_1_8.forEach(([fg, bg, light, dark, need], i) => {
+        const doc = theme === 'light' ? light : dark
+        expect(ratios[i], `${fg} on ${bg} must be at least ${need}`).toBeGreaterThanOrEqual(need)
+        expect(ratios[i], `${fg} on ${bg} should match the documented ${doc}`).toBeCloseTo(doc, 1)
+      })
+    })
   }
 })

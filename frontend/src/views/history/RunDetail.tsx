@@ -1,6 +1,7 @@
-import { Braces, Clock, Download, FileSearch, X } from 'lucide-react'
+import { Braces, Clock, Download, X } from 'lucide-react'
 import type { RunKind, RunStatusBody, RunSummary } from '../../api/client'
-import { Button, ErrorState, Icon, KIND_ICON, Plate, SampleBadge, Skeleton } from '../../components'
+import { Button, Card, ErrorState, Icon, KIND_ICON, SampleBadge, Skeleton } from '../../components'
+import { fmtInt } from '../../lib/format'
 import { plainWords } from '../../lib/words'
 import { StatusBadge } from './RunTable'
 import { fmtDate, fmtRuntime, methodLabel, summariseRun, KIND_LABEL, STATUS_LABEL } from './summary'
@@ -37,10 +38,10 @@ export function downloadJson(text: string, filename: string) {
 
 export function RunDetail({ run, detail, onClose }: { run: RunSummary | undefined; detail: RunDetailState; onClose: () => void }) {
   return (
-    <Plate label="Run detail" icon={FileSearch} level={3} ariaLabel="Run detail" testId="run-detail" bodyClassName="grid min-w-0 gap-4 !p-4 !pt-8 sm:!p-5 sm:!pt-9">
+    <Card title="Run detail" level={3} ariaLabel="Run detail" testId="run-detail" className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="flex items-center gap-2 font-display text-base font-semibold">
+          <h4 className="flex items-center gap-2 text-base font-semibold">
             {run && (
               <span className="text-accent">
                 <Icon icon={KIND_ICON[run.kind]} />
@@ -81,7 +82,7 @@ export function RunDetail({ run, detail, onClose }: { run: RunSummary | undefine
         </div>
       )}
       {detail.state === 'result' && <ResultBody kind={run?.kind} id={detail.id} result={detail.result} />}
-    </Plate>
+    </Card>
   )
 }
 
@@ -112,9 +113,9 @@ function ResultBody({ kind, id, result }: { kind: RunKind | undefined; id: strin
           data-testid="run-summary"
         >
           {fields.map((f) => (
-            <div key={f.label} className="glass min-w-0 !px-3.5 !py-2.5">
+            <div key={f.label} className="min-w-0 rounded-md border border-line bg-surface-2 px-3 py-2">
               <dt className="text-xs text-muted">{f.label}</dt>
-              <dd className="num mt-0.5 font-semibold" style={{ overflowWrap: 'anywhere' }}>{f.value}</dd>
+              <dd className="num mt-1 font-semibold text-ink" style={{ overflowWrap: 'anywhere' }}>{f.value}</dd>
             </div>
           ))}
         </dl>
@@ -124,18 +125,18 @@ function ResultBody({ kind, id, result }: { kind: RunKind | undefined; id: strin
           Download JSON
         </Button>
       </div>
-      <details className="glass min-w-0 !p-3">
-        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+      <details className="min-w-0 rounded-md border border-line p-3">
+        <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
           <Icon icon={Braces} size={16} />
           Raw JSON
         </summary>
         {truncated && (
           <p className="mt-2 text-xs text-muted">
-            Showing the first {JSON_PREVIEW_CHARS.toLocaleString()} characters. Download the file for everything.
+            Showing the first {fmtInt(JSON_PREVIEW_CHARS)} characters. Download the file for everything.
           </p>
         )}
         <pre
-          className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap font-mono text-xs"
+          className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-surface-2 p-3 font-mono text-xs"
           data-testid="raw-json"
           aria-label="Raw JSON"
         >

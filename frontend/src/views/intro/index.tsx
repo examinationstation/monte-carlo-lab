@@ -1,7 +1,6 @@
 import { ArrowRight, Eye, FlaskConical, ShieldCheck, Waypoints } from 'lucide-react'
 import { useEffect } from 'react'
-import { ButtonLink, Icon, Plate, Section } from '../../components'
-import { Magnetic, Tilt } from '../../components/motion'
+import { ButtonLink, Card, Icon } from '../../components'
 import { VIEWS, type ViewGroup } from '../meta'
 import { FanIllustration } from './FanIllustration'
 
@@ -26,7 +25,7 @@ const HONEST: string[] = [
   'Sample data is always labelled.',
 ]
 
-/** The Welcome view: what the lab is, what you can do, how to read a fan, and what it will never do. */
+/** The Welcome view: what the lab is, what you can do, how to read a fan, and what it will never do. One column, 720 px measure. */
 export default function IntroView() {
   useEffect(() => {
     try {
@@ -37,60 +36,61 @@ export default function IntroView() {
   }, [])
 
   return (
-    <div data-testid="intro-view" className="mx-auto grid w-full max-w-5xl min-w-0 gap-16 pb-16 pt-4 sm:pt-8">
-      <section aria-label="Welcome" className="stagger grid min-w-0 justify-items-center gap-6 text-center">
-        <Tilt className="grid min-w-0 justify-items-center gap-5">
-          <h1 className="m-0 max-w-3xl font-display text-4xl font-semibold leading-[1.1] tracking-tight sm:text-6xl">
-            A calm way to see <span className="grad-text">what might happen</span>
-          </h1>
-          <p className="m-0 max-w-xl text-lg text-text-dim">Simulate thousands of price paths, check predictions honestly, and test strategies.</p>
-        </Tilt>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Magnetic>
-            <ButtonLink href="#/home" variant="primary" className="lift press">
-              Enter the lab
-              <Icon icon={ArrowRight} size={16} />
-            </ButtonLink>
-          </Magnetic>
-          <ButtonLink href="#/simulate" variant="secondary" className="lift press">Run a first simulation</ButtonLink>
+    <div data-testid="intro-view" className="mx-auto grid w-full max-w-[720px] min-w-0 gap-10 pb-12 pt-2">
+      <section aria-label="Welcome" className="grid min-w-0 gap-4">
+        <h1 className="m-0 text-2xl font-semibold">A calm way to see what might happen</h1>
+        <p className="m-0 text-base text-ink-2">Simulate thousands of price paths, check predictions honestly, and test strategies.</p>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink href="#/home" variant="primary">
+            Enter the lab
+            <Icon icon={ArrowRight} size={16} />
+          </ButtonLink>
+          <ButtonLink href="#/simulate" variant="secondary">Run a first simulation</ButtonLink>
         </div>
       </section>
 
-      <Plate label="Try it yourself" icon={Waypoints} as="section" ariaLabel="Try it yourself" testId="intro-try" bodyClassName="!p-4 sm:!p-6">
+      <Card title="Try it yourself" ariaLabel="Try it yourself" testId="intro-try">
         <FanIllustration />
-      </Plate>
+      </Card>
 
-      <Section id="what" title="What you can do" icon={Waypoints} className="stagger gap-5 md:grid-cols-3">
-        {PILLARS.map((p) => (
-          <Plate key={p.group} label={p.label} icon={p.icon} level={3} as="div" testId={`intro-pillar-${p.group.toLowerCase()}`} className="lift" reveal={false} bodyClassName="!gap-3 !p-5">
-            <p className="m-0 text-text-dim">{p.line}</p>
-            <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm">
-              {VIEWS.filter((v) => v.group === p.group).map((v) => (
-                <li key={v.id}><a href={`#/${v.id}`} className="press">{v.label}</a></li>
-              ))}
-            </ul>
-          </Plate>
-        ))}
-      </Section>
+      <section aria-labelledby="intro-what" className="grid min-w-0 gap-4">
+        <h2 id="intro-what" className="m-0 text-base font-semibold">What you can do</h2>
+        <div className="grid gap-4">
+          {PILLARS.map((p) => (
+            <Card key={p.group} title={p.label} level={3} as="div" testId={`intro-pillar-${p.group.toLowerCase()}`}>
+              <p className="m-0 text-ink-2">{p.line}</p>
+              <ul className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm">
+                {VIEWS.filter((v) => v.group === p.group).map((v) => (
+                  <li key={v.id}><a href={`#/${v.id}`}>{v.label}</a></li>
+                ))}
+              </ul>
+            </Card>
+          ))}
+        </div>
+      </section>
 
-      <Section id="read" title="How to read a fan" className="stagger gap-5 md:grid-cols-3">
-        {READ.map((r) => (
-          <div key={r.term} className="grid content-start gap-1">
-            <h3 className="m-0 text-base font-semibold text-accent">{r.term}</h3>
-            <p className="m-0 text-text-dim">{r.text}</p>
-          </div>
-        ))}
-      </Section>
+      <section aria-labelledby="intro-read" className="grid min-w-0 gap-4">
+        <h2 id="intro-read" className="m-0 text-base font-semibold">How to read a fan</h2>
+        <div className="grid gap-3">
+          {READ.map((r) => (
+            <div key={r.term} className="grid content-start gap-1">
+              <h3 className="m-0 text-sm font-semibold text-accent">{r.term}</h3>
+              <p className="m-0 text-ink-2">{r.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-      <Section id="honest" title="Built to stay honest" icon={ShieldCheck} className="stagger">
-        <ul className="m-0 grid list-none gap-2 p-0 text-text-dim sm:grid-cols-2">
+      <section aria-labelledby="intro-honest" className="grid min-w-0 gap-4">
+        <h2 id="intro-honest" className="m-0 text-base font-semibold">Built to stay honest</h2>
+        <ul className="m-0 grid list-none gap-2 p-0 text-ink-2">
           {HONEST.map((h) => (
             <li key={h} className="flex items-start gap-2"><Icon icon={ShieldCheck} size={16} className="mt-1 shrink-0 text-accent" />{h}</li>
           ))}
         </ul>
-      </Section>
+      </section>
 
-      <p data-testid="intro-trust" className="m-0 text-center text-sm text-text-dim">
+      <p data-testid="intro-trust" className="m-0 text-sm text-ink-2">
         Research and education only. Not investment advice. It never places trades and never stores brokerage credentials.
       </p>
     </div>

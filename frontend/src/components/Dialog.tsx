@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { useEscape, useExit } from './hooks'
+import { SURFACE } from './styles'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
 
@@ -8,7 +9,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
  * and focus returns to the element that opened it. Mount it only while open.
  */
 export function Dialog({
-  onClose, label, labelledBy, children, align = 'center', width = 'max-w-lg', initialFocus, closeRef,
+  onClose, label, labelledBy, children, align = 'center', width = 'max-w-[560px]', initialFocus, closeRef,
 }: {
   onClose: () => void
   /** aria-label (or use labelledBy with the id of a heading). */
@@ -27,12 +28,32 @@ export function Dialog({
   const [closing, requestClose] = useExit(onClose)
   if (closeRef) closeRef.current = requestClose
 
+  // The opener is read once (a ref survives the StrictMode effect re run, which would otherwise read the dialog's own input).
+  const opener = useRef<HTMLElement | null>(null)
+  // One effect, so the order is fixed: everything outside the dialog (siblings of it and of its ancestors) is inert while it
+  // is open, and on close inert is cleared BEFORE focus returns to the opener (an inert element cannot take focus).
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
+    if (opener.current == null) opener.current = document.activeElement as HTMLElement | null
     const el = box.current
     const first = (initialFocus ? el?.querySelector<HTMLElement>(initialFocus) : null) ?? el?.querySelector<HTMLElement>(FOCUSABLE)
     first?.focus()
-    return () => opener?.focus?.()
+    const changed: HTMLElement[] = []
+    const scrim = el?.parentElement
+    for (let node: HTMLElement | null = scrim ?? null; node && node !== document.body; node = node.parentElement) {
+      const parent: HTMLElement | null = node.parentElement
+      if (!parent) break
+      for (const sib of Array.from(parent.children)) {
+        if (sib === node || !(sib instanceof HTMLElement) || sib.inert) continue
+        sib.inert = true
+        changed.push(sib)
+      }
+    }
+    return () => {
+      changed.forEach((n) => {
+        n.inert = false
+      })
+      opener.current?.focus?.()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -58,7 +79,7 @@ export function Dialog({
     <div
       data-state={closing ? 'closing' : 'open'}
       className={`dialog-scrim fixed inset-0 z-[70] flex justify-center p-4 ${align === 'top' ? 'items-start pt-[12vh]' : 'items-center'}`}
-      style={{ background: 'rgb(5 7 14 / 0.6)', backdropFilter: 'blur(4px)' }}
+      style={{ background: 'var(--scrim)' }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) requestClose()
       }}
@@ -70,8 +91,7 @@ export function Dialog({
         aria-label={label}
         aria-labelledby={labelledBy}
         onKeyDown={onKeyDown}
-        className={`dialog-panel panel max-h-full w-full overflow-auto ${width}`}
-        style={{ boxShadow: 'var(--shadow-2)' }}
+        className={`dialog-panel max-h-full w-full overflow-auto ${SURFACE} ${width}`}
       >
         {children}
       </div>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  CircleAlert, CircleCheck, CircleDashed, ClipboardCheck, FileText, Flag, HelpCircle, Lightbulb,
+  CircleAlert, CircleCheck, CircleDashed, ClipboardCheck, FileText, Flag, Lightbulb,
   ListChecks, LoaderCircle, RefreshCw, ScrollText, ShieldCheck, ShieldQuestion, ShieldX,
 } from 'lucide-react'
 import { api, type ConsoleInfo } from '../../api/client'
 import type { components } from '../../api/types'
 import {
-  Badge, Button, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Plate, Section, Skeleton, StatGrid, StatTile, type LucideIcon, type Tone,
+  Badge, Button, Card, EmptyState, ErrorState, Icon, InfoTip, PageHeader, Section, Skeleton, StatCard, StatGrid, type LucideIcon, type Tone,
 } from '../../components'
 import { fmtDateTime } from '../../lib/words'
 import { plainText, renderMarkdown } from './markdown'
@@ -49,10 +49,10 @@ const STEP_ICON: Record<StepState, LucideIcon> = {
   todo: CircleDashed,
 }
 const STEP_TONE: Record<StepState, string> = {
-  done: 'text-up border-up/50 bg-up/15',
-  active: 'text-accent border-accent/50 bg-accent/15',
-  blocked: 'text-down border-down/50 bg-down/15',
-  todo: 'text-muted border-line-strong bg-hover',
+  done: 'bg-gain-soft text-gain',
+  active: 'bg-accent-soft text-accent',
+  blocked: 'bg-loss-soft text-loss',
+  todo: 'bg-surface-2 text-ink-2',
 }
 /** A gate longer than this is cut in the table; the row's tooltip keeps the whole status and gate. */
 const GATE_CHARS = 64
@@ -72,7 +72,7 @@ export function verdictWord(markdown: string | null | undefined, verdict: string
 
 function VerdictBadge({ verdict, markdown }: { verdict: string | null | undefined; markdown?: string | null }) {
   const label = verdictWord(markdown, verdict) ?? 'No verdict'
-  const tone: Tone = label === 'FAIL' ? 'down' : label === 'PASS' ? 'up' : 'neutral'
+  const tone: Tone = label === 'FAIL' ? 'loss' : label === 'PASS' ? 'gain' : 'neutral'
   const icon = label === 'FAIL' ? ShieldX : label === 'PASS' ? ShieldCheck : ShieldQuestion
   return (
     <Badge tone={tone} icon={icon}>
@@ -100,7 +100,7 @@ export default function ConsoleView() {
   }, [load])
 
   return (
-    <section aria-label="Omega Console" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+    <section aria-label="Omega Console" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <PageHeader
         view="console"
         actions={
@@ -140,35 +140,35 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
   const pct = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0
 
   return (
-    <div className="stagger grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <Section id="overview" title="Overview" icon={ListChecks} reveal={false}>
       <StatGrid min={170}>
-        <StatTile
+        <StatCard
           label="Waves done"
           value={`${progress.done} / ${progress.total}`}
           icon={ListChecks}
-          tone="up"
+          tone="gain"
           help="Build waves whose status in the project plan says done."
         />
-        <StatTile
+        <StatCard
           label="Decisions"
           value={<span data-testid="decisions-count">{info.decisions}</span>}
           icon={ClipboardCheck}
           tone="accent"
           help="Entries recorded in the decision log."
         />
-        <StatTile
+        <StatCard
           label="Reports"
           value={info.reports.length}
           icon={ShieldCheck}
-          tone="info"
+          tone="accent"
           help="Reports written by the independent verifier."
         />
       </StatGrid>
       </Section>
 
       <Section id="waves" title="Waves" icon={Flag} reveal={false}>
-      <Plate label="Timeline" icon={Flag} level={3} tone="up" ariaLabel="Wave status" bodyClassName="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 !p-4 !pt-8 sm:!p-5 sm:!pt-9">
+      <Card title="Timeline" level={3} ariaLabel="Wave status" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
         {info.waves.length > 0 ? (
           <>
             <div className="grid gap-2">
@@ -178,10 +178,9 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
               <div
                 role="img"
                 aria-label={`${progress.done} of ${progress.total} waves done`}
-                className="flex h-2 overflow-hidden rounded-full"
-                style={{ background: 'var(--hover)' }}
+                className="flex h-1 overflow-hidden rounded-sm bg-surface-2"
               >
-                <div style={{ width: `${pct}%`, background: 'var(--grad)' }} />
+                <div className="bg-accent" style={{ width: `${pct}%` }} />
               </div>
             </div>
             <div className="max-w-full min-w-0 overflow-x-auto">
@@ -189,9 +188,9 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                 <caption className="sr-only">Wave status from the project plan</caption>
                 <thead>
                   <tr className="text-xs text-muted">
-                    <th scope="col" className="w-[28%] p-2 font-medium">Wave</th>
-                    <th scope="col" className="w-[22%] p-2 font-medium">Status</th>
-                    <th scope="col" className="p-2 font-medium">Gate</th>
+                    <th scope="col" className="w-[28%] p-2 font-semibold">Wave</th>
+                    <th scope="col" className="w-[22%] p-2 font-semibold">Status</th>
+                    <th scope="col" className="p-2 font-semibold">Gate</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -201,14 +200,13 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                     return (
                       <tr
                         key={w.wave}
-                        className="border-t border-line"
+                        className={`border-t border-line ${isLogRow(w.wave) ? 'text-ink-2' : ''}`}
                         data-testid={isLogRow(w.wave) ? 'log-row' : 'wave-row'}
-                        style={{ opacity: isLogRow(w.wave) ? 0.6 : 1 }}
                         title={`${doc(w.status)}${gate ? `. ${gate}` : ''}`}
                       >
                         <td className="p-2 font-medium">{doc(w.wave)}</td>
                         <td className="p-2">
-                          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${STEP_TONE[st]}`}>
+                          <span className={`inline-flex items-center gap-2 rounded-full border px-2 py-1 text-xs font-semibold ${STEP_TONE[st]}`}>
                             <Icon icon={STEP_ICON[st]} size={12} />
                             {STEP_LABEL[st]}
                           </span>
@@ -224,15 +222,15 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
         ) : (
           <p className="text-sm text-muted">No wave table was found in the project plan.</p>
         )}
-        <p className="m-0 rounded-xl bg-hover px-4 py-2.5 text-sm">
+        <p className="m-0 rounded-md bg-surface-2 px-3 py-2 text-sm">
           <span className="text-muted">Next: </span>
           {info.next_step ? doc(info.next_step) : 'No next step is written in the project plan yet.'}
         </p>
-      </Plate>
+      </Card>
       </Section>
 
       <Section id="reports" title="Reports" icon={ShieldCheck} reveal={false}>
-      <Plate label="Verdicts" icon={ShieldCheck} level={3} tone="info" bodyClassName="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 !p-4 !pt-8 sm:!p-5 sm:!pt-9">
+      <Card title="Verdicts" level={3} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
         {info.reports.length === 0 ? (
           <p className="text-sm text-muted">No verifier reports yet.</p>
         ) : (
@@ -245,12 +243,7 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
                     <button
                       type="button"
                       aria-pressed={active}
-                      className="lift press flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm transition-colors hover:bg-hover"
-                      style={{
-                        boxShadow: active ? 'inset 0 0 0 1px var(--accent-1)' : 'inset 0 0 0 1px var(--border)',
-                        background: active ? 'color-mix(in srgb, var(--accent-1) 12%, transparent)' : 'transparent',
-                        color: 'var(--text)',
-                      }}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-solid px-3 py-2 text-left text-sm text-ink hover:bg-surface-2 ${active ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}
                       onClick={() => {
                         onSelect(r.name)
                         setOpen(true)
@@ -268,8 +261,8 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
             </ul>
             {report && (
               <details className="min-w-0" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-                <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">Read report</summary>
-                <article aria-label={`Report ${doc(report.name)}`} className="glass mt-3 min-w-0 !p-4" data-testid="report-body">
+                <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">Read report</summary>
+                <article aria-label={`Report ${doc(report.name)}`} className="mt-3 min-w-0 rounded-md border border-line p-4" data-testid="report-body">
                   <p className="mb-3 text-xs text-muted">Modified {fmtDateTime(report.modified)}</p>
                   {renderMarkdown(report.markdown)}
                 </article>
@@ -277,26 +270,26 @@ function ConsoleBody({ info, selected, onSelect }: { info: Info; selected: strin
             )}
           </>
         )}
-      </Plate>
+      </Card>
       </Section>
 
-      <Section id="notes" title="Notes" icon={Lightbulb} reveal={false} className="grid gap-5">
-      <MarkdownPanel title="Clarifications" icon={HelpCircle} source={info.clarifications} />
-      <MarkdownPanel title="Lessons" icon={Lightbulb} source={info.lessons} />
+      <Section id="notes" title="Notes" icon={Lightbulb} reveal={false} className="grid gap-4">
+      <MarkdownPanel title="Clarifications" source={info.clarifications} />
+      <MarkdownPanel title="Lessons" source={info.lessons} />
       </Section>
     </div>
   )
 }
 
-function MarkdownPanel({ title, icon, source }: { title: string; icon: LucideIcon; source: string }) {
+function MarkdownPanel({ title, source }: { title: string; source: string }) {
   return (
-    <Plate label={title} icon={icon} level={3} bodyClassName="!p-4 !pt-8 sm:!p-5 sm:!pt-9">
+    <Card title={title} level={3}>
       <details className="min-w-0" aria-label={title}>
-        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">Read</summary>
+        <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">Read</summary>
         <div className="mt-3 min-w-0">
           {source.trim() ? renderMarkdown(source) : <p className="text-sm text-muted">Nothing recorded yet.</p>}
         </div>
       </details>
-    </Plate>
+    </Card>
   )
 }

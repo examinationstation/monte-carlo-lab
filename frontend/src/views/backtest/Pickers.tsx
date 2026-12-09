@@ -32,16 +32,16 @@ function PickCard({ icon, title, short, blurb, selected, tabbable, badge, onSele
       data-testid={testId}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      className={`glass lift press group flex h-full min-h-[3.5rem] w-full min-w-0 cursor-pointer items-center gap-2.5 py-2.5 pl-3 pr-9 text-left transition-colors ${
-        selected ? 'bg-[color-mix(in_srgb,var(--accent-1)_16%,var(--glass))] shadow-lift' : ''
+      className={`group flex h-full min-h-14 w-full min-w-0 cursor-pointer items-center gap-3 rounded-lg border py-3 pl-3 pr-9 text-left transition-colors ${
+        selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong'
       }`}
     >
-      <span className="coin !size-8 shrink-0" style={selected ? undefined : { ['--tone' as string]: 'var(--accent-3)' }} aria-hidden="true">
+      <span className={`grid size-8 shrink-0 place-items-center rounded-md ${selected ? 'bg-surface text-accent' : 'bg-surface-2 text-muted'}`} aria-hidden="true">
         <Icon icon={icon} size={15} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-x-2">
-          <span className="truncate text-sm font-semibold" title={title}>{title}</span>
+          <span className="min-w-0 break-words text-sm font-semibold">{title}</span>
           {badge}
         </span>
         {short && <span className="block text-xs text-muted">{short}</span>}
@@ -71,14 +71,14 @@ function useRoving(values: string[], current: string, onChange: (v: string) => v
   return { tabbable, onKey, setRef: (v: string) => (el: HTMLButtonElement | null) => void refs.current.set(v, el) }
 }
 
-const GRID = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 210px), 1fr))' } as const
+const GRID = 'grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2'
 
 /** Strategy cards with an icon and a one line explanation. The native select next to it stays the keyboard and automation fallback. */
 export function StrategyPicker({ strategies, value, onChange }: { strategies: { name: string }[]; value: string; onChange: (name: string) => void }) {
   const names = strategies.map((s) => s.name)
   const r = useRoving(names, value, onChange)
   return (
-    <div role="radiogroup" aria-label="Strategy cards" className="grid min-w-0 gap-2" style={GRID} data-testid="strategy-cards">
+    <div role="radiogroup" aria-label="Strategy cards" className={GRID} data-testid="strategy-cards">
       {strategies.map((s) => {
         const m = strategyMeta(s.name)
         return (
@@ -115,13 +115,13 @@ export function ModePicker({ modes, value, onChange }: { modes: ModeInfo[]; valu
       {groups.map((g) => (
         <div key={g.id} className="grid min-w-0 gap-2" data-testid={`mode-group-${g.id}`}>
           <div className="flex items-center gap-1 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold">
+            <span className="inline-flex items-center gap-2 font-semibold">
               <Icon icon={g.icon} size={14} className="text-accent" />
               {g.title}
             </span>
             <InfoTip text={g.blurb} label={`About ${g.title}`} />
           </div>
-          <div className="grid min-w-0 gap-2" style={GRID}>
+          <div className={GRID}>
             {g.modes.map((m) => {
               const meta = modeMeta(m.name, plainWords(m.description, false))
               return (
@@ -133,7 +133,7 @@ export function ModePicker({ modes, value, onChange }: { modes: ModeInfo[]; valu
                   blurb={meta.blurb || plainWords(m.description, false)}
                   selected={m.name === value}
                   tabbable={m.name === r.tabbable}
-                  badge={m.name === 'split' ? <Badge tone="warn">Weakest</Badge> : undefined}
+                  badge={m.name === 'split' ? <Badge tone="warning">Weakest</Badge> : undefined}
                   onSelect={() => onChange(m.name)}
                   onKeyDown={r.onKey(m.name)}
                   buttonRef={r.setRef(m.name)}

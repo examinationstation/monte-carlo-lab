@@ -1,14 +1,16 @@
 import {
-  BarChart3, Combine, Hourglass, Medal, ScanSearch, Sigma, TriangleAlert, Trophy, Mountain, FlaskConical,
+  BarChart3, Combine, Hourglass, ScanSearch, Sigma, TriangleAlert, Trophy, Mountain, FlaskConical,
 } from 'lucide-react'
 import type { OptimiseResult } from '../../api/client'
 import { LogitHistogram, PboGauge, SurfaceChart } from '../../charts/optimiser'
-import { Badge, ChartCard, Icon, InfoTip, Plate, SampleBadge, Section, StatTile, WarningList, type StatTileProps } from '../../components'
+import { Badge, Card, ChartCard, Icon, InfoTip, Notice, SampleBadge, Section, StatCard, WarningList, type StatCardProps } from '../../components'
+import { fmtInt, fmtNumber, fmtRatio } from '../../lib/format'
 import { fmtRange, metricName, objectiveName, plainWords, strategyName, methodName } from '../../lib/words'
 import { paramLabel } from '../backtest/catalog'
+import { fmtParam } from './trials'
 import { TrialsTable } from './TrialsTable'
 
-const f = (v: number | null | undefined, d = 3) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : null)
+const f = (v: number | null | undefined, d = 3) => (typeof v === 'number' && Number.isFinite(v) ? fmtNumber(v, { dp: d }) : null)
 
 export type Verdict = 'plateau' | 'spike' | 'undefined'
 
@@ -21,10 +23,10 @@ export function verdict(plateau: number | null | undefined): Verdict {
 export function overfitReasons(r: Pick<OptimiseResult, 'plateau_score' | 'oos_value' | 'best_value'>): string[] {
   const out: string[] = []
   if (verdict(r.plateau_score) === 'spike') {
-    out.push(`The best cell is an isolated spike: its neighbours score a median of ${f(r.plateau_score, 2)} of the best (below 0.5).`)
+    out.push(`The best cell is an isolated spike: its neighbours score a median of ${f(r.plateau_score, 3)} of the best (below 0.5).`)
   }
   if (typeof r.oos_value === 'number' && r.oos_value < 0 && typeof r.best_value === 'number' && r.best_value > 0) {
-    out.push(`The best configuration on the tuning data loses money on the held out tail (out of sample ${f(r.oos_value)?.replace('-', '−')} versus ${f(r.best_value)} on the tuning data).`)
+    out.push(`The best configuration on the tuning data loses money on the held out tail (out of sample ${f(r.oos_value)} versus ${f(r.best_value)} on the tuning data).`)
   }
   return out
 }
@@ -41,11 +43,9 @@ export const OPT_HELP = {
   plateau: 'How robust the best result is to small changes. Score = median neighbour / best. Near 1 is a broad plateau; below 0.5 is an isolated spike.',
 } as const
 
-function Tile(p: StatTileProps) {
-  return <StatTile testId="metric-card" {...p} />
+function Tile(p: StatCardProps) {
+  return <StatCard testId="metric-card" {...p} />
 }
-
-const FACE = 'grid min-w-0 gap-3 !p-4 !pt-8 sm:!p-5 sm:!pt-9'
 
 export function OptimiseResults({ r }: { r: OptimiseResult }) {
   const v = verdict(r.plateau_score)
@@ -57,67 +57,65 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
   const minTrl = r.min_track_record_length
   const enough = typeof minTrl === 'number' && Number.isFinite(minTrl) ? nBars >= minTrl : null
   const params = Object.entries(r.best_params)
-  const bestText = params.map(([k, val]) => `${paramLabel(k)} ${typeof val === 'number' ? String(+val.toPrecision(6)) : String(val)}`).join(', ')
+  const bestText = params.map(([k, val]) => `${paramLabel(k)} ${fmtParam(val)}`).join(', ')
   const sample = r.data.is_sample
   const origin = {
     symbol: r.data.symbol,
     runLabel: `${strategyName(r.request.strategy)} with ${methodName(r.request.method)}, ${objectiveName(r.request.objective)}`,
   }
-  const probTone = (x: number | null | undefined): StatTileProps['tone'] => (typeof x !== 'number' || !Number.isFinite(x) ? 'neutral' : x >= 0.95 ? 'up' : x < 0.5 ? 'warn' : 'neutral')
-  const verdictTone = v === 'plateau' ? 'up' : v === 'spike' ? 'down' : 'neutral'
+  const verdictTone = v === 'plateau' ? 'gain' : v === 'spike' ? 'loss' : 'neutral'
   return (
-    <div className="stagger grid min-w-0 gap-5" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimise-results">
-      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-5" reveal={false}>
+    <div className="grid min-w-0 gap-6" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }} data-testid="optimise-results">
+      <Section id="warnings" title="Warnings" icon={TriangleAlert} className="grid min-w-0 gap-4" reveal={false}>
         {sample && (
-          <div role="alert" data-testid="sample-banner" className="glass flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-warn">
-            <SampleBadge />
-            SAMPLE data: synthetic prices, not a real market.
-          </div>
+          <Notice role="alert" tone="warning" testId="sample-banner" icon={TriangleAlert}>
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              <SampleBadge />
+              SAMPLE data: synthetic prices, not a real market.
+            </span>
+          </Notice>
         )}
         {r.overfit_warning && (
-          <div role="alert" data-testid="overfit-banner" className="glass p-4" style={{ outline: '2px solid color-mix(in srgb, var(--down) 70%, transparent)', outlineOffset: '-2px' }}>
-            <p className="flex items-center gap-2 text-base font-bold text-down">
-              <Icon icon={TriangleAlert} size={18} />
-              <span>
-                <span aria-hidden="true">{'⚠ '}</span>Overfit warning: do not trust the best parameters.
-              </span>
-            </p>
-            <ul className="mt-2 list-disc pl-5 text-sm">
+          <Notice role="alert" tone="warning" testId="overfit-banner" icon={TriangleAlert}>
+            <p className="m-0 text-sm font-semibold text-ink">Overfit warning: do not trust the best parameters.</p>
+            <ul className="mt-2 list-disc pl-4 text-sm">
               {reasons.length > 0 ? reasons.map((x) => <li key={x}>{x}</li>) : <li>The API flagged this run as likely overfit.</li>}
             </ul>
-          </div>
+          </Notice>
         )}
       </Section>
 
-      <Section id="surface" title="Surface" icon={Mountain} className="grid min-w-0 gap-5" reveal={false}>
-        <Plate label="Robustness" icon={Mountain} level={3} tone={verdictTone} testId="plateau-verdict" bodyClassName={FACE}>
+      <Section id="surface" title="Surface" icon={Mountain} className="grid min-w-0 gap-4" reveal={false}>
+        <Notice testId="plateau-verdict" tone={v === 'spike' ? 'warning' : 'neutral'} icon={Mountain}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="flex items-center gap-2 text-sm font-semibold">
+            <span className="flex items-center gap-2 text-sm font-medium text-ink">
               Verdict
               <InfoTip text={OPT_HELP.plateau} />
             </span>
             <Badge tone={verdictTone}>
-              <span data-testid="verdict-label" className="text-sm">
+              <span data-testid="verdict-label">
                 {v === 'plateau' ? 'Plateau (robust)' : v === 'spike' ? 'Isolated spike (fragile)' : 'Undefined'}
               </span>
             </Badge>
-            <span data-testid="plateau-score" className="num text-sm font-semibold">score {f(r.plateau_score, 2) ?? 'not available'}</span>
+            <span data-testid="plateau-score" className="num text-sm font-medium text-ink">score {f(r.plateau_score, 3) ?? 'not available'}</span>
           </div>
-          {v === 'undefined' && <p className="text-xs text-muted">Undefined when the best value is not positive or it has no scored neighbours.</p>}
-        </Plate>
+          {v === 'undefined' && <p className="mt-2 text-xs text-muted">Undefined when the best value is not positive or it has no scored neighbours.</p>}
+        </Notice>
 
         {nParams > 2 && (
-          <div role="note" data-testid="projection-note" className="glass px-4 py-3 text-sm" style={{ outline: '1px solid color-mix(in srgb, var(--warn) 55%, transparent)', outlineOffset: '-1px' }}>
-            {plainWords(projection[0] ?? 'The space has more than 2 parameters: the surface shows the best value over the hidden ones.', false)} (maximum projection onto{' '}
-            {r.surface ? `${paramLabel(r.surface.x_param)} and ${paramLabel(r.surface.y_param)}` : 'the two axes'})
+          <div role="note" data-testid="projection-note">
+            <Notice tone="warning" icon={TriangleAlert}>
+              {plainWords(projection[0] ?? 'The space has more than 2 parameters: the surface shows the best value over the hidden ones.', false)} (maximum projection onto{' '}
+              {r.surface ? `${paramLabel(r.surface.x_param)} and ${paramLabel(r.surface.y_param)}` : 'the two axes'})
+            </Notice>
           </div>
         )}
 
         <SurfaceChart surface={r.surface ?? null} isSample={sample} origin={origin} />
       </Section>
 
-      <Section id="key-numbers" title="Key numbers" icon={Trophy} className="grid min-w-0 gap-5" reveal={false}>
-        <Plate label="Best settings" icon={Medal} level={3} testId="best-config" bodyClassName={FACE}>
+      <Section id="key-numbers" title="Key numbers" icon={Trophy} className="grid min-w-0 gap-4" reveal={false}>
+        <Card title="Best settings" level={3} testId="best-config" className="grid gap-3">
           {params.length === 0 ? (
             <p className="text-sm text-muted">No parameters.</p>
           ) : (
@@ -125,40 +123,39 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
               {params.map(([k, val]) => (
                 <li key={k}>
                   <Badge tone="accent" className="num text-sm">
-                    {paramLabel(k)} {typeof val === 'number' ? String(+val.toPrecision(6)) : String(val)}
+                    {paramLabel(k)} {fmtParam(val)}
                   </Badge>
                 </li>
               ))}
             </ul>
           )}
-        </Plate>
+        </Card>
 
-        <div data-testid="cards-row" className="grid min-w-0 grid-cols-1 gap-3 min-[480px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-6">
+        <div data-testid="cards-row" className="grid min-w-0 grid-cols-1 gap-4 min-[480px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-6">
           <>
-            <Tile label="Tuning value" icon={Trophy} value={r.best_value} format={(n) => n.toFixed(3)} tone="accent" help={OPT_HELP.inSample} countUp />
+            <Tile label="Tuning value" icon={Trophy} value={r.best_value} format={(n) => fmtNumber(n, { dp: 3 })} help={OPT_HELP.inSample} countUp />
             <Tile
               label="Out of sample"
               icon={FlaskConical}
               value={r.oos_value}
-              format={(n) => n.toFixed(3).replace('-', '−')}
-              tone={oosNote ? 'down' : 'neutral'}
+              format={(n) => fmtNumber(n, { dp: 3 })}
+              tone={oosNote ? 'loss' : 'neutral'}
               help={OPT_HELP.oos}
               hint={
                 oosNote ? (
-                  <span role="note" data-testid="oos-note" className="text-down">
+                  <span role="note" data-testid="oos-note" className="text-loss">
                     The out of sample value is negative while the value on the tuning data is positive: the edge did not survive out of sample.
                   </span>
                 ) : undefined
               }
               countUp
             />
-            <Tile label={metricName('psr')} icon={Sigma} value={r.probabilistic_sharpe} format={(n) => n.toFixed(3)} tone={probTone(r.probabilistic_sharpe)} help={OPT_HELP.psr} countUp />
+            <Tile label={metricName('psr')} icon={Sigma} value={r.probabilistic_sharpe} format={(n) => fmtNumber(n, { dp: 3 })} help={OPT_HELP.psr} countUp />
             <Tile
               label={metricName('deflated_sharpe')}
               icon={Sigma}
               value={r.deflated_sharpe}
-              format={(n) => n.toFixed(3)}
-              tone={probTone(r.deflated_sharpe)}
+              format={(n) => fmtNumber(n, { dp: 3 })}
               help={`${OPT_HELP.dsr} Deflated by ${r.n_trials} trials. Tried in this run: ${r.trials.length}. Distinct configurations logged for this symbol and strategy: ${r.n_trials_logged}. Requested number of trials: ${r.request.n_trials}.`}
               countUp
             />
@@ -166,27 +163,26 @@ export function OptimiseResults({ r }: { r: OptimiseResult }) {
               label={`${metricName('min_trl')} (bars)`}
               icon={Hourglass}
               value={minTrl}
-              format={(n) => n.toFixed(0)}
-              tone={enough === null ? 'neutral' : enough ? 'up' : 'warn'}
+              format={fmtInt}
               help={OPT_HELP.minTrl}
               hint={
                 <span data-testid="mintrl-vs-bars">
-                  versus {nBars} bars available{enough === null ? '' : enough ? ': enough data' : ': not enough data'}
+                  versus {fmtInt(nBars)} bars available{enough === null ? '' : enough ? ': enough data' : ': not enough data'}
                 </span>
               }
             />
-            <Tile label={metricName('pbo')} icon={ScanSearch} value={r.pbo} format={(n) => n.toFixed(2)} tone={typeof r.pbo === 'number' ? (r.pbo < 0.2 ? 'up' : r.pbo <= 0.5 ? 'warn' : 'down') : 'neutral'} help={OPT_HELP.pbo} hint={<PboGauge pbo={r.pbo} />} />
+            <Tile label={metricName('pbo')} icon={ScanSearch} value={r.pbo} format={(n) => fmtRatio(n, 3)} help={OPT_HELP.pbo} hint={<PboGauge pbo={r.pbo} />} />
           </>
         </div>
         <ul className="grid gap-1 text-xs text-muted" data-testid="trial-counts">
-          <li data-testid="count-tried">Tried in this run: {r.trials.length}</li>
-          <li data-testid="count-logged">Distinct configurations logged for this symbol and strategy: {r.n_trials_logged}</li>
-          <li data-testid="count-dsr">Deflated by the Deflated Sharpe Ratio: {r.n_trials} trials</li>
+          <li data-testid="count-tried">Tried in this run: {fmtInt(r.trials.length)}</li>
+          <li data-testid="count-logged">Distinct configurations logged for this symbol and strategy: {fmtInt(r.n_trials_logged)}</li>
+          <li data-testid="count-dsr">Deflated by the Deflated Sharpe Ratio: {fmtInt(r.n_trials)} trials</li>
         </ul>
-        <p className="text-xs text-muted">{`Data: ${r.data.symbol}, ${fmtRange(r.data.first, r.data.last)}, ${nBars.toLocaleString()} bars.`}</p>
+        <p className="text-xs text-muted">{`Data: ${r.data.symbol}, ${fmtRange(r.data.first, r.data.last)}, ${fmtInt(nBars)} bars.`}</p>
       </Section>
 
-      <Section id="overfitting" title="Overfitting" icon={Combine} className="grid min-w-0 gap-5" reveal={false}>
+      <Section id="overfitting" title="Overfitting" icon={Combine} className="grid min-w-0 gap-4" reveal={false}>
         {r.pbo_logits.length > 0 && (
           <ChartCard
             title="Logit distribution"

@@ -56,6 +56,9 @@ describe('metrics helpers', () => {
     expect(f.data.filter((d) => d.showlegend)).toHaveLength(2)
     expect(f.data[2].line.color).not.toBe(f.data[5].line.color)
     expect(f.data[0].legendgroup).toBe('gbm')
+    // engine i takes categorical token i and dash pattern i, so engines differ without colour too
+    expect(f.data[2].line.dash).toBe('solid')
+    expect(f.data[5].line.dash).toBe('dot')
   })
 })
 
