@@ -50,7 +50,7 @@ New beats old in every category, and beats the competitor average on appeal, sim
 | `npm run build` + `npm run check:bundle` | OK, entry 212.2 kB gzip (limit 300) |
 | Playwright full suite | 228 passed, 1 failed, 1 skipped (15.0 min). The failure was a test regex that did not allow "Above the 99th percentile at this date", the app's correct reading for a path outside every band. The regex was widened and `chart.spec.ts` re-run (9 of 9 pass), along with perf, motion, run and simulate after later fixes (all pass). The skip is the screenshot capture test. Every test fails on any console error. |
 | Same seed regression | `node scripts/wave13/regression.mjs --compare ../docs/verify/wave13-baseline.json`: "OK: all regression hashes match" (market data moved on, which is a warning, not a failure) |
-| Clean environment | see the commit note: fresh `git worktree`, `npm ci`, tsc, lint, vitest, build |
+| Clean environment | fresh `git worktree` of commit 5fdc121 in a temp folder, `npm ci`, then tsc (0 errors), lint (0 errors), vitest (106 files, 1218 tests), build and bundle budget: all pass |
 
 ## Performance (`docs/verify/wave14-perf.md`, `e2e/wave14/perf.spec.ts`)
 Production build (`vite preview`), 10,000 x 252 unless noted:
