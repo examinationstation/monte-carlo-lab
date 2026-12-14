@@ -101,3 +101,9 @@ General lessons found during the build. Proposed skill/agent updates go to the u
 - **Profile before fixing, again.** Turning the live result renders off (a very long throttle) isolated the cost in one run: per-move work was cheap (p95 12 ms), and each live result cost about 300 ms of main thread. Fixes: live runs at least 700 ms apart, and back to back results swap in without the per-frame morph restyles.
 - **Smooth scrolling breaks pointer tests.** `scroll-behavior: smooth` meant a bounding box read right after `scrollIntoView` was mid-scroll, so a drag hit empty space about one run in three. Test helpers scroll with `behavior: 'instant'`. A test that measures a live drag must also assert that the drag did something (live requests > 1); otherwise it passes while measuring nothing.
 - **Agents hit the usage limit twice.** Resuming each agent with SendMessage kept its context, and the reviewers' round 2 cost one tool call each.
+
+## Release v1.0
+- **Web merges leak the account email.** The only personal data in the whole history came from two "Merge pull request" commits made on github.com, which used the account's private email as author. Every commit made locally used the noreply address. Turn on GitHub's email privacy settings before merging on the web, and check `git log --format='%ae %ce'` before any public release.
+- **Rewritten history should go to a new repo.** Old commits stay reachable through the PR pages of the original repo, so a force-push there does not fully remove them. Publishing the cleaned history to a fresh repo does.
+- **Audit reports can leak what they found.** The first drafts of the privacy reports quoted the username, a vault folder name and an email prefix. Scan the reports themselves before committing them.
+- **The repo's pytest settings hide the summary line.** Use `-o addopts=""` when you need pass and fail counts.
