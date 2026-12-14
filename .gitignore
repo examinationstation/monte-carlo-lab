@@ -29,3 +29,25 @@ docs/screens/wave14/refs/
 
 # Wave 14 demo recording frames (about 25 MB); rebuild with frontend/scripts/wave14/record.mjs
 docs/screens/wave14/demo/
+
+# release hygiene: data, runtime and key files that must stay local
+*.parquet
+*.db
+*.duckdb.wal
+*.wal
+*.pids
+.coverage
+coverage/
+htmlcov/
+.ruff_cache/
+.mypy_cache/
+runs/
+dist/
+build/
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials*.json
+.claude/*.local.*

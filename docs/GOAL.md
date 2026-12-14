@@ -63,3 +63,17 @@ Done when all of these hold, on branch `wave14-appeal-revamp` (never main):
 - tsc, lint (0 errors), vitest, build, Playwright e2e (incl. new interaction specs and edge cases 0/1/10,000+ paths, 0 vol, invalid input), perf spec, zero console errors, clean `npm ci` worktree all pass.
 - Before and after screenshots, a short recording of key interactions, and a short report in `docs/verify/wave14.md`.
 Out of scope: simulation maths, API, backend.
+
+## Release goal: safe public release (2026-12-13, branch `release-v1`)
+
+The repo examinationstation/omega-monte-carlo-lab is safe to make public.
+
+Done when (each shown with evidence):
+- No secret, key, token, password, personal path or private data exists in the current files or anywhere in the git history (scan reports in `docs/release/` show zero findings after cleanup).
+- Local-only files (`.env*`, `backend/.cache/`, `*.parquet`, `runs.duckdb*`, logs, `.claude/settings.local.json`, `node_modules`, `.venv`, build output) are not tracked, and `.gitignore` covers them.
+- `README.md` explains the lab (research and education tool, not investment advice), its features, Windows install and run, tests, data sources, and links the article "Can a Random Walk Predict the Stock Market?". A LICENSE chosen by the owner exists.
+- Backend fast tests pass, the frontend builds, a fresh clone into a new folder installs and starts the backend, and a same-seed GBM run on SAMPLE data matches before and after cleanup.
+- Tag `v1.0` points at b1db55a (or its rewritten equivalent), is pushed, and the public repo URL loads logged out with the README and the tag visible.
+
+Rules: ask the owner before installing tools, rewriting history, deleting files, force-pushing, creating or pushing tags, or changing visibility. Never print a secret in full (file, line, commit and first 4 characters only). Mirror backup before any history rewrite.
+Out of scope: hosting the site, changing simulation code or results.
