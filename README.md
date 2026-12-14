@@ -158,7 +158,7 @@ If every real source is unavailable (for example no network), `auto` falls back 
 
 ## Related article
 
-This lab is the code behind the article "Can a Random Walk Predict the Stock Market?": [ARTICLE_URL_HERE](ARTICLE_URL_HERE)
+This lab is the code behind the article "Can a Random Walk Predict the Stock Market?". The article is not published yet; a link will be added here when it is.
 
 The article's results come from the git tag `v1.0`. Check out that tag to reproduce them.
 
@@ -166,7 +166,7 @@ To cite it:
 
 ```text
 examinationstation (2026). Can a Random Walk Predict the Stock Market?
-ARTICLE_URL_HERE
+https://github.com/examinationstation/monte-carlo-lab/tree/v1.0
 ```
 
 ## Layout
