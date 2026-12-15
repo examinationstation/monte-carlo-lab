@@ -1,0 +1,197 @@
+% part1.tex: Introduction, Background, The Model
+% All numbers come from paper/results/FACTS.md.
+
+\section{Introduction}
+
+Nobody can tell you what the stock market will do next year. What people can try to do is
+describe the range of things it \emph{might} do. That is the job of a Monte Carlo simulation: a
+computer draws thousands of possible futures at random and then counts how often each outcome
+shows up. Vanguard builds its return forecasts from 10,000 simulations for each asset class it
+models [8].
+
+I wanted to know how much trust that kind of forecast deserves. So I built my own simulator,
+Omega Monte Carlo Lab [15], and used it to answer one question: \textbf{How accurately can a
+Monte Carlo random-walk model predict the range of S\&P 500 returns, and when does it fail?}
+The S\&P 500 is an index of 500 large US companies, and I test it through SPY, a fund that
+tracks it.
+
+My hypothesis comes straight from physics. The simplest model in my lab treats a stock price like
+a particle being knocked around by random collisions (Brownian motion). I expected this
+diffusion model (Geometric Brownian Motion, or GBM) to capture the normal, everyday range of
+outcomes well. I also expected it to underestimate extreme crashes, because a diffusing particle
+moves in many small steps and almost never makes one giant jump. Mandelbrot [12] and Cont [13]
+both found that real markets have fatter tails than a bell curve (big moves happen more often than
+it allows), so I expected the crashes to be where GBM falls short. Before looking at any results, I
+turned this into numbers. I predicted that about 90\% of real outcomes would land inside the
+model's 90\% band, and that a one-day fall like Black Monday (the 20.5\% drop of 19 October 1987 [14]) would have a probability so small
+that none of 100,000 simulated days would reach it. I also predicted that the width of the band
+would grow with volatility (and with the square root of time) and would depend much less on
+drift than on volatility.
+
+The article runs in order. Section~2 covers where the idea came from. Section~3 explains the model,
+its two variables and how my simulator works. Section~4 describes the experiments, and Section~5
+looks at the places where the model breaks. Section~6 answers the question.
+
+\section{Background}
+
+The idea that prices move at random goes back more than a century. In 1900 Louis
+Bachelier modelled price changes as random steps, using the mathematics that later described
+Brownian motion [1].
+
+The link to physics became direct in 1959. M.\,F.\,M.\ Osborne, a physicist at the U.S.\ Naval
+Research Laboratory, treated stock prices like a particle in Brownian motion [2]. He found that the
+changes in the \emph{logarithm} of prices, not the prices themselves, spread out like particles
+diffusing through a fluid. The spread followed the same bell-shaped curve, and it grew with the
+square root of time. That square-root rule is the signature of diffusion. If a drop of ink spreads
+1~cm in one second, then after four seconds it has spread only about 2~cm. Osborne saw the
+same pattern in prices: the uncertainty over four years is roughly twice the uncertainty over one
+year, not four times. Working with logarithms also has a practical benefit: a random walk in log prices can never
+produce a negative price, which matches a real stock. This is the model I test, so it
+matters to me that it was proposed by a physicist using physical reasoning. That gives me a
+reasonable place to start.
+
+The Monte Carlo method also came out of physics. It was developed at Los Alamos, where it was
+first used to follow neutrons moving randomly through material [4]. Instead of solving the
+equations for every neutron directly, scientists simulated many random histories and studied the
+results. Metropolis and Ulam described the method in print [3].
+The name ``Monte Carlo'' itself was coined earlier at Los Alamos [4].
+
+Finance picked up both ideas. Black and Scholes built their famous formula for pricing an option (a
+contract whose payoff depends on the future price) on the assumption that stock prices follow a
+continuous random walk with lognormal prices (prices whose logarithms follow a bell curve), which
+is GBM [5]. A few years after the formula appeared, Boyle was the first to propose pricing
+options by Monte Carlo simulation [6]. Glasserman's textbook collects the tools that make these
+simulations accurate [7]. Two of them are in my lab. Pairing every random path with its mirror
+image, so some of the noise cancels, is called antithetic sampling. Replacing random draws with
+points that are spread evenly is called quasi-Monte Carlo. Glasserman also gives the basic rule for ordinary random sampling:
+the error falls in proportion to $1/\sqrt{N}$, where $N$ is the number of simulated paths [7].
+Quadrupling the paths only halves the error, which is the same square-root pattern as diffusion.
+
+\section{The Model}
+
+\subsection{The equation}
+
+GBM says that over each tiny slice of time, the percentage change in price has a steady part and
+a random part:
+\begin{equation}
+  \frac{dS}{S} = \mu\,dt + \sigma\,dW .
+  \label{eq:gbm}
+\end{equation}
+In words, the price grows at a steady rate on average, plus random kicks whose size scales with
+the price.
+\begin{itemize}
+  \item $S$ is the price of the asset (here SPY, a fund that tracks the S\&P 500).
+  \item $dS/S$ is the percentage change in price over a short time.
+  \item $\mu$ is the average growth rate (drift), the steady part of the change.
+  \item $\sigma$ is how much prices swing (volatility), the size of the random part.
+  \item $dt$ is a short step of time; in my lab one step is one trading day.
+  \item $dW$ is the random kick (a Brownian motion step), drawn from a bell curve.
+\end{itemize}
+
+My simulator does not use Equation~\ref{eq:gbm} directly. It uses the exact version for one-day
+steps, written in log prices:
+\begin{equation}
+  \ln\frac{S_{t+1}}{S_t} = \left(\mu - \tfrac{1}{2}\sigma^2\right) + \sigma Z_t ,
+  \qquad Z_t \sim N(0,1).
+  \label{eq:step}
+\end{equation}
+This says that each day's log return is a fixed amount plus a random number drawn from a standard
+bell curve and scaled by the volatility. The $-\tfrac12\sigma^2$ term is a correction: random
+swings drag down the typical (median) path, so it has to be subtracted for $\mu$ to stay the
+average growth rate.
+
+\subsection{Fitting the two variables}
+
+The model has only two inputs, and my lab fits both from real data. It takes daily adjusted
+closing prices (closing prices corrected for dividends and splits) and turns each day's change into the logarithm of the price ratio (the log
+return), $r = \ln(S_{t+1}/S_t)$. The volatility $\sigma$ is the typical size of those daily moves
+(their standard deviation). The drift is
+$\mu = \overline{r} + \tfrac12\,\mathrm{var}(r)$. Here $\overline{r}$ (r with a bar) is the
+average of the daily changes, and $\mathrm{var}(r)$ is their spread squared (the variance), so
+this is the mean log return plus the same correction as above. To put them on a yearly scale I use 252 trading days: annual drift is $252\mu$ and annual
+volatility is $\sigma\sqrt{252}$. The square root appears again because volatility grows like
+diffusion.
+
+For SPY over the ten years from 2016-12-08 to 2026-12-08 (2,513 prices), the fitted values were
+a daily drift of 0.000594 and a daily volatility of 0.01147. The fitted drift describes those
+past ten years. It is not a forecast of future returns. Table~\ref{tab:vars} compares them
+with nearly a century of yearly S\&P 500 returns collected by Damodaran [9].
+
+\begin{table}[h]
+\centering
+\caption{The model's two variables. My lab's values are fitted from SPY daily log returns over
+2016-12-08 to 2026-12-08 and annualised with 252 days. Damodaran's values are computed from
+yearly S\&P 500 returns with dividends, 1928 to 2025 (98 years) [9].}
+\label{tab:vars}
+\begin{tabular}{lcc}
+\hline
+\textbf{Variable} & \textbf{My lab (SPY)} & \textbf{Damodaran} \\
+\hline
+Drift (average yearly return) & 15.0\% & 11.9\% \\
+Volatility (standard deviation) & 18.2\% & 19.4\% \\
+Compound (geometric) return & not used & 10.0\% \\
+\hline
+\end{tabular}
+\end{table}
+
+The volatilities are close. The drift is not, and I think the main reason is the time window.
+The decade from 2016 to 2026 was a strong one for stocks, while Damodaran's series includes the
+Great Depression (1931 alone lost 43.8\% [9]) and every crisis since. The two columns also use
+different units (daily log returns scaled up, against yearly simple returns), so I only use them
+as a rough check. As a cross-check, I computed the compound return for
+1928 to 2024 from the same data and got 9.94\% a year, which matches the figure Carlson reports
+[10].
+
+\subsection{How the simulator works}
+
+My lab runs in the browser with a Python back end. For each run I choose a symbol, a date
+range, a model (engine), a horizon in days, a number of paths and a random seed. The engine fits
+$\mu$ and $\sigma$ to the price history, then uses Equation~\ref{eq:step} to draw thousands of
+separate price paths, each one a possible future. Every simulated probability in this article is simply a share of those paths. For example, ``the chance the price ends higher'' is the number of paths
+that end above today's price divided by the total number of paths.
+
+My simulator has 13 engines. GBM is the simplest. The others each relax one or more of its assumptions,
+for example by adding random jumps (Merton), letting volatility rise after big moves and fall
+in calm times (GARCH), or replaying real past days instead of drawing from a bell curve
+(bootstraps and filtered historical simulation). I mainly test GBM and compare it with a few of these engines when I look for its
+limits.
+
+Before trusting the GBM engine, I looked at how it does on a case with a known answer. My simulator's
+tests price an option by simulation and compare the price with the exact Black-Scholes formula. According to
+the repo's test log [15], the error was 0.006\% with ordinary random draws, 0.13\% with
+antithetic sampling and 0.08\% with quasi-Monte Carlo. All prices come from yfinance (adjusted
+daily closes), and every figure caption lists the settings of the run behind it so the run can be
+repeated.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\linewidth]{../results/fig1_gbm_fan.png}
+\caption{GBM forecast fan for SPY. Fitted on 10 years of daily prices ending 2026-12-08
+(starting price \$724.88). Engine: GBM. Horizon: 252 trading days. Paths: 10,000. Seed: 42. The
+band widens with time, as in diffusion [2].}
+\label{fig:fan}
+\end{figure}
+
+Figure~\ref{fig:fan} shows the result of a basic run. After one year, the middle (median) path
+ends at \$830. The 95th percentile is the price that 95 out of 100 paths end below, and the
+5th percentile is the price that 5 out of 100 end below. Here they are \$1,121 and \$612, so
+90\% of the simulated futures land inside that range. In 77.3\% of the paths the price ends higher than it started.
+The fan gets wider the further out it looks, which is the square-root spreading Osborne described.
+
+% =====================================================================
+% Rubric map (paragraph -> rubric rows)
+% Intro P1 (Monte Carlo idea, Vanguard [8]): Problem (3.B), Research (2.D)
+% Intro P2 (research question): Problem (3.B)
+% Intro P3 (hypothesis from diffusion): Problem (3.B), Research (3.C)
+% Intro P4 (roadmap): Problem (3.B)
+% Background P1 (Bachelier [1]): Research (2.D, 3.C)
+% Background P2 (Osborne [2], physics link): Research (2.D, 3.C)
+% Background P3 (Monte Carlo at Los Alamos [3], [4]): Research (2.D, 3.C)
+% Background P4 (Black-Scholes [5], Boyle [6], Glasserman [7]): Research (2.D, 3.C)
+% Model: equation and symbol list: Variables to Model (2.B, 2.A)
+% Model: daily log-step equation: Variables to Model (2.B)
+% Model: fitting mu and sigma, 252 days: Variables to Model (2.A, 2.B)
+% Model: Table 1 and comparison with Damodaran [9], Carlson [10]: Variables to Model (2.A), Research (2.D)
+% Model: how the simulator works, 13 engines: Variables to Model (2.B)
+% Model: Black-Scholes check, data source, captions: Variables to Model (2.B), Research (3.C)
+% Model: Figure 1 fan and its reading: Variables to Model (2.A, 2.B)
