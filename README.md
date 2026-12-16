@@ -160,7 +160,7 @@ If every real source is unavailable (for example no network), `auto` falls back 
 
 ## Related article
 
-This lab is the code behind my article **"Can a Random Walk Predict the Stock Market?"** (Sinan Hasanov, December 2026). The article, its result tables, figures and the scripts that made them are in [`paper/`](paper/):
+This lab is the code behind my article **"Can a Random Walk Predict the Stock Market?"** (Sinan Hasanov, December 2026). It is published as a preprint on Zenodo: [doi:10.5281/zenodo.25298776](https://doi.org/10.5281/zenodo.25298776). The article, its result tables, figures and the scripts that made them are in [`paper/`](paper/):
 
 - [Read the article (PDF)](paper/Can%20a%20Random%20Walk%20Predict%20the%20Stock%20Market.pdf)
 - [Model report (PDF)](paper/Omega%20Monte%20Carlo%20Lab%20Model%20Report.pdf)
@@ -171,8 +171,8 @@ The article's results come from the git tag `v1.0`. Check out that tag to reprod
 To cite the article:
 
 ```text
-Hasanov, S. (2026). Can a random walk predict the stock market?
-https://github.com/examinationstation/monte-carlo-lab/tree/main/paper
+Hasanov, S. (2026). Can a random walk predict the stock market? [Preprint]. Zenodo.
+https://doi.org/10.5281/zenodo.25298776
 ```
 
 The `v1.0` software release is archived on Zenodo with DOI [10.5281/zenodo.25264059](https://doi.org/10.5281/zenodo.25264059). To cite the software, use GitHub's "Cite this repository" button (it reads [`CITATION.cff`](CITATION.cff)).
