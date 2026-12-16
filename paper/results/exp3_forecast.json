@@ -1,0 +1,63 @@
+{
+  "source": "Sinan's lab API POST /api/forecast on localhost, run 2026-12-13",
+  "run_id": "436dbb44f6684f13b49bc9934c558732",
+  "settings": {
+    "symbol": "SPY",
+    "start": "2016-12-08",
+    "end": "2026-12-08",
+    "n_bars": 2513,
+    "models": [
+      "random_walk",
+      "mc:gbm"
+    ],
+    "horizon_days": 21,
+    "holdout_days": 250,
+    "step": 5,
+    "seed": 42,
+    "conformal": false,
+    "n_samples": 1000
+  },
+  "holdout_start": "2025-12-10",
+  "random_walk": {
+    "n_origins": 46,
+    "crps": 0.020917341829988344,
+    "coverage90": 0.9347826086956522,
+    "coverage50": 0.5869565217391305,
+    "rmse": 0.03801861283391179,
+    "pit_hist": [
+      2,
+      2,
+      5,
+      3,
+      8,
+      10,
+      2,
+      3,
+      5,
+      6
+    ]
+  },
+  "mc_gbm": {
+    "n_origins": 46,
+    "crps": 0.02180318009919709,
+    "coverage90": 0.9565217391304348,
+    "coverage50": 0.7391304347826086,
+    "rmse": 0.037400678795688376,
+    "directional_accuracy": 0.5652173913043478,
+    "beats_random_walk": false,
+    "dm_stat": 0.5328946734023909,
+    "dm_pvalue": 0.5967284937785635,
+    "pit_hist": [
+      1,
+      3,
+      9,
+      7,
+      10,
+      3,
+      5,
+      4,
+      1,
+      3
+    ]
+  }
+}

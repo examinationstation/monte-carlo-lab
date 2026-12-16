@@ -1,0 +1,57 @@
+% Monte Carlo article. Numbers come only from results/ (see results/FACTS.md).
+% Rules: no em/en dashes; first person; every number traces to a results file or a source.
+\documentclass[12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small}
+\newcommand{\todo}[1]{\textcolor{blue}{[#1]}}
+\setlength{\parskip}{4pt}
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Can a Random Walk Predict the Stock Market?}\\[6pt]
+{\large Testing a Monte Carlo Model of the S\&P 500, and Finding Where It Breaks}\\[10pt]
+Sinan Hasanov \quad\textbullet\quad Teacher: David Nelson \quad\textbullet\quad December 2026
+\end{center}
+
+\input{abstract.tex}
+
+\input{part1.tex}
+\input{part2.tex}
+
+\section*{References}
+\small
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.2em,itemsep=3pt]
+  \item Bachelier, L. (1900). Th\'eorie de la sp\'eculation. \emph{Annales scientifiques de l'\'Ecole Normale Sup\'erieure}, 3rd series, 17, 21--86. \url{https://doi.org/10.24033/asens.476}
+  \item Osborne, M. F. M. (1959). Brownian motion in the stock market. \emph{Operations Research}, 7(2), 145--173. \url{https://doi.org/10.1287/opre.7.2.145}
+  \item Metropolis, N., \& Ulam, S. (1949). The Monte Carlo method. \emph{Journal of the American Statistical Association}, 44(247), 335--341. JSTOR stable URL: \url{http://links.jstor.org/sici?sici=0162-1459%28194909%2944%3A247%3C335%3ATMCM%3E2.0.CO%3B2-3}
+  \item Summerscales, O. (Ed.). (2023, November 1). Hitting the jackpot: The birth of the Monte Carlo method. \emph{Actinide Research Quarterly}. Los Alamos National Laboratory. \url{https://www.lanl.gov/media/publications/actinide-research-quarterly/1123-hitting-the-jackpot-the-birth-of-the-monte-carlo-method}
+  \item Black, F., \& Scholes, M. (1973). The pricing of options and corporate liabilities. \emph{Journal of Political Economy}, 81(3), 637--654. \url{https://doi.org/10.1086/260062}
+  \item Boyle, P. P. (1977). Options: A Monte Carlo approach. \emph{Journal of Financial Economics}, 4(3), 323--338. \url{https://doi.org/10.1016/0304-405X(77)90005-8}
+  \item Glasserman, P. (2003). \emph{Monte Carlo Methods in Financial Engineering}. Springer. \url{https://doi.org/10.1007/978-0-387-21617-1}
+  \item Vanguard. (2026, September). \emph{Vanguard Capital Markets Model}. \url{https://corporate.vanguard.com/content/dam/corp/research/pdf/vanguard_capital_markets_model.pdf}
+  \item Damodaran, A. (2026, January 5). Historical returns on stocks, bonds and bills: 1928--2025 [Data set]. NYU Stern School of Business. \url{https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html}
+  \item Carlson, B. (2025, January 14). Historical returns for stocks, bonds, cash, real estate and gold. \emph{A Wealth of Common Sense}. \url{https://awealthofcommonsense.com/?p=60171}
+  \item Chicago Board Options Exchange. (n.d.). \emph{CBOE Volatility Index: VIX} [VIXCLS]. Retrieved from FRED, Federal Reserve Bank of St.\ Louis. \url{https://fred.stlouisfed.org/series/VIXCLS}, accessed December 11, 2026.
+  \item Mandelbrot, B. (1963). The variation of certain speculative prices. \emph{The Journal of Business}, 36(4), 394--419. \url{https://doi.org/10.1086/294632}
+  \item Cont, R. (2001). Empirical properties of asset returns: Stylized facts and statistical issues. \emph{Quantitative Finance}, 1(2), 223--236. \url{https://doi.org/10.1080/713665670}
+  \item Potter, S. B. (2017, September 7). Marking 30 years since the stock market crash of 1987. \emph{FactSet Insight}. \url{https://insight.factset.com/marking-30-years-since-the-stock-market-crash-of-1987}. Archived copy: \url{https://web.archive.org/web/20190121062747/https://insight.factset.com/marking-30-years-since-the-stock-market-crash-of-1987}
+  \item Hasanov, S. (2026). \emph{monte-carlo-lab: Monte Carlo stock market simulator} (Version 1.0) [Computer software]. GitHub. \url{https://github.com/examinationstation/monte-carlo-lab}
+  \item Doar, S. (2023, April 24). What the VIX and VIX1D indices attempt to measure and how they differ. \emph{Cboe Insights}. \url{https://www.cboe.com/insights/posts/what-the-vix-and-vix-1-d-indices-attempt-to-measure-and-how-they-differ}
+\end{enumerate}
+
+\vspace{6pt}
+\footnotesize\textit{AI disclosure: I built the simulator with the help of Claude agents, and this article was drafted with Claude (Anthropic, Opus 5.5) from my own simulation results, with my teacher's permission. All results come from runs of my simulator, listed with their settings in the figure and table captions and in the project files.}
+
+\end{document}

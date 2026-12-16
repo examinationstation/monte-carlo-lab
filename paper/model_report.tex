@@ -1,0 +1,628 @@
+% Omega Monte Carlo Lab -- Model Report
+% Source of every fact: repo examinationstation/monte-carlo-lab at tag v1.0 (commit 585c2e2, same tree as the earlier private commit b1db55a)
+% (README.md, CLAUDE.md, docs/GOAL.md, docs/PLAN.md, docs/MODELS.md, docs/DECISIONS.md,
+% docs/verify/*.md, docs/audit/REPORT.md, backend/**). Outside sources only where marked [n],
+% numbered as in the Sources and Evidence Brief.
+% Drafted by Claude (Opus 5.5) for Sinan, December 2026. Teacher allows AI use.
+\documentclass[11pt]{article}
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{boxbg}{HTML}{F2F5F9}
+\titleformat{\section}{\large\bfseries\color{accent}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{12pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+\setlist[itemize]{leftmargin=1.2em,itemsep=1pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=1pt,topsep=2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\src}[1]{\textcolor{accent}{\footnotesize [repo: \texttt{#1}]}}
+\newcommand{\keybox}[1]{\par\colorbox{boxbg}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small #1}}\par}
+\renewcommand{\arraystretch}{1.15}
+
+\begin{document}
+
+{\LARGE\bfseries Omega Monte Carlo Lab}\\[4pt]
+{\Large Model Report}\\[6pt]
+{\small Sinan Hasanov \textbullet{} December 2026 \textbullet{} Code version: \code{v1.0} (commit \code{585c2e2})
+(\code{main}, 8 December 2026)}\\[2pt]
+{\small Repository: \url{https://github.com/examinationstation/monte-carlo-lab}}
+
+\vspace{6pt}
+\keybox{\textbf{Research and education tool. Not investment advice.} The lab never places trades
+and never stores brokerage credentials. Every number it shows is a distribution under stated
+assumptions, not a prediction of future returns.}
+
+\tableofcontents
+
+% =====================================================================
+\section{Summary}
+
+Omega Monte Carlo Lab is a local web application that simulates possible future prices of a
+stock, ETF or crypto pair. It fits a stochastic model to the asset's history, draws up to 100,000
+random price paths, and summarises them as a forecast fan, a distribution of end prices and risk
+measures. It also scores statistical and machine-learning forecast models against real outcomes,
+and backtests trading strategies with methods built to detect overfitting.
+\src{README.md, docs/GOAL.md}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Item} & \textbf{Value} \\
+\midrule
+Base model & Geometric Brownian Motion (GBM) \\
+Simulation engines & 13 (GBM, Merton jumps, Heston, three GARCH variants, two bootstraps, FHS, HMM, copula, VG, NIG) \\
+Forecast models & 12 available plus 3 deep models that need PyTorch \\
+Strategies / backtest modes & 8 strategies, 9 validation modes \\
+Views & 12 (Home, Gallery, Simulate, Distribution, Compare, Forecast, Backtest, Optimiser, Regime, Convergence, History, Console) \\
+Limits per run & up to 100,000 paths, up to 2,520 trading days, at most 50 million cells \\
+Default run & SPY, GBM, 10,000 paths, 252 trading days, seed 42, last 10 years of data \\
+Code size & about 13,700 lines of Python (backend, excluding tests) and 28,500 lines of TypeScript (frontend), counted at \code{v1.0} \\
+Tests & 730 backend test functions; 1,048 backend tests passed in the full run at the 29 Nov 2026 audit; 1,218 frontend unit tests and 228 browser tests at Wave 14 \\
+Key correctness check & GBM option price matches the Black-Scholes formula within 0.006\% \\
+Key honest finding & On real SPY data, no forecast model beat a random walk with statistical significance \\
+\bottomrule
+\end{tabularx}
+\src{README.md, docs/MODELS.md, backend/api/schemas.py, docs/PLAN.md, docs/audit/REPORT.md}
+
+% =====================================================================
+\section{Purpose and Scope}
+
+\subsection{What the model is for}
+\begin{itemize}
+  \item Showing the \emph{range} of outcomes a price could reach under a model, not a single
+  forecast.
+  \item Comparing how different assumptions about risk (constant volatility, jumps, volatility
+  clustering, regimes, fat tails) change that range.
+  \item Testing whether a model's forecast bands actually contained real prices.
+  \item Testing trading strategies without fooling oneself through overfitting.
+\end{itemize}
+
+\subsection{Out of scope}
+\begin{itemize}
+  \item Placing trades or connecting to a brokerage.
+  \item Investment advice. A disclaimer is shown in the footer of every view.
+\end{itemize}
+\src{docs/GOAL.md, README.md}
+
+\subsection{Intended users}
+Students and researchers learning how stochastic models of prices behave, and how to check them
+honestly. The lab runs on one machine (\code{localhost}); a privacy check found zero requests to
+any outside host during simulation runs. \src{docs/verify/final.md}
+
+% =====================================================================
+\section{System Overview}
+
+\subsection{Architecture}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Layer} & \textbf{What it does} \\
+\midrule
+Data (\code{backend/data/}) & Downloads daily prices, cleans them, caches them as Parquet files \\
+Engines (\code{backend/engines/}) & The 13 Monte Carlo models: fit to history, simulate paths \\
+Summary (\code{engines/summary.py}) & Turns a path matrix into the fan, histogram, VaR, CVaR, probabilities, drawdowns \\
+Models (\code{backend/models/}) & Forecast models and rolling-origin evaluation \\
+Backtest (\code{backend/backtest/}) & Strategies, backtest engines, validation modes, optimiser, costs \\
+Metrics (\code{backend/metrics/}) & Forecast and backtest scoring \\
+API (\code{backend/api/}) & FastAPI server; run store in DuckDB \\
+Frontend (\code{frontend/src/}) & React app with WebGL charts (Plotly), 12 views \\
+\bottomrule
+\end{tabularx}
+\src{README.md (Layout), docs/PLAN.md}
+
+\subsection{Data flow of one simulation}
+\begin{enumerate}
+  \item The user picks a symbol, date range, engine, horizon, number of paths and seed.
+  \item The backend loads daily adjusted prices and converts them to daily log returns.
+  \item The engine \emph{fits} its parameters to those returns.
+  \item The engine \emph{simulates} a matrix of prices with shape (paths, horizon + 1); column 0 is
+  today's price $S_0$.
+  \item The summary module computes every statistic from all paths.
+  \item The frontend draws the fan (at most 500 display paths) and the statistics.
+\end{enumerate}
+\src{CLAUDE.md (Conventions), backend/api/schemas.py}
+
+\subsection{Technology}
+Backend: Python 3.12 with FastAPI, NumPy, pandas, SciPy, \code{arch} (GARCH fitting),
+\code{hmmlearn} (regimes), \code{statsmodels}, scikit-learn, LightGBM, Optuna, DuckDB and
+\code{pandas\_market\_calendars}. Frontend: React with Vite and Plotly WebGL charts. Platform:
+Windows 10 or 11. \src{backend/requirements.txt, README.md (Requirements)}
+
+% =====================================================================
+\section{Conventions}
+These rules apply to every engine, so results are comparable. \src{CLAUDE.md, docs/MODELS.md}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Rule} & \textbf{Meaning} \\
+\midrule
+Prices & Adjusted close (splits and dividends adjusted) \\
+Returns & Daily \textbf{log returns}, $r_t = \ln(S_t / S_{t-1})$ \\
+Time step & One trading day ($\Delta t = 1$); engines take \textbf{daily} parameters \\
+Annualising & 252 periods per year for equities, 365 for crypto \\
+Drift & Every engine uses the same sample drift $\mu = \overline{r} + \tfrac12 \mathrm{var}(r)$ (except the HMM), so engines differ by their risk model, not by their centre \\
+Randomness & Only \code{np.random.default\_rng(seed)}; never the global generator \\
+Paths & \code{float32} matrix, shape (paths, horizon + 1), column 0 equals $S_0$ \\
+Time zone & Every date index is UTC \\
+No lookahead & A trading signal computed on day $t$ is filled at day $t+1$'s open \\
+No invented numbers & Every value shown comes from code that ran; synthetic data is labelled \code{SAMPLE} \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Why the drift rule matters.} Fat-tailed fitting methods can produce a ``location'' estimate
+that differs from the sample mean. During the build, FHS first used this estimate and gave a drift
+of 20.5\% a year against a sample drift of 14.2\%. The fix made all engines use the sample drift,
+and a project rule now requires it. \src{docs/PLAN.md (Wave 2 log)}
+
+% =====================================================================
+\section{Data}
+
+\subsection{Sources}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Source} & \textbf{Use} \\
+\midrule
+\code{yfinance} & Default. No key needed \\
+\code{twelvedata} & Optional; needs \code{TWELVEDATA\_API\_KEY}; rate-limited with a token bucket \\
+\code{ccxt} & Crypto pairs such as \code{BTC/USD} (default exchange Kraken) \\
+\code{sample} & Deterministic synthetic prices, always labelled \code{SAMPLE} \\
+\bottomrule
+\end{tabularx}
+With \code{auto}, equities try yfinance then Twelve Data, and crypto tries yfinance then ccxt.
+\src{README.md (Data sources)}
+
+\subsection{Rules}
+\begin{itemize}
+  \item \textbf{Default window:} the last 10 years. Earliest allowed start: 1 January 1970. The
+  end date cannot be in the future. \src{backend/api/schemas.py}
+  \item \textbf{Cache:} prices are stored as Parquet files in \code{backend/.cache/prices/}.
+  \item \textbf{Unknown symbols:} in \code{auto} mode a symbol the sources reject returns an error
+  (404), never synthetic data. \code{SAMPLE} is used only when every real source is down.
+  \src{docs/DECISIONS.md \#16}
+  \item \textbf{Cleaning:} rows with missing or non-positive open, high or low prices are dropped with a warning; a non-positive close stops the run with an error. Open, high and low are scaled to the adjusted close. The cache key separates
+  crypto spellings such as \code{BTC/USD} and \code{BTC-USD}. \src{backend/data/clean.py, docs/PLAN.md (Wave 1 fix round 2)}
+\end{itemize}
+
+\subsection{Fitted data at build time}
+An integration check during the build fitted GBM on real data and found an annual volatility of
+17.8\% for SPY and 67.8\% for BTC. \src{docs/PLAN.md (Wave 1 log)}
+These are build-time values; the lab refits on every run, so a new run will differ.
+
+% =====================================================================
+\section{The Base Model: Geometric Brownian Motion}
+
+\subsection{Equation}
+GBM assumes the price grows at a constant rate with random noise proportional to the price:
+\[
+  \frac{dS}{S} = \mu\,dt + \sigma\,dW,
+\]
+where $\mu$ is the daily drift, $\sigma$ the daily volatility and $W$ a Brownian motion. This is
+the model Osborne proposed for stock prices [2] and the one behind the Black-Scholes formula [5].
+In daily steps it is simulated exactly in log space:
+\[
+  \ln\frac{S_{t+1}}{S_t} = \left(\mu - \tfrac12\sigma^2\right) + \sigma Z_t,\qquad Z_t \sim N(0,1).
+\]
+Because $\mu$ is the \emph{arithmetic} drift, the expected price is $E[S_t] = S_0 e^{\mu t}$.
+\src{backend/engines/gbm.py}
+
+\subsection{Fitting}
+From the daily log returns $r_1,\ldots,r_n$:
+\[
+  \sigma = \text{sample standard deviation of } r, \qquad \mu = \overline{r} + \tfrac12\sigma^2 .
+\]
+GBM needs only 2 returns. It rejects a daily $\sigma$ of 0.5 or more (a sign the user typed an
+annual or percentage value) and warns above 0.1. \src{backend/engines/gbm.py}
+
+\subsection{Sampling methods}
+\begin{itemize}
+  \item \textbf{Pseudo-random:} independent normal draws.
+  \item \textbf{Antithetic:} path $i$ is paired with path $i + \lceil n/2\rceil$ using the mirror
+  image $-Z$, which cancels some noise [7].
+  \item \textbf{Quasi-Monte Carlo (QMC):} one scrambled Sobol sequence that fills the space evenly;
+  the number of paths is rounded up to a power of 2 [7].
+\end{itemize}
+\src{backend/engines/rng.py, backend/api/schemas.py}
+
+\subsection{Correctness checks}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+Option price vs.\ Black-Scholes formula & Error 0.006\% (pseudo-random), 0.13\% (antithetic), 0.08\% (QMC) \\
+Mean $E[S_t]$, log-return variance, VaR~95 and P(up) & Match analytic formulas in \code{test\_engine\_gbm.py} \\
+Speed & 10,000 paths $\times$ 252 days in 0.20 s \\
+\bottomrule
+\end{tabularx}
+\src{docs/PLAN.md (W1a w1-gbm), docs/MODELS.md}
+
+\subsection{Limits of GBM}
+No fat tails, no volatility clustering, no jumps, no crash asymmetry. Section~\ref{sec:limits}
+discusses these. \src{docs/MODELS.md}
+
+% =====================================================================
+\section{The Engine Family}
+The other 12 engines each relax one or more GBM assumptions. All 13 pass a shared conformance test
+(shape, data type, determinism, chunk invariance, capability flags, parameter overrides) and each
+has its own known-answer test. \src{docs/MODELS.md, backend/tests/engine\_conformance.py}
+
+\subsection{Overview}
+{\small
+\begin{longtable}{@{}p{2.2cm}p{5.2cm}p{2.0cm}p{5.6cm}@{}}
+\toprule
+\textbf{Engine} & \textbf{Adds to GBM} & \textbf{Min.\ returns} & \textbf{Main limit} \\
+\midrule
+\endhead
+\code{gbm} & (baseline) & 2 & No fat tails, no clustering \\
+\code{merton} & Random jumps & 250 & Jumps weakly identified in short samples \\
+\code{heston} & Random (stochastic) volatility & 500 & Quick fit is approximate and biased low \\
+\code{garch} & Volatility clustering, fat-tailed shocks & 500 & Mean formally infinite with t shocks; use median \\
+\code{gjr\_garch} & Plus a leverage effect & 500 & As \code{garch} \\
+\code{egarch} & Clustering on log variance & 500 & Needs $|\beta|<1$; log variance capped \\
+\code{bootstrap\_iid} & Replays real past days at random & 250 & Cannot exceed the worst day in the window \\
+\code{bootstrap\_block} & Replays blocks of days (keeps clustering) & 250 & Shape comes from history only \\
+\code{fhs} & GJR filter plus real (empirical) shocks & 500 & Infinite-mean caveat as GARCH \\
+\code{hmm} & 2 or 3 market regimes & 500 & Means are log drifts (drift exception) \\
+\code{copula} & Several assets with linked moves & 250 & No volatility clustering \\
+\code{vg} & Fat tails via a random clock & 500 & Symmetric tails; under-fits kurtosis \\
+\code{nig} & Fat tails via a random clock & 500 & Symmetric tails; under-fits kurtosis \\
+\bottomrule
+\end{longtable}
+}
+\vspace{-6pt}
+\src{docs/MODELS.md (Section 1), backend/engines/*.py (\code{min\_obs})}
+
+\subsection{Merton jump-diffusion}
+Each day adds normal noise plus a random number of jumps:
+\[
+  \ln\frac{S_t}{S_{t-1}} = \left(\mu - \tfrac12\sigma^2 - \lambda\kappa\right) + \sigma Z
+  + \sum_{i=1}^{N} Y_i,\quad N\sim\text{Poisson}(\lambda),\ Y_i \sim N(\mu_J,\sigma_J^2),
+\]
+with $\kappa = e^{\mu_J + \sigma_J^2/2} - 1$, so $E[S_t] = S_0 e^{\mu t}$ as in GBM. Parameters:
+$\mu,\sigma,\lambda$ (jumps per day), $\mu_J,\sigma_J$. Checked against a Poisson-series option
+price; an independent verifier re-implementation gave $z = +0.77$.
+\src{backend/engines/merton.py, docs/MODELS.md, docs/verify/wave2.md}
+
+\subsection{Heston stochastic volatility}
+Variance itself moves randomly and is correlated with price:
+\[
+  \frac{dS}{S} = \mu\,dt + \sqrt{v}\,dW_1,\qquad dv = \kappa(\theta - v)\,dt + \xi\sqrt{v}\,dW_2,\qquad
+  \mathrm{corr}(dW_1,dW_2)=\rho .
+\]
+Simulated with the Andersen QE scheme, 4 sub-steps per day. Checked against a semi-analytic option
+price; an independent Carr-Madan check gave $z = -0.02$. The quick fit is a rolling-variance
+regression, not maximum likelihood: on simulated data it recovered leverage $\rho$ about ten times
+too small, vol-of-vol $\xi$ about 0.6 times and mean reversion $\kappa$ about 0.55 times the truth.
+\src{backend/engines/heston.py, docs/MODELS.md}
+
+\subsection{GARCH family}
+Daily variance $s^2_t$ reacts to yesterday's shock $\varepsilon_t$, so calm and wild periods
+cluster:
+\begin{align*}
+  r_t &= \mu - \tfrac12 s_t^2 + \varepsilon_t,\qquad \varepsilon_t = s_t z_t,\quad z_t \sim \text{Student-}t(\nu)\\
+  \text{GARCH: } s^2_{t+1} &= \omega + \alpha\varepsilon_t^2 + \beta s_t^2\\
+  \text{GJR: } s^2_{t+1} &= \omega + (\alpha + \gamma\,\mathbf{1}[\varepsilon_t<0])\varepsilon_t^2 + \beta s_t^2\\
+  \text{EGARCH: } \ln s^2_{t+1} &= \omega + \alpha(|z_t| - \sqrt{2/\pi}) + \gamma z_t + \beta\ln s_t^2
+\end{align*}
+GJR adds the leverage effect: falls raise volatility more than rises. Fitted by quasi-maximum
+likelihood through the \code{arch} library. Checks: one-step and multi-step variance equal
+\code{arch}'s analytic forecast; long-horizon variance equals the unconditional variance. Daily
+variance is capped at 4 to stop paths exploding, with a warning if a path reaches the cap.
+\src{backend/engines/garch.py, docs/MODELS.md}
+
+\subsection{Bootstraps}
+\begin{itemize}
+  \item \textbf{IID bootstrap:} each simulated day is a randomly chosen real day from the window
+  (Efron 1979).
+  \item \textbf{Stationary block bootstrap:} copies runs of consecutive real days with random
+  (geometric) lengths, keeping volatility clustering (Politis and Romano 1994). Block length is
+  chosen automatically (Politis-White) and clipped to 2--250. An independent check matched the
+  autocorrelation within 0.006.
+\end{itemize}
+Default \code{mu\_adjust = "none"} replays history honestly: a trending past gives a trending
+forecast. \src{backend/engines/bootstrap.py, docs/MODELS.md, docs/verify/wave2.md}
+
+\subsection{Filtered Historical Simulation (FHS)}
+A GJR-GARCH filter whose shocks are drawn from the asset's own standardised residuals instead of
+a formula, so real skew and fat tails carry into the simulation (Barone-Adesi, Giannopoulos and
+Vosper 1999). Checks: the residual pool is exactly standardised; step-1 variance equals the
+\code{arch} forecast. \src{backend/engines/fhs.py, docs/MODELS.md}
+
+\subsection{Hidden Markov regimes (HMM)}
+A hidden market state (2 or 3 regimes, chosen by BIC) switches with a transition matrix $P$; each
+state has its own mean and volatility: $r_t \mid s_t = s \sim N(m_s, v_s^2)$ (Hamilton 1989).
+Fitted by EM with several random restarts. Labels are honest: ``bear''/``bull'' only when the two
+non-crisis means have opposite signs, otherwise ``high-vol''/``low-vol''. An independent check
+matched long-run state frequencies within 0.0009. \src{backend/engines/hmm.py, docs/MODELS.md, docs/verify/wave2.md}
+
+\subsection{Copula (multi-asset)}
+Joins up to 10 assets: a Gaussian or Student-t copula carries the dependence, and each asset keeps
+its own return distribution (empirical by default). The t copula gives stronger joint crashes
+(tail dependence) than the Gaussian. An independent check matched Spearman correlation within
+0.016. \src{backend/engines/copula.py, docs/MODELS.md, backend/api/schemas.py}
+
+\subsection{Variance Gamma and NIG}
+Both run Brownian motion on a random clock, which gives fat tails (Madan, Carr and Chang 1998;
+NIG checked against \code{scipy.stats.norminvgauss}). On real SPY the build log recorded a sample
+skew of $-0.58$ against about 0 fitted, and a kurtosis of 14.5 against 3.9 (VG) and 8.0 (NIG).
+Simulated one-day volatility came out 5 to 10\% below the sample, so their VaR is slightly
+optimistic. \src{backend/engines/levy.py, docs/MODELS.md, docs/PLAN.md (Wave 2)}
+
+% =====================================================================
+\section{Simulation Outputs}
+Every statistic below uses all simulated paths, so the fan's 5th and 95th percentiles and VaR come
+from the same sample. Only the volatility fan uses a 20,000-path subsample.
+\src{backend/engines/summary.py, docs/MODELS.md (Section 5)}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Output} & \textbf{Definition} \\
+\midrule
+Quantile fan & Percentiles 1, 5, 25, 50, 75, 95, 99 of price at each day \\
+Terminal histogram and KDE & Distribution of end prices (KDE on up to 20,000 points) \\
+Return $R$ & $R = S_T / S_0 - 1$ for each path \\
+VaR$_{95}$, VaR$_{99}$ & Loss not exceeded in 95\% (99\%) of paths: $-q_{0.05}(R)$, $-q_{0.01}(R)$ \\
+CVaR$_{95}$, CVaR$_{99}$ & Average loss in the worst 5\% (1\%) of paths \\
+P(up) & Share of paths ending above $S_0$ \\
+P(touch target) & Share of paths whose highest price reaches the target \\
+P(touch stop) & Share of paths whose lowest price reaches the stop \\
+Max drawdown & Largest peak-to-trough fall per path; reported at percentiles 5, 50, 95 \\
+Convergence & Mean end price and standard error $s/\sqrt{k}$ for the first $k$ paths, $k = 100, 200, 400, \ldots$ up to all paths \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Notes.} VaR and CVaR describe the model's distribution, not a forecast of a real loss. With
+antithetic or QMC sampling the draws are not independent, so the convergence standard error is
+approximate and the lab warns. \src{backend/engines/summary.py}
+
+\textbf{Reproducibility.} Random numbers come from named streams in fixed blocks of 512 paths, so
+the same seed gives the same paths whatever memory chunking is used. \src{backend/engines/rng.py}
+
+% =====================================================================
+\section{Forecast Models and Evaluation}
+
+\subsection{Models}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Group} & \textbf{Models} \\
+\midrule
+Baselines & \code{random\_walk} (zero drift, the model to beat), \code{drift}, \code{hist\_mean} \\
+Classical & \code{arima}, \code{ets} \\
+Volatility and Bayesian & \code{garch\_vol}, \code{bayes\_drift}, \code{hybrid\_mc} \\
+Machine learning & \code{quantile\_reg}, \code{lightgbm}, \code{random\_forest} \\
+Combination & \code{ensemble} (CRPS weights, stacking or equal) \\
+Deep (need PyTorch) & \code{lstm}, \code{gru}, \code{tft\_lite} \\
+Simulation engines & Any single-asset engine scored as \code{mc:<engine>} \\
+\bottomrule
+\end{tabularx}
+\src{docs/MODELS.md (Section 2)}
+
+\subsection{How models are tested}
+\begin{itemize}
+  \item \textbf{Rolling origin:} for each test date (origin), a fresh model is fitted on data up to
+  that date only, then compared with what happened next.
+  \item \textbf{Target:} $y_k = \ln(S_{t+k}/S_t)$ for $k = 1..h$. Every model returns samples;
+  scores are computed centrally so all models are judged by the same code.
+  \item \textbf{Leakage audit:} every price after each origin was replaced with nonsense on real
+  SPY; all 12 models gave bit-identical forecasts, proving none looked ahead.
+  \item \textbf{Conformal recalibration (optional):} widens or narrows bands from past errors
+  (Romano, Patterson and Cand\`es 2019). It took an over-confident model from 0.59 to 0.90 coverage
+  with no lookahead. Needs at least 20 earlier origins.
+\end{itemize}
+\src{docs/MODELS.md, docs/DECISIONS.md \#11, docs/verify/wave3.md}
+
+\subsection{Scores}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Score} & \textbf{Meaning} \\
+\midrule
+CRPS & Error of the whole predicted distribution; lower is better \\
+Coverage (90\%, 50\%) & Share of outcomes inside the band; ideal equals the band level \\
+PIT histogram & Flat if calibrated; U-shaped if bands are too narrow \\
+Pinball, Winkler & Quantile loss; interval width plus a miss penalty \\
+RMSE, MAE, MAPE, direction & Point errors \\
+Diebold-Mariano & Tests whether a model beats the random walk; ``significantly better'' needs $p<0.05$ and lower CRPS, with a Bonferroni note \\
+\bottomrule
+\end{tabularx}
+CRPS matched a brute-force calculation to $7\times10^{-18}$. \src{docs/MODELS.md (Section 5), docs/verify/wave3.md}
+
+\subsection{Results on real SPY}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Test} & \textbf{Result} \\
+\midrule
+Holdout 250, step 20, $h = 20$, 12 origins & CRPS: random walk 0.02435, \code{garch\_vol} 0.02458, \code{arima} 0.02499, \code{drift} 0.02513 \\
+ML models, 30 origins, $h = 20$ & CRPS: \code{quantile\_reg} 0.02135, \code{random\_forest} 0.02087, \code{lightgbm} 0.02301 vs random walk 0.02433; Diebold-Mariano $p$ = 0.64--0.84 \\
+Engine models & \code{mc:garch} best CRPS 0.0178, but Diebold-Mariano $p$ = 0.46 \\
+\bottomrule
+\end{tabularx}
+\textbf{Conclusion:} no model was significantly better than the random walk. This agrees with the
+random-walk view of prices [1], and the app states it rather than hiding it.
+\src{docs/PLAN.md (Wave 3, Wave 5 logs), docs/MODELS.md}
+
+% =====================================================================
+\section{Backtesting}
+Backtesting is a secondary part of the lab; this section summarises it. \src{docs/MODELS.md (Sections 3--4)}
+
+\subsection{Strategies}
+\code{buy\_hold}, \code{sma\_cross} (50/200), \code{ema\_cross} (12/26), \code{rsi\_mr}
+(14, 30/70), \code{bollinger} (20, $k = 2$), \code{momentum\_12\_1}, \code{vol\_target} (15\%), and
+\code{mc\_signal}, which refits a Monte Carlo engine and goes long when the probability of a gain
+over 21 days exceeds 0.55. Every strategy passes a causality test: changing future data never
+changes past positions.
+
+\subsection{Validation modes}
+\code{split}, \code{walk\_forward}, \code{purged\_kfold}, \code{cpcv} (combinatorial purged
+cross-validation), \code{mc\_paths} (strategy run on simulated paths), \code{trade\_bootstrap},
+\code{permutation}, \code{stress} (historical crisis windows: 2008 financial crisis, COVID-19
+crash, 2022 rate hikes, Feb 2018 volatility spike, and three crypto drawdowns) and \code{event}
+(bar-by-bar loop).
+\src{backend/backtest/scenarios.py, docs/MODELS.md}
+
+\subsection{Costs and overfitting checks}
+Costs: commission, slippage, half spread, square-root market impact, borrowing for shorts and
+funding for crypto. Overfitting metrics: probabilistic Sharpe ratio (PSR), deflated Sharpe ratio
+(DSR), minimum track record length and probability of backtest overfitting (PBO). PBO was about
+0.5 on pure noise (0.499 and 0.503 over 300 matrices) and 0.005 with a planted strong edge.
+Vectorised and bar-by-bar engines gave exactly the same results for all 8 strategies on real data.
+\src{docs/MODELS.md, docs/verify/wave4.md}
+
+% =====================================================================
+\section{Verification and Testing}
+
+\subsection{How the lab was built and checked}
+The lab was built with the Omega agent process: an orchestrator planned and checked the work,
+builder agents wrote code in parallel (each owning its own files), and a fresh-context verifier
+that had not built anything signed off each wave. The orchestrator re-ran every test itself rather
+than trusting reports. \src{README.md, CLAUDE.md}
+
+\subsection{Test suite}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Suite} & \textbf{Size and latest result} \\
+\midrule
+Backend (pytest) & 730 test functions; full run 1,048 passed at the 29 Nov 2026 audit (later waves changed no backend files) \\
+Frontend unit (vitest) & 1,218 tests at Wave 14 \\
+Browser end-to-end (Playwright, Edge) & 228 tests at Wave 14 \\
+Regression & Same-seed simulation output hashes identical before and after the Wave 13 and 14 redesigns \\
+\bottomrule
+\end{tabularx}
+\src{backend/tests/, docs/audit/REPORT.md, docs/PLAN.md, docs/GOAL.md}
+
+\subsection{Independent checks}
+The project's tests and verifiers compared results against formulas or code written independently:
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+GBM option price vs.\ Black-Scholes & 0.006\% error \\
+Heston vs.\ Carr-Madan pricing & $z = -0.02$ \\
+Merton vs.\ own series and plain Monte Carlo & $z = +0.77$ \\
+HMM long-run state frequencies & within 0.0009 \\
+Block bootstrap autocorrelation & within 0.006 \\
+Copula Spearman correlation & within 0.016 \\
+Forecast leakage (poisoned future prices) & 12 models bit-identical \\
+CRPS vs.\ brute force & difference $7\times10^{-18}$ \\
+Buy-and-hold vs.\ price ratio & equal to $3\times10^{-15}$ \\
+\bottomrule
+\end{tabularx}
+\src{docs/PLAN.md, docs/verify/wave2.md, wave3.md, wave4.md, docs/MODELS.md}
+
+\subsection{Bug audit}
+On 29 November 2026, six read-only auditors reviewed every folder and found 69 issues, including 2
+critical ones (a regime chart coloured with the wrong states; repeated grid values counted as extra
+trials, distorting PBO and DSR). Each fix has a regression test that failed before the fix.
+\src{docs/audit/REPORT.md}
+
+\subsection{Final sign-off}
+The final verifier signed off all eight goal items ``with known limits''. Its defects (for example
+FHS failing on BTC with the default window, and an intermittent chart error) were fixed in the
+following round. \src{docs/verify/final.md, docs/PLAN.md (Wave 6)}
+
+% =====================================================================
+\section{Known Limits and Failure Modes}\label{sec:limits}
+
+\subsection{Model assumptions}
+\begin{itemize}
+  \item \textbf{GBM has thin tails.} It assumes normal daily returns, so it treats extreme days
+  (such as the 1987 crash [14]) as nearly impossible. Real returns have fat tails [12], [13].
+  \item \textbf{Fat-tailed engines still under-fit.} VG and NIG reach a kurtosis of 3.9 and 8.0
+  against 14.5 in real SPY, and have no crash asymmetry.
+  \item \textbf{Bootstraps are bounded by history.} They cannot produce a day worse than the worst
+  day in their window.
+  \item \textbf{Heston's quick fit is biased} and shows almost no leverage effect.
+  \item \textbf{Infinite mean with Student-t shocks:} for GARCH, GJR, EGARCH and FHS, use the
+  median and quantiles, not the mean.
+  \item \textbf{Parameters are fitted on the past.} A model fitted in calm times will understate
+  the next crisis.
+\end{itemize}
+\src{docs/MODELS.md (Engine limits)}
+
+\subsection{Forecasting and backtesting}
+\begin{itemize}
+  \item No forecast model significantly beat the random walk on SPY.
+  \item Conformal recalibration needs 20 earlier origins and is not applied to forward bands.
+  \item The \code{cpcv} headline shows one path; read the whole distribution. A single
+  \code{split} test is the least trustworthy mode.
+  \item A daily Sharpe ratio above 3 is a warning sign.
+\end{itemize}
+\src{docs/MODELS.md}
+
+\subsection{Practical}
+\begin{itemize}
+  \item yfinance can be rate-limited or return nothing; \code{SAMPLE} data is not real.
+  \item Windows only; not verified on macOS or Linux.
+  \item Large Heston runs (100,000 paths $\times$ 500 days) took about 30 s at the final check.
+\end{itemize}
+\src{docs/verify/final.md (Known limits)}
+
+% =====================================================================
+\section{Reproducibility}
+\begin{enumerate}
+  \item Clone the repository at the cited commit or release.
+  \item Run \code{powershell -ExecutionPolicy Bypass -File scripts\textbackslash dev.ps1}; it
+  creates the Python 3.12 environment, installs packages and opens \code{http://localhost:5173}.
+  \item Re-enter the run settings: symbol, start, end, engine, horizon, paths and seed.
+\end{enumerate}
+The same settings and seed give the same paths (except that new market data changes runs with no
+end date). Run the backend tests with
+\code{.venv\textbackslash Scripts\textbackslash python.exe -m pytest} from \code{backend/}.
+\src{README.md (Start, Tests), backend/engines/rng.py}
+
+% =====================================================================
+\section{Development History}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.34\linewidth}X@{}}
+\toprule
+\textbf{Wave (date)} & \textbf{Work} \\
+\midrule
+0--1 (24 Nov 2026) & Setup, contracts, first end-to-end GBM fan in the browser \\
+2 (24 Nov) & 13 engines with known-answer tests \\
+3 (24 Nov) & Forecast models and leakage-free evaluation \\
+4 (24 Nov) & Backtesting with overfitting metrics \\
+5--6 (24 Nov) & All views; hardening, final verifier sign-off \\
+7 (25 Nov) & Deep models (LSTM, GRU, TFT-lite) \\
+8--12 (25 Nov--7 Dec) & Interface redesigns and Welcome page \\
+Audit (29 Nov) & 69 issues found and fixed \\
+13 (8 Dec) & Design-system revamp; simulation output unchanged \\
+14 (8 Dec) & Blind appeal review; new design scored 8.06 vs.\ 7.03 and won all 8 categories \\
+\bottomrule
+\end{tabularx}
+\src{docs/PLAN.md (Status), docs/audit/REPORT.md}
+
+% =====================================================================
+\section*{References}
+\small
+Numbers match the Sources and Evidence Brief.
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.2em,itemsep=2pt]
+  \item Bachelier, L. (1900). Th\'eorie de la sp\'eculation. \emph{Annales scientifiques de l'\'Ecole Normale Sup\'erieure}, 3rd series, 17, 21--86. \url{https://doi.org/10.24033/asens.476}
+  \item Osborne, M. F. M. (1959). Brownian motion in the stock market. \emph{Operations Research}, 7(2), 145--173. \url{https://doi.org/10.1287/opre.7.2.145}
+  \setcounter{enumi}{4}
+  \item Black, F., \& Scholes, M. (1973). The pricing of options and corporate liabilities. \emph{Journal of Political Economy}, 81(3), 637--654. \url{https://doi.org/10.1086/260062}
+  \setcounter{enumi}{6}
+  \item Glasserman, P. (2003). \emph{Monte Carlo Methods in Financial Engineering}. Springer. \url{https://doi.org/10.1007/978-0-387-21617-1}
+  \setcounter{enumi}{11}
+  \item Mandelbrot, B. (1963). The variation of certain speculative prices. \emph{The Journal of Business}, 36(4), 394--419. \url{https://doi.org/10.1086/294632}
+  \item Cont, R. (2001). Empirical properties of asset returns: Stylized facts and statistical issues. \emph{Quantitative Finance}, 1(2), 223--236. \url{https://doi.org/10.1080/713665670}
+  \item Potter, S. B. (2017, September 7). Marking 30 years since the stock market crash of 1987. \emph{FactSet Insight}. \url{https://insight.factset.com/marking-30-years-since-the-stock-market-crash-of-1987}. Archived copy: \url{https://web.archive.org/web/20190121062747/https://insight.factset.com/marking-30-years-since-the-stock-market-crash-of-1987}
+  \item Hasanov, S. (2026). \emph{monte-carlo-lab: Monte Carlo stock market simulator} (Version 1.0) [Computer software]. GitHub. \url{https://github.com/examinationstation/monte-carlo-lab}
+\end{enumerate}
+Other works named in the text (Efron 1979; Politis and Romano 1994; Hamilton 1989; Barone-Adesi
+et al.\ 1999; Madan et al.\ 1998; Romano et al.\ 2019; Andersen 2008) are cited in the repository's
+code and model notes [15].
+
+\vspace{4pt}
+\footnotesize\textit{AI disclosure: The lab was built with Claude agents using the Omega process
+described in Section 10. This report was drafted with Claude (Anthropic, Opus 5.5) in December
+2026 from the repository's own documents and code, with permission from the course teacher.}
+
+\end{document}

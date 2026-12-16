@@ -1,0 +1,143 @@
+% Monte Carlo stock market article -- Sources & Evidence Brief
+% Course: AP Physics 2 (project replaces final), due Mon Dec 14, 2026.
+% Teacher allows AI use. Drafted by Claude (Opus 5.5) for Sinan, December 2026.
+\documentclass[11pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\definecolor{accent}{HTML}{1F4E79}
+\titleformat{\section}{\large\bfseries\color{accent}}{}{0em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+\setlist[itemize]{leftmargin=1.2em,itemsep=2pt,topsep=3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\newcommand{\rub}[1]{\textcolor{accent}{\small\textit{Rubric: #1}}}
+
+\begin{document}
+
+{\LARGE\bfseries Monte Carlo \& the Stock Market}\\[3pt]
+{\large Sources and Evidence Brief}\\[2pt]
+{\small Sinan Hasanov \textbullet{} December 2026}
+
+\section*{Research Question}
+\rub{Problem (3.B)}
+
+\textbf{How accurately can a Monte Carlo random-walk model predict the range of S\&P~500 returns, and when does it fail?}
+
+\textbf{Claim to test:} Stock prices move like particles in Brownian motion. A Monte Carlo
+simulation built on that idea (Geometric Brownian Motion) should capture the market's
+\emph{normal} range of outcomes, but should underestimate extreme crashes.
+
+\section*{1. Theory and History}
+\rub{Problem (3.B), Research (2.D, 3.C)}
+
+\textbf{Bachelier (1900) -- \emph{Th\'eorie de la sp\'eculation}} [1]
+\begin{itemize}
+  \item An early model of price changes as random. It is credited as the first mathematical model of what we now call Brownian motion, five years before Einstein's 1905 paper.
+\end{itemize}
+
+\textbf{Osborne (1959) -- ``Brownian Motion in the Stock Market''} [2]
+\begin{itemize}
+  \item A physicist at the U.S.\ Naval Research Laboratory showed that changes in the logarithm of stock prices follow the same bell-shaped spread as a particle diffusing through a fluid.
+\end{itemize}
+
+\textbf{Metropolis \& Ulam (1949) -- ``The Monte Carlo Method''} [3]
+\begin{itemize}
+  \item The paper that first presented the method to a wide scientific audience: solve a hard problem by running many random trials and studying the results. The name ``Monte Carlo'' itself was coined earlier at Los Alamos [4].
+  \item It was built at Los Alamos to track neutrons moving randomly through material, another physics link [4].
+\end{itemize}
+
+\textbf{Black \& Scholes (1973) -- ``The Pricing of Options and Corporate Liabilities''} [5]
+\begin{itemize}
+  \item An option-pricing formula that assumes stock prices follow a continuous random walk with lognormal prices, which is Geometric Brownian Motion. The work was later recognized by the 1997 Nobel Prize in Economics (awarded to Scholes and Robert Merton; Black had died in 1995).
+\end{itemize}
+
+\textbf{Boyle (1977) -- ``Options: A Monte Carlo Approach''} [6]
+\begin{itemize}
+  \item The first paper to propose Monte Carlo simulation for pricing stock options.
+\end{itemize}
+
+\textbf{Glasserman (2003) -- \emph{Monte Carlo Methods in Financial Engineering}} [7]
+\begin{itemize}
+  \item A leading textbook on using Monte Carlo for pricing and risk management.
+\end{itemize}
+
+\textbf{Vanguard Capital Markets Model} [8]
+\begin{itemize}
+  \item Vanguard, one of the largest investment firms, derives its return forecasts from 10,000 simulations for each modeled asset class.
+\end{itemize}
+
+\section*{2. Data for the Model's Variables}
+\rub{Scientific Variables to Model (2.B, 2.A)}
+
+\textbf{Damodaran, NYU Stern -- S\&P 500 annual returns since 1928} [9]
+\begin{itemize}
+  \item Free yearly returns (dividends included), downloadable as a spreadsheet.
+  \item Reference point: a summary of this data puts the 1928--2024 average at about 9.9\% per year [10]. 
+\end{itemize}
+
+\textbf{CBOE Volatility Index (VIX), via FRED [11] and Cboe [16]}
+\begin{itemize}
+  \item A daily measure of how much volatility the market expects in the near future, taken from option prices [11]. Cboe describes it as the annualized, 30-day expected volatility of the S\&P 500 [16].
+\end{itemize}
+
+\section*{3. Where the Model Breaks}
+\rub{Validity of Conclusion of Model (1.C, 2.C, 3.C)}
+
+\textbf{Mandelbrot (1963) -- ``The Variation of Certain Speculative Prices''} [12]
+\begin{itemize}
+  \item Showed that big price jumps happen far more often than a normal (bell) curve predicts. These are now called ``fat tails.''
+\end{itemize}
+
+\textbf{Cont (2001) -- ``Empirical Properties of Asset Returns: Stylized Facts and Statistical Issues''} [13]
+\begin{itemize}
+  \item A well-known list of patterns real markets show: fat tails, calm and wild periods clustering together, and more.
+\end{itemize}
+
+\textbf{Black Monday -- October 19, 1987} [14]
+\begin{itemize}
+  \item The S\&P 500 fell about 20.5\% in one day, still its largest one-day percentage drop.
+\end{itemize}
+
+\section*{4. Experiments Run With the Simulation}
+
+\rub{Experiment (3.A, 1.A, 1.B)}
+
+The simulation code and its full edit history are available on GitHub [15].
+
+\begin{itemize}
+  \item \textbf{Convergence:} run 100, 1,000 and 10,000 paths. Show the results settle down as paths increase.
+  \item \textbf{Calibration:} change $\sigma$ (calm vs.\ stressed) and $\mu$. Show how the spread of outcomes changes.
+  \item \textbf{Backtest:} start the sim in a past year and check whether the real S\&P~500 stayed inside the simulated 5th--95th percentile band.
+  \item \textbf{Normal vs.\ extreme:} compare a calm decade with the 1987 and 2008 crashes.
+\end{itemize}
+
+\section*{References}
+\small
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.2em,itemsep=3pt]
+  \item Bachelier, L. (1900). Th\'eorie de la sp\'eculation. \emph{Annales scientifiques de l'\'Ecole Normale Sup\'erieure}, 3rd series, 17, 21--86. \url{https://doi.org/10.24033/asens.476}
+  \item Osborne, M. F. M. (1959). Brownian motion in the stock market. \emph{Operations Research}, 7(2), 145--173. \url{https://doi.org/10.1287/opre.7.2.145}
+  \item Metropolis, N., \& Ulam, S. (1949). The Monte Carlo method. \emph{Journal of the American Statistical Association}, 44(247), 335--341. JSTOR stable URL: \url{http://links.jstor.org/sici?sici=0162-1459%28194909%2944%3A247%3C335%3ATMCM%3E2.0.CO%3B2-3}
+  \item Summerscales, O. (Ed.). (2023, November 1). Hitting the jackpot: The birth of the Monte Carlo method. \emph{Actinide Research Quarterly}. Los Alamos National Laboratory. \url{https://www.lanl.gov/media/publications/actinide-research-quarterly/1123-hitting-the-jackpot-the-birth-of-the-monte-carlo-method}
+  \item Black, F., \& Scholes, M. (1973). The pricing of options and corporate liabilities. \emph{Journal of Political Economy}, 81(3), 637--654. \url{https://doi.org/10.1086/260062}
+  \item Boyle, P. P. (1977). Options: A Monte Carlo approach. \emph{Journal of Financial Economics}, 4(3), 323--338. \url{https://doi.org/10.1016/0304-405X(77)90005-8}
+  \item Glasserman, P. (2003). \emph{Monte Carlo Methods in Financial Engineering}. Springer. \url{https://doi.org/10.1007/978-0-387-21617-1}
+  \item Vanguard. (2026, September). \emph{Vanguard Capital Markets Model}. \url{https://corporate.vanguard.com/content/dam/corp/research/pdf/vanguard_capital_markets_model.pdf}
+  \item Damodaran, A. (2026, January 5). Historical returns on stocks, bonds and bills: 1928--2025 [Data set]. NYU Stern School of Business. \url{https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html}
+  \item Carlson, B. (2025, January 14). Historical returns for stocks, bonds, cash, real estate and gold. \emph{A Wealth of Common Sense}. \url{https://awealthofcommonsense.com/?p=60171}
+  \item Chicago Board Options Exchange. (n.d.). \emph{CBOE Volatility Index: VIX} [VIXCLS]. Retrieved from FRED, Federal Reserve Bank of St.\ Louis. \url{https://fred.stlouisfed.org/series/VIXCLS}, accessed December 11, 2026.
+  \item Mandelbrot, B. (1963). The variation of certain speculative prices. \emph{The Journal of Business}, 36(4), 394--419. \url{https://doi.org/10.1086/294632}
+  \item Cont, R. (2001). Empirical properties of asset returns: Stylized facts and statistical issues. \emph{Quantitative Finance}, 1(2), 223--236. \url{https://doi.org/10.1080/713665670}
+  \item Potter, S. B. (2017, September 7). Marking 30 years since the stock market crash of 1987. \emph{FactSet Insight}. \url{https://insight.factset.com/marking-30-years-since-the-stock-market-crash-of-1987}. Archived copy: \url{https://web.archive.org/web/20190121062747/https://insight.factset.com/marking-30-years-since-the-stock-market-crash-of-1987}
+  \item Hasanov, S. (2026). \emph{monte-carlo-lab: Monte Carlo stock market simulator} (Version 1.0) [Computer software]. GitHub. \url{https://github.com/examinationstation/monte-carlo-lab}
+  \item Doar, S. (2023, April 24). What the VIX and VIX1D indices attempt to measure and how they differ. \emph{Cboe Insights}. \url{https://www.cboe.com/insights/posts/what-the-vix-and-vix-1-d-indices-attempt-to-measure-and-how-they-differ}
+\end{enumerate}
+
+\vspace{4pt}
+\footnotesize\textit{AI disclosure: This brief was researched and drafted with Claude (Anthropic, Opus 5.5) in December 2026, with permission from the course teacher. Links checked December 11, 2026.}
+
+\end{document}

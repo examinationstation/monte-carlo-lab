@@ -1,0 +1,374 @@
+% Companion to sources.tex: how to use each source with Omega Monte Carlo Lab.
+% Drafted by Claude (Opus 5.5) for Sinan, December 2026. Teacher allows AI use.
+% Facts about the lab come from the repo (README.md, docs/MODELS.md, backend/api/schemas.py,
+% backend/backtest/scenarios.py, frontend/src/views/*) at tag v1.0 (commit 585c2e2).
+\documentclass[11pt]{article}
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{tmpl}{HTML}{F2F5F9}
+\titleformat{\section}{\large\bfseries\color{accent}}{}{0em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+\titlespacing*{\subsection}{0pt}{9pt}{2pt}
+\setlist[itemize]{leftmargin=1.2em,itemsep=1pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=1pt,topsep=2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\newcommand{\rub}[1]{\textcolor{accent}{\small\textit{Rubric: #1}}}
+\newcommand{\where}[1]{\par\textbf{Goes in:}~#1}
+\newcommand{\steps}{\par\textbf{Steps in your lab:}}
+\newcommand{\record}[1]{\par\textbf{Record:}~#1}
+\newcommand{\becomes}[1]{\par\textbf{Becomes:}~#1}
+\newcommand{\tmplbox}[1]{\par\textbf{Write something like:}\par
+  \colorbox{tmpl}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\itshape #1}}\par}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\gspc}{\code{\textasciicircum GSPC}}
+
+\begin{document}
+
+{\LARGE\bfseries How to Use Each Source}\\[3pt]
+{\large Companion to the Sources and Evidence Brief}\\[2pt]
+{\small Sinan Hasanov \textbullet{} December 2026}
+
+Numbers in brackets match the reference list in the Sources and Evidence Brief. Every step uses
+a view, setting or engine that exists in Omega Monte Carlo Lab [15]. Text in grey boxes is a
+template: fill the \textbf{[blanks]} with your own run results and rewrite it in your own voice.
+
+% ---------------------------------------------------------------
+\section*{0. Article Outline}
+Each source and experiment below is tied to one of these sections.
+
+\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+\textbf{\#} & \textbf{Section} & \textbf{What it holds} \\
+\midrule
+1 & Introduction & The question, why it matters, the claim you test \\
+2 & Background & Bachelier, Osborne, Monte Carlo history, Black-Scholes, Boyle, Vanguard \\
+3 & The Model & GBM equation, variables ($\mu$, $\sigma$), data, how the lab works (Table 1, Figure 1) \\
+4 & Experiments and Results & Experiments 1--4 (Figures 2--5) \\
+5 & Where the Model Breaks & Black Monday, fat tails, Cont checklist, stress windows (Tables 2--3) \\
+6 & Conclusion & Answer to the question, limits, next steps \\
+\bottomrule
+\end{tabularx}
+}
+
+\smallskip
+\textbf{Before every run:} write down the symbol, start and end dates, engine, horizon, number of
+paths and seed. Click \textbf{Save scenario} (or check the History view) so the run can be
+reopened. Put these settings in each figure caption.
+
+% ---------------------------------------------------------------
+\section*{1. Theory and History}
+\rub{Problem (3.B), Research (2.D, 3.C)}
+
+\subsection*{Bachelier (1900) [1]}
+\where{Section 2, first paragraph.}
+\tmplbox{Mathematical models of the stock market began in 1900, when Louis Bachelier treated
+price changes as random steps [1]. This study tests a modern version of that idea.}
+\where{Section 4, Experiment 3 (as the baseline).}
+\tmplbox{The model was scored against a random walk, the simplest form of Bachelier's idea [1].}
+
+\subsection*{Osborne (1959) [2]}
+\where{Section 2, second paragraph. This is your strongest physics link, so give it the most
+space in Background.}
+\tmplbox{Osborne, a physicist at the U.S.\ Naval Research Laboratory, found that changes in the logarithm of
+stock price changes spread out like particles in Brownian motion, with a spread that grows with
+the square root of time [2]. This is the same diffusion studied in physics, which makes it a
+fair starting hypothesis for this model.}
+\steps
+\begin{enumerate}
+  \item Simulate view: Asset \code{SPY}, Engine \code{gbm}, Horizon 252, Number of paths
+  10,000, Seed 42. Leave Start and End blank (last 10 years).
+  \item Click Run and screenshot the path fan.
+\end{enumerate}
+\becomes{Figure 1 in Section 3, captioned: \emph{``GBM forecast for SPY, 252 trading days,
+10,000 paths, seed 42. The band widens with time, as in diffusion [2].''}}
+
+\subsection*{Metropolis \& Ulam (1949) [3] and Los Alamos history [4]}
+\where{Section 2, third paragraph, and Section 3 (method description).}
+\tmplbox{The Monte Carlo method was developed at Los Alamos, where it was first used to follow neutrons moving randomly through material [4], and Metropolis and Ulam then described it in print [3]. Instead of solving for an
+answer directly, it simulates many random outcomes and measures them. In this study, each run
+simulated [N] price paths, and every probability reported is the share of paths in which the
+event happened.}
+
+\subsection*{Black \& Scholes (1973) [5] and Boyle (1977) [6]}
+\where{Section 2 (one paragraph for both), then Section 3 (as a correctness check).}
+\tmplbox{Geometric Brownian Motion became a widely used model in finance when Black and Scholes
+used it to derive their option-pricing formula [5]. Boyle then showed that the same prices can
+be found by simulation [6]. As a check, this study priced an option with the simulator and
+compared it with the Black-Scholes formula: the error was 0.006\% with ordinary random draws,
+0.13\% with antithetic sampling and 0.08\% with quasi-Monte Carlo.}
+\record{These three error values come from the GBM test logged in your repo's \code{docs/PLAN.md}
+(Wave 1). Re-run \code{backend/tests/test\_engine\_gbm.py} before submitting to confirm them.}
+
+\subsection*{Glasserman (2003) [7]}
+\where{Section 3 (setup) and Section 4, Experiment 1.}
+\tmplbox{The simulator supports antithetic sampling, which pairs each random path with its mirror
+image, and quasi-Monte Carlo, which spreads the random points evenly. Both are standard ways to
+reduce simulation error [7]. In theory, error falls in proportion to $1/\sqrt{N}$ [7].}
+
+\subsection*{Vanguard Capital Markets Model [8]}
+\where{Section 1 (why it matters) or Section 6 (closing).}
+\tmplbox{The method is not only academic: Vanguard runs 10,000 simulations for each asset class
+in its market outlook [8], the same number of paths used for most runs in this study.}
+
+% ---------------------------------------------------------------
+\section*{2. Data for the Model's Variables}
+\rub{Scientific Variables to Model (2.B, 2.A)}
+
+Your lab fits both variables itself from daily adjusted prices (yfinance by default):
+\begin{itemize}
+  \item \textbf{Drift:} $\mu = \overline{r} + \tfrac{1}{2}\mathrm{var}(r)$, where $r$ is the daily
+  log return. Annual drift $\approx 252\mu$.
+  \item \textbf{Volatility:} $\sigma$ = standard deviation of daily log returns. Annual volatility
+  $\approx \sigma\sqrt{252}$.
+\end{itemize}
+
+\subsection*{Damodaran [9] and Carlson [10]}
+\where{Section 3, Table 1 (variables).}
+\steps
+\begin{enumerate}
+  \item Simulate view: Asset \code{SPY}, Engine \code{gbm}, dates blank (last 10 years).
+  Run, then open the fitted parameters panel and copy \textbf{Drift} and the volatility.
+  \item Annualise: multiply drift by 252, multiply volatility by $\sqrt{252} \approx 15.87$.
+  \item Open Damodaran's spreadsheet [9]. In the S\&P 500 column, compute the average and the
+  standard deviation of the yearly returns (\code{=AVERAGE()} and \code{=STDEV()}).
+  \item Fill in Table 1 below.
+\end{enumerate}
+\becomes{Table 1:}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}l X X@{}}
+\toprule
+\textbf{Variable} & \textbf{Your lab (SPY, last 10 yrs, daily)} & \textbf{Damodaran (1928--present, yearly)} \\
+\midrule
+Annual drift & [\,\,] & [\,\,] \\
+Annual volatility & [\,\,] & [\,\,] \\
+\bottomrule
+\end{tabularx}
+}
+\tmplbox{The fitted drift and volatility were compared with nearly a century of yearly S\&P 500
+returns [9]. The values differ because the model uses the last ten years of daily data, while the
+historical series includes the Great Depression and other crises.}
+Use Carlson's 9.9\% figure [10] only to sanity-check your own calculation. It is a long-run \emph{compound} (annualized) return, so compare it with \code{=GEOMEAN(1+range)-1} on Damodaran's yearly returns, not with \code{=AVERAGE()}, which comes out higher.
+
+\subsection*{VIX via FRED [11] and Cboe [16]}
+\where{Section 3 (justifying test values) and Section 4, Experiment 2.}
+\steps
+\begin{enumerate}
+  \item Open the FRED VIX page [11]. Pick one calm date (VIX near 12--15) and one stressed date
+  (VIX above 30, such as March 2020). Write both down with their dates.
+  \item Convert each to daily volatility. The VIX is an annualized, 30-day expected volatility of the S\&P 500 [16], so $\sigma_{\text{daily}} = (\text{VIX}/100)/\sqrt{252}$.
+  For example, VIX 15 gives $0.15/15.87 \approx 0.0095$.
+  \item Use these two values as the overrides in Experiment 2.
+\end{enumerate}
+\tmplbox{To test calm and stressed markets, volatility was set from the VIX [11], [16]: [calm VIX] on
+[date] and [stressed VIX] on [date], giving daily volatilities of [\,\,] and [\,\,].}
+
+% ---------------------------------------------------------------
+\section*{3. Where the Model Breaks}
+\rub{Validity of Conclusion of Model (1.C, 2.C, 3.C)}
+All of this goes in Section 5 of the article. It earns the Mastery column: ``proves where the
+model breaks using simulation data.''
+
+\subsection*{Black Monday 1987 [14]: the extreme test}
+\where{Section 5, first subsection. Your headline evidence.}
+\steps
+\begin{enumerate}
+  \item Simulate view: Asset \gspc, Start \code{1977-10-17}, End \code{1987-10-16} (last trading
+  day before the crash), Horizon \textbf{1}, Number of paths \textbf{100,000}, Seed \textbf{42},
+  Engine \code{gbm}. Run.
+  \item Note the last price before the crash ($S_0$) and the fitted daily volatility $\sigma$.
+  \item Open the Distribution view. Set \textbf{Stop price} to $0.795 \times S_0$ (a $-20.5\%$
+  day). Read the probability of hitting the stop. Also read VaR~99\% and CVaR~99\%.
+  \item Repeat steps 1--3 with Engine \code{merton}, then \code{garch}, then
+  \code{bootstrap\_iid}. Keep everything else the same.
+  \item Compute the z-score for GBM: $z = \ln(0.795)/\sigma = -0.229/\sigma$.
+  \item Convert each probability into ``once every \_\_ years'': $1/(p \times 252)$. If
+  $p = 0$, write ``0 of 100,000 paths''.
+\end{enumerate}
+\becomes{Table 2:}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}l X X X X@{}}
+\toprule
+\textbf{Engine} & \textbf{Daily $\sigma$} & \textbf{VaR 99\%} & \textbf{CVaR 99\%} & \textbf{P(day $\le -20.5\%$)} \\
+\midrule
+\code{gbm} & [\,\,] & [\,\,] & [\,\,] & [\,\,] \\
+\code{merton} & [\,\,] & [\,\,] & [\,\,] & [\,\,] \\
+\code{garch} & [\,\,] & [\,\,] & [\,\,] & [\,\,] \\
+\code{bootstrap\_iid} & [\,\,] & [\,\,] & [\,\,] & [\,\,] \\
+\bottomrule
+\end{tabularx}
+}
+\tmplbox{On October 19, 1987, the S\&P 500 fell 20.5\% in one day [14]. Fitted on the ten years
+before the crash, GBM gave this a probability of [\,\,] ([\,\,] of 100,000 paths). Under GBM the
+drop was a [z]-standard-deviation event. The jump model (Merton) gave [\,\,] and the GARCH model
+gave [\,\,]. The historical bootstrap cannot produce a day worse than the worst day in its
+data. This is where the model breaks: it treats the S\&P 500's largest one-day percentage drop as nearly
+impossible.}
+\textbf{Note:} the outcomes are not known until you run them. If an engine surprises you, report it.
+
+\subsection*{Mandelbrot (1963) [12]: fat tails}
+\where{Section 5, second subsection.}
+\steps
+\begin{enumerate}
+  \item Compare view: Asset \code{SPY}, dates blank. Under Engines compared, tick \code{gbm},
+  \code{merton}, \code{nig} and \code{fhs}. Paths per engine 10,000, Seed 42, Horizon 252. Run.
+  \item Screenshot the overlaid fans.
+  \item Copy the \textbf{Tail risk by engine} table (VaR and CVaR at 95\% and 99\%).
+  \item Rank the engines from thinnest to fattest tail.
+\end{enumerate}
+\tmplbox{Mandelbrot showed that large price changes happen far more often than a normal curve
+predicts [12]. In the engine comparison, GBM had the smallest 99\% CVaR ([\,\,]), while [engine]
+had the largest ([\,\,]). The project's own check on SPY found a sample kurtosis of 14.5, against
+3.9 for the Variance Gamma fit and 8.0 for the NIG fit (a normal curve has 3), so even the
+fat-tailed engines underestimate how extreme real returns are.}
+\record{The kurtosis figures come from your repo's \code{docs/MODELS.md} (Lévy limits). Cite the
+repo [15] for them.}
+
+\subsection*{Cont (2001) [13]: the checklist}
+\where{Section 5, third subsection, as Table 3.}
+\steps
+\begin{enumerate}
+  \item Start from the table below (built from your \code{docs/MODELS.md}).
+  \item Confirm at least two rows with runs. Volatility clustering: run \code{garch} in the Simulate
+  view and look at the volatility fan. Regimes: open the Regime view on \code{SPY}.
+  \item Add a ``Checked by run?'' column and mark the rows you confirmed.
+\end{enumerate}
+\becomes{Table 3:}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}l X@{}}
+\toprule
+\textbf{Real-market pattern (Cont [13] unless marked)} & \textbf{Engines in the lab that reproduce it} \\
+\midrule
+Fat tails & \code{merton}, \code{garch} family, \code{fhs}, \code{vg}, \code{nig}, bootstraps. Not \code{gbm} \\
+Volatility clustering & \code{garch}, \code{gjr\_garch}, \code{egarch}, \code{fhs}, \code{heston}, \code{bootstrap\_block}. Not \code{gbm}, \code{bootstrap\_iid} \\
+Leverage effect & \code{gjr\_garch}, \code{egarch}, \code{fhs}. \code{heston} only weakly \\
+Gain/loss asymmetry & \code{fhs}, bootstraps. Not \code{vg}, \code{nig} \\
+Regime changes (not in Cont's list) & \code{hmm} \\
+\bottomrule
+\end{tabularx}
+}
+\tmplbox{Cont lists the statistical patterns real returns show [13]. GBM reproduces none of the
+patterns in Table 3, which is why the study also tested engines that add each one.}
+Define each pattern once in the text: volatility clustering = calm and wild periods bunch
+together; leverage effect = drops raise volatility more than rises do; gain/loss asymmetry = big
+drops are bigger than big rises.
+
+\subsection*{Stress windows (supports [12], [13])}
+\where{Section 5, last subsection (optional but strong).}
+\steps
+\begin{enumerate}
+  \item Backtest view: Asset \code{SPY}, Strategy \code{buy\_hold}, mode \code{stress}. Run.
+  \item For each window (2008 financial crisis, COVID-19 Feb--Mar 2020, 2022 rate hikes, Feb 2018
+  volatility spike), record the real maximum drawdown.
+  \item Simulate view on \code{SPY} with \code{gbm}, Horizon equal to the window's length in
+  trading days. Read the drawdown distribution and note where the real drawdown falls (inside the
+  band, or beyond the worst 5\%).
+\end{enumerate}
+\tmplbox{In the COVID-19 crash, the real drawdown was [\,\,], beyond the [\,\,] percentile of the
+GBM drawdown distribution.}
+
+% ---------------------------------------------------------------
+\section*{4. Experiments Run With the Simulation}
+\rub{Experiment (3.A, 1.A, 1.B)}
+All of this goes in Section 4 of the article. Run them in order.
+
+\subsection*{Experiment 1: Convergence (how many paths are enough)}
+\steps
+\begin{enumerate}
+  \item Simulate view: Asset \code{SPY}, Engine \code{gbm}, Horizon 252, Number of paths
+  \textbf{100,000}, Seed 42. Run.
+  \item Open the Convergence view. The \textbf{Standard error by paths} chart shows the standard
+  error of the mean end price at 100, 200, 400, \ldots{} paths (doubling) up to 100,000.
+  \item Check the rule: each doubling should cut the error by about $\sqrt{2} \approx 1.41$, and
+  every $\times4$ should halve it. Compute the ratio between neighbouring points.
+  \item Plot standard error against paths on log-log axes and find the slope (it should be near
+  $-0.5$).
+  \item In \textbf{Method comparison} (Paths per run 4,096), compare Pseudo random, Antithetic and
+  Quasi Monte Carlo. Note which gives the lowest standard error and its variance reduction.
+  \item In \textbf{Seed stability}, run 5 or more seeds and note how much the mean end price changes.
+\end{enumerate}
+\becomes{Figure 2 (log-log convergence plot) and one sentence on the best method.}
+\tmplbox{The standard error fell from [\,\,] at 100 paths to [\,\,] at 100,000 paths, a slope of
+[\,\,] on a log-log plot, close to the $-0.5$ predicted by theory [7]. [Method] reduced error the
+most. Across [\,\,] seeds, the result changed by less than [\,\,], so [\,\,] paths were enough.}
+\textbf{Note:} with antithetic or quasi-Monte Carlo sampling the lab's standard error is only
+approximate (the draws are not independent), and the lab shows a warning saying so.
+
+\subsection*{Experiment 2: Calibration (changing the variables)}
+\steps
+\begin{enumerate}
+  \item Simulate view: \code{SPY}, \code{gbm}, Horizon 252, 10,000 paths, Seed 42. Run with the
+  fitted values.
+  \item Open the fitted parameters panel. Override volatility with your calm VIX value from
+  Section 2. Run. Then the stressed value. Run.
+  \item Keep volatility fitted, and override Drift with 0, then the fitted value, then double it.
+  \item For each run, record: 5th, 50th and 95th percentile end price, Chance of a gain, VaR~95\%.
+  \item Compute band width = 95th $-$ 5th percentile. Graph band width against volatility.
+\end{enumerate}
+\becomes{Figure 3 (band width vs.\ volatility) and a small results table.}
+\tmplbox{Raising daily volatility from [calm] to [stressed] widened the 90\% band from [\,\,] to
+[\,\,]. Changing the drift moved the centre of the forecast but barely changed its width,
+showing that volatility, not drift, controls risk in GBM.}
+
+\subsection*{Experiment 3: Forecast test (did reality stay inside the band?)}
+\steps
+\begin{enumerate}
+  \item Forecast view: Asset \code{SPY}. Select models \code{random\_walk} and the GBM engine
+  model. Horizon (days) 21, Holdout (days) 250, Step (days) 5. Turn Conformal calibration off.
+  \item Run. Record each model's 90\% coverage, CRPS and Diebold-Mariano result.
+  \item Screenshot the PIT (calibration) histogram for GBM.
+\end{enumerate}
+\becomes{Figure 4 (PIT histogram) and one sentence per metric.}
+\tmplbox{Over [\,\,] forecast dates, the real price fell inside GBM's 90\% band [\,\,]\% of the
+time (ideal: 90\%). Its CRPS was [\,\,], against [\,\,] for the random walk, and the difference
+[was / was not] statistically significant. This is consistent with Bachelier's view that prices are hard to
+predict beyond a random walk [1].}
+Define once: coverage = how often reality landed inside the band; PIT histogram = flat means well
+calibrated, U-shaped means the bands are too narrow; CRPS = overall forecast error, lower is better.
+
+\subsection*{Experiment 4: Normal vs.\ extreme}
+\steps
+\begin{enumerate}
+  \item Simulate view: \code{SPY}, \code{gbm}, Start \code{2013-01-01}, End \code{2017-12-31}
+  (calm), 10,000 paths, Seed 42, Horizon 63. Record fitted volatility, VaR~95\% and band width.
+  \item Same settings with Start \code{2007-10-01}, End \code{2009-03-31} (crisis). Record the same.
+  \item Put the two fans side by side.
+\end{enumerate}
+\becomes{Figure 5 (two fans) and a two-row table.}
+\tmplbox{Fitted on a calm period, GBM gave a 63-day VaR of [\,\,]; fitted on the 2008 crisis, it
+gave [\,\,]. The model only knows the risk in the data it is given, so a model fitted in calm
+times will underestimate the next crisis.}
+
+% ---------------------------------------------------------------
+\section*{5. Your Own Code}
+\rub{Experiment (3.A, 1.A, 1.B), Validity (1.C, 2.C, 3.C)}
+
+\subsection*{GitHub repo [15]}
+\where{Section 3 (methods) and the end of Section 6.}
+\tmplbox{All simulations were run with Omega Monte Carlo Lab, an open-source simulator built for
+this study [15]. Each of its 13 engines is checked against a known mathematical answer in its
+test suite, and every run in this article can be repeated from the settings in the figure
+captions.}
+\steps
+\begin{enumerate}
+  \item Make the repo public. First confirm no API key was ever committed (\code{.env} is
+  ignored, but check the history).
+  \item Tag a release (for example \code{v1.0}) after your final runs, and cite that version.
+  \item Point readers to the commit history (iterative testing), \code{backend/tests/}
+  (known-answer checks) and \code{docs/MODELS.md} (assumptions and limits).
+\end{enumerate}
+
+\end{document}

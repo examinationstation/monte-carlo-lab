@@ -1,0 +1,390 @@
+% part2.tex: Experiments and Results, Where the Model Breaks, Conclusion.
+% LaTeX fragment (no preamble). Every number comes from paper/results/FACTS.md.
+
+\section{Experiments and Results}
+
+I ran four experiments with my simulator, Omega Monte Carlo Lab [15]. Unless a caption or the
+text says otherwise, each run used SPY, the last ten
+years of daily adjusted prices (8 December 2016 to 8 December 2026), the GBM engine and seed 42.
+
+\subsection{Experiment 1: How many paths are enough?}
+
+A Monte Carlo answer is an average over random paths, so it carries its own error. I simulated 100,000 one-year
+paths and estimated how much the average end price would wobble if I reran it (the standard
+error) at 100 paths, then 200, 400 and so on up to 100,000.
+
+The error fell from \$16.19 at 100 paths to \$0.49 at 100,000 paths. On a plot with both axes on
+a log scale (a log-log plot, where slope $-0.5$ means a square-root rule), the points lie on a
+straight line with slope $-0.504$ (Figure~\ref{fig:conv}). Theory says the
+error should fall like $1/\sqrt{N}$, which is a slope of $-0.5$ [7]. Each doubling of the paths cut
+the error by a factor of 1.42 on average, against the predicted $\sqrt{2} \approx 1.41$. This matches the $1/\sqrt{N}$ rule for ordinary random
+sampling: more random trials give a smaller error, but only slowly [7].
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../results/fig2_convergence.png}
+  \caption{Standard error of the mean end price against number of paths, log-log axes. SPY,
+  GBM, 252 trading days, up to 100,000 paths, seed 42. The dashed line is the theoretical
+  $1/\sqrt{N}$ rate. Fitted slope $-0.504$.}
+  \label{fig:conv}
+\end{figure}
+
+I also compared three ways of drawing the random numbers. For this I used 20 different seeds
+(1000 to 1019), each with 4,096 paths, and measured how much the mean end price moved between
+seeds. With plain random draws that spread was \$2.47. When each path was paired with its mirror
+image (antithetic sampling) it was \$0.32. When the points were spread evenly instead of at random
+(quasi-Monte Carlo) it was \$0.089. In variance terms that is about 58 times better for
+antithetic and about 765 times better for quasi-Monte Carlo. Both are standard tricks for
+reducing simulation error [7]. With these two methods the draws are not independent, so my
+simulator labels their standard error as approximate.
+
+Last, I changed only the seed, using seeds 0 to 9 with 10,000 paths each. The mean end price
+ranged from \$839.68 to \$845.60, a spread of 0.70\% of the average. So 10,000 paths were enough for most runs,
+and I used 100,000 for the one-day crash tests.
+
+\subsection{Experiment 2: Changing the variables}
+
+Before this experiment I predicted that the band would grow with volatility and with the square
+root of time, and would depend much less on drift than on volatility. GBM has two inputs: the average growth rate (drift) and how much the price
+swings (volatility). I changed one at a time and kept everything else fixed: SPY, 252 days, 10,000 paths.
+
+My plan was to take a calm and a stressed volatility from the VIX, the market's own measure of
+expected volatility [11]. The VIX data could not be downloaded during my session, so I used real
+SPY data instead. For a calm market I used how much SPY actually swung in 2017 (its realised
+volatility), which was 0.00425 a day (6.7\% a year). For a stressed market I used the COVID crash
+window, 19 February to 23 March 2020, which was 0.0481 a day (76.4\% a year). The VIX is a
+different measure, an annualized 30-day expected volatility of the S\&P 500 taken from option prices [11], [16]. My realised values are therefore only a stand-in for it. I think the
+stand-in is still fair, because realised volatility measures how much prices actually swung in
+that window, which is what the model's $\sigma$ represents.
+
+I measured the width of the 90\% band (the 95th minus the 5th percentile of the end price) as a
+share of today's price. With the calm volatility the band was 26.0\% of the price, about a
+quarter of it. With the fitted volatility it was 70.2\%, so about 70\% of the price. With the
+stressed volatility it was 285.2\%, nearly three times the price.
+
+The chance of ending the year higher fell from 98.4\% (calm) to 77.3\% (fitted) to 43.0\%
+(stressed). I also measured the
+loss that only 5\% of paths are worse than (the 95\% value at risk). In the calm case it was a
+3.6\% \emph{gain}, so even the bad paths made money. In the fitted case it was a 15.5\% loss. In
+the stressed case it was a 75.6\% loss.
+
+To test the two rules directly, I then swept each variable over a range of values
+(Figure~\ref{fig:calib}). Here I measured the band width in log price units, the 95th minus the
+5th percentile of $\ln(\text{end price}/\text{today's price})$, because the theory gives a clean
+prediction in those units. First I kept the fitted volatility and changed the horizon in five
+steps, from 21 to 504 trading days. The width grew from 0.173 at the shortest horizon to 0.850 at
+the longest. On log-log
+axes they lie on a line with slope 0.503, and the square-root rule predicts 0.5. So the
+square-root-of-time spreading that Osborne described [2] holds in my simulator.
+
+Second, I kept the horizon at 252 days and tried eight daily volatilities from 0.004 to 0.048
+(6.3\% to 76.2\% a year). The width rose in a straight line with slope 52.8. The theory value is
+$2 \times 1.645 \times \sqrt{252} \approx 52.2$. In plain words, the 90\% band reaches about 1.645
+standard deviations each side of the middle, and over 252 days the standard deviation is $\sigma$
+times $\sqrt{252}$. As a share of today's price, the band went from 24.5\% at the lowest
+volatility to 284.5\% at the highest.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../results/fig3_calibration.png}
+  \caption{Width of the 90\% band in log price units (95th minus 5th percentile of
+  $\ln(\text{end price}/\text{today's price})$). Left: against 8 volatilities, shown as annual volatility (daily 0.004 to 0.048), at 252 trading days; fitted slope 52.8, theory 52.2. Right: against the horizon (21, 63,
+  126, 252 and 504 trading days) at the fitted volatility, log-log axes, with the square-root
+  theory line; fitted slope 0.503, theory 0.5. SPY data from 2016-12-08 to 2026-12-08, GBM, fitted
+  drift, 10,000 paths per point, seed 42.}
+  \label{fig:calib}
+\end{figure}
+
+Then I held volatility at its fitted value and changed the drift. With zero drift the median end
+price was \$714.30 and the band was 60.5\% wide. With the fitted drift the median was \$829.66
+and the band 70.2\%. With double the drift the median was \$963.64 and the band 81.6\%. So drift
+mainly slides the whole forecast up or down. Volatility decides how wide it is. Doubling the drift (a 100\% rise) widened the band from 70.2\% to 81.6\% of today's price. Raising the volatility by a similar amount (118\%, from 0.0115 to 0.025 a day) widened it from 70.2\% to 152.3\%. Measured in log price units the drift does not change the width at all; in price terms it widens it a little only because a higher centre stretches everything around it.
+
+This fits the physics picture from Osborne [2]. In diffusion, the spread grows with the square
+root of time, and its size is set by how strongly the particle is kicked around. Volatility plays
+the role of that kick, and the two sweeps show both parts of the rule in my simulator.
+
+\subsection{Experiment 3: Did reality stay inside the forecast?}
+
+To test the model against the real market, I used my simulator's forecast test. It went through the last 250 trading days (starting 10 December
+2025), and every 5 days it made a 21-day forecast using only the data before that date. That gave
+46 forecast dates, each with 1,000 samples. I compared GBM with my simulator's plain random walk. It is also a random walk, but with zero drift and with its volatility taken from only the last 252 days, while GBM uses the fitted drift and the whole ten years. My simulator has an extra step that widens or narrows the bands
+based on how past forecasts missed (conformal calibration). I turned it off, so the bands are
+the model's own.
+
+I scored the forecasts three ways. The first is how often the real price landed inside a band
+(coverage); a perfect 90\% band should catch it 90\% of the time. The second records where the
+real price fell within each forecast (the probability integral transform, or PIT); a flat
+histogram means the forecast was well calibrated, a U shape means the bands were too narrow, and
+a hump in the middle means they were too wide. The third is one overall error score for the
+whole forecast, where lower is better (the continuous ranked probability score, or CRPS).
+
+GBM's 90\% band caught the real price 95.7\% of the time (44 of 46 dates), and the random walk's
+caught it 93.5\% of the time. With only 46 dates, a 95\% interval for GBM's figure runs from
+about 85\% to 99\%. That range contains 90\%, so with this few dates I cannot tell the 90\% band apart from its promise, even though it caught more than 90\%.
+The 50\% band was different. GBM's caught the real price 73.9\% of the time, and the random
+walk's caught it 58.7\%, so GBM's 50\% band ran wide. The PIT histogram in
+Figure~\ref{fig:pit} agrees: GBM's values pile up between about 0.2 and 0.5 instead of spreading evenly, which fits bands that were a bit too wide and centred a bit too high for this year. One more caution is that the 21-day windows overlap (a new one starts every 5
+days), so the dates are not fully independent.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../results/fig4_pit.png}
+  \caption{PIT histograms for the random walk (left) and GBM (right). SPY, data from 8 December
+  2016 to 8 December 2026, holdout of 250 days from 10 December 2025, 21-day horizon, step 5
+  days, 46 forecast dates, 1,000 samples each, conformal calibration off. The dashed line is a
+  perfectly calibrated forecast.}
+  \label{fig:pit}
+\end{figure}
+
+On CRPS, the random walk scored 0.02092 and GBM scored 0.02180. GBM did not beat the random walk.
+I checked the gap with the Diebold-Mariano test, which asks whether one forecast's errors are
+really smaller than another's or only smaller by luck. It gave a $p$-value of 0.60. If the two
+models were equally good, a gap this big would show up by chance 60\% of the time, so the gap
+could easily be chance. With only 46 dates from one year, I cannot say much more than
+that. Still, this matches earlier tests recorded in my repo, where no model beat the random walk
+on SPY by a significant margin [15]. So in this test, GBM's fitted drift and long-window volatility gave no gain over the simpler random walk.
+
+\subsection{Experiment 4: Calm versus crisis}
+
+The model only knows the swings that appear in the years I give it. To see how much that matters, I fitted GBM
+on two different periods and asked each for a 63-day (about three months) forecast with 10,000
+paths.
+
+Fitted on the calm years 2013 to 2017, the annual volatility came out at 11.8\%. The 95\% value at
+risk was 6.1\%, and the average loss in the worst 5\% of paths (the 95\% CVaR) was 8.4\%. The band
+was 20.0\% of the price. Fitted on the crisis from October 2007 to March 2009, the volatility was
+38.3\%. The value at risk rose to 34.4\% and the CVaR to 39.4\%, and the band was 57.0\% of the
+price.
+
+Figure~\ref{fig:calmcrisis} puts the two fits side by side. The crisis fit's value at risk was
+about 5.7 times the calm fit's, and its CVaR about 4.7 times. Both the fitted volatility and the fitted drift changed between the two fits (the crisis drift was strongly negative), and the windows differ in length (five years against eighteen months). The model only knew the years I gave it, so the calm fit looked far safer than the
+crisis fit.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.85\linewidth]{../results/fig6_calm_vs_crisis.png}
+  \caption{63-day value at risk (95\%) and CVaR (95\%) for GBM fitted on a calm period and on a
+  crisis period. SPY, GBM, 63 trading days ahead, 10,000 paths, seed 42. Calm fit: 2013 to 2017.
+  Crisis fit: 1 October 2007 to 31 March 2009.}
+  \label{fig:calmcrisis}
+\end{figure}
+
+\section{Where the Model Breaks}
+
+\subsection{Black Monday}
+
+On Monday 19 October 1987, the S\&P 500 fell about 20.5\% in one day, which FactSet reported in
+2017 as its largest one-day percentage drop [14]. In my data the index closed at 282.70 on
+Friday 16 October and at 224.84 on Monday, a one-day return of $-20.47\%$. This was my headline
+test.
+
+I fitted four engines on the ten years before the crash (17 October 1977 to 16 October 1987,
+2,529 prices of the S\&P 500 index) and simulated one day with 100,000 paths each. Then I counted
+how many paths fell 20.5\% or more (a hair stricter than the real fall of 20.47\%). GBM's fitted daily volatility was 0.00887, which makes the
+real drop a $-25.8$ standard deviation event. That means the fall was 25.8 times the usual daily
+swing, on the downside. Under a normal curve, an event that size is effectively impossible.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Black Monday test. S\&P 500 index (\^{}GSPC), fitted 17 October 1977 to 16 October
+  1987, 1-day horizon, 100,000 paths per engine, seed 42. A path counts as a hit if it ends at or below 79.5\% of its starting price (a 20.5\% drop). VaR
+  99\% is the one-day loss that only 1\% of paths exceed, and CVaR 99\% is the average one-day
+  loss in that worst 1\%.}
+  \label{tab:bm}
+  \begin{tabular}{lcccc}
+    \hline
+    Engine & Worst simulated day & VaR 99\% & CVaR 99\% & Paths at or below $-20.5\%$ \\
+           & no worse than       &          &           & (of 100,000) \\
+    \hline
+    GBM       & $-3.7\%$  & 2.0\% & 2.3\% & 0 \\
+    Merton    & $-5.3\%$  & 2.3\% & 2.8\% & 0 \\
+    GARCH     & $-12.3\%$ & 4.0\% & 4.9\% & 0 \\
+    Bootstrap & $-5.2\%$  & 2.2\% & 2.8\% & 0 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+None of the four engines produced a single path that bad (Table~\ref{tab:bm} and
+Figure~\ref{fig:bm}). GBM's worst simulated day was no worse than $-3.7\%$. The Merton model,
+which adds random jumps, and the bootstrap, which replays real past days at random, did a little
+better, but neither got past $-5.3\%$. The bootstrap can never go further than the worst day in
+its own ten years of data. The Merton fit also hit my simulator's limit on the jump rate, and my
+code printed a warning that it could not separate the jumps from the ordinary noise in this data, so I would not
+read much into its row.
+
+GARCH came closest. Its worst day was no worse than $-12.3\%$. GARCH lets volatility change from day to day
+based on recent moves. On Friday 16 October the index had already fallen 5.2\% (from 298.08 to
+282.70), and GARCH raised its volatility for Monday in response to that shock. GARCH also draws its random shocks from a fatter-tailed curve than GBM (a Student-$t$ curve). I did not test which of the two widened its tail more. Either way, it was still far short of $-20.5\%$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../results/fig5_black_monday.png}
+  \caption{Lower bound on the worst simulated one-day return for each engine (the lower edge of its lowest non-empty histogram bin) against the real return of 19 October
+  1987 (red line). S\&P 500 index, fitted 17 October 1977 to 16 October 1987, 1-day horizon,
+  100,000 paths per engine, seed 42.}
+  \label{fig:bm}
+\end{figure}
+
+\subsection{A second crash: March 2020}
+
+I wanted to check that Black Monday was not a one-off, so I repeated the test on SPY's worst day
+of 2020. On 16 March 2020 it fell 10.94\%. I fitted each engine on 10 March 2010 to 13 March
+2020 and ran 100,000 one-day paths. GBM's daily volatility was 0.0100, which makes the drop a
+$-11.6$ standard deviation event. GBM, Merton and the bootstrap again produced zero paths that
+bad.
+
+This time GARCH did catch it: 3,809 of 100,000 paths (3.8\%) fell at least that far. The most likely reason is that the market had already been swinging wildly in the days before. (Its fatter-tailed shocks may also have helped; I did not separate the two.) Big moves tend to follow
+big moves (volatility clustering), and GARCH is built to notice that. GBM uses one fixed
+volatility for the whole decade, so a wild week changes nothing.
+
+\subsection{Fat tails}
+
+Mandelbrot observed that large price changes happen much more often than a normal curve predicts
+[12]. My data shows the same thing. In the last ten years, SPY had 19 daily moves larger than 4
+standard deviations. A normal curve expects about 0.16 such days in 2,512 days. The kurtosis
+measures how often rare extreme days happen, and a normal curve gives 3. For real daily returns
+it was 17.7.
+
+This shows where GBM breaks. A normal curve treats a move bigger than 4 standard deviations, up or down, as something that should happen about 0.16 times in 2,512 days. Real SPY had 19 such days. So for moves beyond about 4 standard deviations, GBM badly underestimates how often they happen.
+
+I then compared the one-year tail risk of four engines on SPY (Table~\ref{tab:tails}). Besides
+GBM and Merton, I used a fat-tailed bell curve (NIG, the normal inverse Gaussian) and an engine
+that replays real past shocks and lets volatility cluster (filtered historical simulation, or
+FHS). GBM, Merton and NIG gave similar numbers, and FHS gave far larger ones.
+
+\begin{table}[htbp]
+  \centering
+  \caption{One-year tail risk by engine. SPY, 10 years of daily prices ending 8 December 2026,
+  252 trading days, 10,000 paths, seed 42. VaR 99\% is the loss that only 1\% of paths exceed,
+  and CVaR 99\% is the average loss in that worst 1\%.}
+  \label{tab:tails}
+  \begin{tabular}{lcc}
+    \hline
+    Engine & VaR 99\% & CVaR 99\% \\
+    \hline
+    GBM    & 25.4\% & 30.1\% \\
+    Merton & 23.9\% & 27.9\% \\
+    NIG    & 24.9\% & 29.1\% \\
+    FHS    & 60.1\% & 78.5\% \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Merton and NIG, fitted on this data, ended up close to GBM over one year. My untested guess is
+that many small fat-tailed shocks add up to something near a normal curve over 252 days. FHS's
+much larger tail comes from replaying real shocks together with volatility that clusters, so bad
+days can pile up. I did not test which of those two parts drives it, so that is a limit of this
+result.
+
+\subsection{What the model leaves out}
+
+Cont collected the statistical patterns that real asset returns show again and again [13].
+Table~\ref{tab:cont} lists four of them, plus regime changes, which are not on Cont's list, and
+which engines in my lab reproduce each one. Volatility clustering means calm and wild periods
+bunch together. The leverage effect means drops raise volatility more than rises of the same size.
+Gain/loss asymmetry means the biggest drops are bigger than the biggest rises.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Real market patterns and my simulator's engines that reproduce them. Engine list from
+  my simulator's documentation [15]. Volatility clustering checked by a run (see text).}
+  \label{tab:cont}
+  \begin{tabular}{p{0.34\linewidth}p{0.58\linewidth}}
+    \hline
+    Pattern (Cont [13] unless marked) & Engines that reproduce it \\
+    \hline
+    Fat tails & \texttt{merton}, \texttt{garch} family, \texttt{fhs}, \texttt{vg}, \texttt{nig},
+      bootstraps. Not \texttt{gbm} \\
+    Volatility clustering & \texttt{garch}, \texttt{gjr\_garch}, \texttt{egarch}, \texttt{fhs},
+      \texttt{heston}, \texttt{bootstrap\_block}. Not \texttt{gbm} or \texttt{bootstrap\_iid} \\
+    Leverage effect & \texttt{gjr\_garch}, \texttt{egarch}, \texttt{fhs}; \texttt{heston} only
+      weakly \\
+    Gain/loss asymmetry & \texttt{fhs}, bootstraps. Not \texttt{vg} or \texttt{nig} \\
+    Regime changes (the market switching between calm and stormy states; not in Cont's list) & \texttt{hmm} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+GBM reproduces none of these patterns. I checked the clustering row with a run. A simple measure
+of clustering is the correlation between the size of today's move and the size of yesterday's
+(the lag-1 autocorrelation of absolute returns). For real SPY it was 0.357. I simulated one path
+each for GBM and GARCH, as long as the real data. For GBM it was 0.018, about zero, so GBM has no
+memory of how wild yesterday was. For GARCH it was 0.359, close to the real value (one path, so
+no error bar). The other rows come from my lab's documentation, not from new runs
+for this article.
+
+\subsection{Stress windows}
+
+Last, I checked three real stress periods. For each one I fitted GBM on up to ten years before
+it, simulated 10,000 paths as long as the window, and compared the largest peak-to-trough fall
+(maximum drawdown) with the real one. For COVID and 2022 the fit used ten years. For 2008 it used
+only about 7.8 years (3 January 2000 to 8 October 2007), because my price file starts in 2000.
+
+The 2008 crisis (9 October 2007 to 9 March 2009) was a long, slow fall over 355 trading days. The
+real drawdown was 55.2\%. GBM's median was 19.6\% and its 95th percentile 35.8\%. Only 2 of 10,000
+paths fell as far as reality.
+
+The COVID crash (19 February to 23 March 2020) was fast, only 23 trading days. The real drawdown
+was 33.7\%, against a GBM median of 3.5\% and a 95th percentile of 7.7\%. Not one path fell that
+far.
+
+The 2022 rate hikes (3 January to 12 October 2022) brought a slow decline over 195 trading days.
+The real drawdown was 24.5\%, against a median of 10.8\% and a 95th percentile of 20.6\%. Here
+1.6\% of paths were as bad.
+
+So only the 2022 decline was something GBM produced with any real frequency (1.6\% of paths). The
+2008 crisis (2 of 10,000) and the COVID crash (0 of 10,000) were far outside it.
+
+\section{Conclusion}
+
+For everyday markets, GBM does reasonably well. The simulator converges as theory says, with
+error falling like $1/\sqrt{N}$. Its 90\% band caught the real price in 44 of 46 dates (95.7\%).
+A 95\% interval for that figure runs from about 85\% to 99\%, which contains 90\%, so the small sample cannot rule out a correct 90\% band. Its 50\% band caught 73.9\% against a target of 50\%, which is clearly too many. Both bands erred on the wide side. The dates also overlap, so the test is smaller than it looks. GBM did not beat the simpler zero-drift random walk ($p = 0.60$). Both are random walks in the spirit of Bachelier [1]; the extra inputs in GBM did not add accuracy here.
+
+Where GBM broke was in the extremes. It called Black Monday a $-25.8$ standard deviation event
+and produced zero paths out of 100,000 that bad. It missed the COVID crash and gave the 2008
+drawdown only 2 paths in 10,000. These failures fit with two things GBM leaves out: fat tails and
+volatility clustering. GBM has one fixed volatility and a normal curve. I did not test which of
+the two matters more.
+
+Looking back at my hypothesis, the crash prediction was supported: GBM gave Black Monday 0 of
+100,000 paths. The prediction for the normal range was partly supported. Both bands were on the wide side. With so few dates the 90\% band could still be correct, but the 50\% band was clearly too wide.
+
+The prediction about the variables was supported by direct measurement. The band grew with the
+square root of time (slope 0.503 against 0.5) and in a straight line with volatility. It depended
+much less on drift than on volatility. Two things surprised me. GARCH caught the one-day drop of 16 March 2020,
+and GBM's 50\% band was much too wide.
+
+Experiment~2 suggests that changing the drift alone would not have fixed the crash results, because the drift moves the
+centre of the forecast while the volatility sets its width (Experiment~2). Volatility that reacts
+to recent moves (GARCH) helped in one of my two one-day crash tests (16 March 2020) but not on Black Monday.
+GARCH's one simulated path also came close to the real clustering (0.359 against 0.357), though
+one path gives no error bar. Combining that kind of volatility with replayed real shocks, as
+FHS does, gave by far the heaviest tails. I did not test whether these engines also forecast
+better day to day, so I cannot claim they are better overall.
+
+Here is what limits my results. I used one index. Most runs used one decade of data, which was a strong
+one, so the fitted drift (about 15\% a year) is higher than the long-run average. The forecast test
+had only 46 dates. I checked GBM most closely and the other engines less. Next, I would run the
+forecast test over several decades and include GARCH and FHS, use real VIX values for Experiment
+2, and try other markets such as crypto.
+
+Every run in this article can be repeated from the settings in the figure and table captions,
+using the code in my repository [15].
+
+% ==============================================================
+% Rubric mapping (comments only):
+% Experiment (3.A, 1.A, 1.B):
+%   - Section intro + Exp 1 (convergence, method comparison, seed stability): 3.A, 1.A
+%   - Exp 2 (controlled variable changes, calm/stressed volatility, drift): 1.A, 1.B
+%   - Exp 3 (forecast test vs random walk, coverage, PIT, CRPS, DM test): 3.A, 1.B
+%   - Exp 4 (calm vs crisis fit): 1.A, 1.B
+%   - Figure/table captions with run settings, repo [15] for repeatability: 3.A
+% Validity of Conclusion (1.C, 2.C, 3.C):
+%   - Black Monday + Table 2 + Figure 6: 1.C, 2.C
+%   - March 2020 crash: 1.C, 2.C
+%   - Fat tails (Mandelbrot [12]) and engine tail comparison: 2.C, 3.C
+%   - Cont table (Table 4) and clustering autocorrelation: 2.C, 3.C
+%   - Stress windows: 1.C, 2.C
+%   - Conclusion (answer, improvements, limits, next steps): 1.C, 2.C, 3.C

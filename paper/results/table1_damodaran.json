@@ -1,0 +1,12 @@
+{
+  "source": "Damodaran histretSP.html (updated 2026-01-05), S&P 500 incl. dividends, 1928-2025",
+  "n_years": 98,
+  "arith_mean": 0.11855306122448978,
+  "stdev": 0.1940386305485881,
+  "geo_mean": 0.10018279180243561,
+  "log_mean": 0.09547634036474482,
+  "log_std": 0.18874147449969178,
+  "geo_1928_2024": 0.09940985099804034,
+  "worst_year": 1931,
+  "worst": -0.4384
+}

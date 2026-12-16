@@ -1,0 +1,61 @@
+{
+  "source": "Sinan's own lab via its API (POST /api/simulate) on localhost, run 2026-12-13, data yfinance ^GSPC",
+  "settings": {
+    "symbol": "^GSPC",
+    "start": "1977-10-17",
+    "end": "1987-10-16",
+    "n_bars": 2529,
+    "horizon_days": 1,
+    "n_paths": 100000,
+    "seed": 42,
+    "stop": 224.74650970458987
+  },
+  "S0_1987_10_16": 282.70001220703125,
+  "close_1987_10_19": 224.83999633789062,
+  "actual_simple_return": -0.20466930799694372,
+  "actual_log_return": -0.22899728603345368,
+  "gbm_z_score": -25.80502078810751,
+  "engines": {
+    "gbm": {
+      "run_id": "77927d287b284f9bbc320525d8f8c9bf",
+      "daily_sigma": 0.008874136855529652,
+      "var99": 0.01996067798893591,
+      "cvar99": 0.023085365121702197,
+      "p_touch_stop": 0,
+      "lowest_hist_bin_return": -0.03651832339218142
+    },
+    "merton": {
+      "run_id": "ea5db3a05e3f41bc9aa2b5d57a4ef358",
+      "daily_sigma": 0.006094676179687296,
+      "lam": 0.5,
+      "mu_j": 0.00024358525982170703,
+      "sigma_j": 0.009059331870344144,
+      "var99": 0.022789344302820754,
+      "cvar99": 0.027990810506682454,
+      "p_touch_stop": 0,
+      "lowest_hist_bin_return": -0.053153911139984245,
+      "warning": "fitted lam hit the upper bound 0.5: jumps and diffusion are not separable"
+    },
+    "garch": {
+      "run_id": "42ec3f1418024f45a620b679cf93a300",
+      "alpha": 0.0367801726,
+      "beta": 0.9505316257,
+      "nu": 7.958852524,
+      "last_var": 0.0001628734839,
+      "last_resid": -0.05341334892838083,
+      "var99": 0.0396994963250447,
+      "cvar99": 0.04918773108131536,
+      "p_touch_stop": 0,
+      "lowest_hist_bin_return": -0.12286471418945333
+    },
+    "bootstrap_iid": {
+      "run_id": "327361cf840f41528a0d9eeb3c7f7da8",
+      "window": 2528,
+      "var99": 0.022239832530074444,
+      "cvar99": 0.028189563557270664,
+      "p_touch_stop": 0,
+      "lowest_hist_bin_return": -0.05159683463532305
+    }
+  },
+  "note": "lowest_hist_bin_return is the lower edge of the lowest non-empty histogram bin, so every simulated day was no worse than this"
+}
