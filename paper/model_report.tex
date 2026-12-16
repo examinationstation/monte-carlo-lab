@@ -16,6 +16,7 @@
 \usepackage{tabularx}
 \usepackage{longtable}
 \usepackage{array}
+\usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \definecolor{accent}{HTML}{1F4E79}
 \definecolor{boxbg}{HTML}{F2F5F9}
@@ -327,7 +328,7 @@ variance is capped at 4 to stop paths exploding, with a warning if a path reache
   \item \textbf{Stationary block bootstrap:} copies runs of consecutive real days with random
   (geometric) lengths, keeping volatility clustering (Politis and Romano 1994). Block length is
   chosen automatically (Politis-White) and clipped to 2--250. An independent check matched the
-  autocorrelation within 0.006.
+  autocorrelation within 0.010.
 \end{itemize}
 Default \code{mu\_adjust = "none"} replays history honestly: a trending past gives a trending
 forecast. \src{backend/engines/bootstrap.py, docs/MODELS.md, docs/verify/wave2.md}
@@ -509,7 +510,7 @@ GBM option price vs.\ Black-Scholes & 0.006\% error \\
 Heston vs.\ Carr-Madan pricing & $z = -0.02$ \\
 Merton vs.\ own series and plain Monte Carlo & $z = +0.77$ \\
 HMM long-run state frequencies & within 0.0009 \\
-Block bootstrap autocorrelation & within 0.006 \\
+Block bootstrap autocorrelation & within 0.010 \\
 Copula Spearman correlation & within 0.016 \\
 Forecast leakage (poisoned future prices) & 12 models bit-identical \\
 CRPS vs.\ brute force & difference $7\times10^{-18}$ \\
@@ -592,7 +593,7 @@ end date). Run the backend tests with
 5--6 (24 Nov) & All views; hardening, final verifier sign-off \\
 7 (25 Nov) & Deep models (LSTM, GRU, TFT-lite) \\
 8--12 (25 Nov--7 Dec) & Interface redesigns and Welcome page \\
-Audit (29 Nov) & 69 issues found and fixed \\
+Audit (29 Nov) & 69 issues found; most fixed, a few documented \\
 13 (8 Dec) & Design-system revamp; simulation output unchanged \\
 14 (8 Dec) & Blind appeal review; new design scored 8.06 vs.\ 7.03 and won all 8 categories \\
 \bottomrule
