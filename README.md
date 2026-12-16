@@ -1,5 +1,7 @@
 # Omega Monte Carlo Lab
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25264059.svg)](https://doi.org/10.5281/zenodo.25264059)
+
 A local research app for Monte Carlo forecasts, prediction models and overfitting-aware backtests on stocks, ETFs and crypto. It runs on your own machine: a Python backend (FastAPI) does the numerical work, and a React frontend shows the results in a WebGL dashboard.
 
 **Research and education tool. Not investment advice.** It never places trades and never stores brokerage credentials. The disclaimer is shown in the footer of every view.
@@ -173,7 +175,7 @@ Hasanov, S. (2026). Can a random walk predict the stock market?
 https://github.com/examinationstation/monte-carlo-lab/tree/main/paper
 ```
 
-To cite the software, use GitHub's "Cite this repository" button (it reads [`CITATION.cff`](CITATION.cff)).
+The `v1.0` software release is archived on Zenodo with DOI [10.5281/zenodo.25264059](https://doi.org/10.5281/zenodo.25264059). To cite the software, use GitHub's "Cite this repository" button (it reads [`CITATION.cff`](CITATION.cff)).
 
 ## Layout
 
