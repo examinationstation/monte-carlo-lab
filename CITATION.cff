@@ -7,6 +7,7 @@ authors:
     given-names: Sinan
     alias: examinationstation
 version: "1.0"
+doi: "10.5281/zenodo.25264059"
 date-released: "2026-12-15"
 license: MIT
 repository-code: "https://github.com/examinationstation/monte-carlo-lab"
