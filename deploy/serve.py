@@ -55,4 +55,4 @@ app = Starlette(
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED)
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "7860")), proxy_headers=True, forwarded_allow_ips="*")
+    uvicorn.run(app, host=os.environ.get("HOST", "0.0.0.0"), port=int(os.environ.get("PORT", "7860")), proxy_headers=True, forwarded_allow_ips="*")
