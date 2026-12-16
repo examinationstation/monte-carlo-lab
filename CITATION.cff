@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "monte-carlo-lab: Monte Carlo stock market simulator"
+type: software
+authors:
+  - family-names: Hasanov
+    given-names: Sinan
+    alias: examinationstation
+version: "1.0"
+date-released: "2026-12-15"
+license: MIT
+repository-code: "https://github.com/examinationstation/monte-carlo-lab"
+abstract: "A local research app for Monte Carlo forecasts, prediction models and overfitting-aware backtests on stocks, ETFs and crypto. Research and education tool, not investment advice."
+keywords:
+  - monte-carlo
+  - quantitative-finance
+  - stochastic-processes
+  - geometric-brownian-motion
+  - backtesting
+preferred-citation:
+  type: article
+  title: "Can a Random Walk Predict the Stock Market?"
+  authors:
+    - family-names: Hasanov
+      given-names: Sinan
+  year: 2026
+  month: 12
+  url: "https://github.com/examinationstation/monte-carlo-lab/tree/main/paper"
