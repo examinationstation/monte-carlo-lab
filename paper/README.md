@@ -1,6 +1,6 @@
 # Article: Can a Random Walk Predict the Stock Market?
 
-Sinan Hasanov, December 2026. Teacher: David Nelson.
+Sinan Hasanov, December 2026.
 
 This folder holds my article on this simulator and everything behind it. Every number in the
 article comes from runs of this lab at tag `v1.0`.
