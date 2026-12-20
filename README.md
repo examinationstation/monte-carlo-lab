@@ -7,6 +7,10 @@ A local research app for Monte Carlo forecasts, prediction models and overfittin
 **Research and education tool. Not investment advice.** It never places trades and never stores brokerage credentials. The disclaimer is shown in the footer of every view.
 
 <p align="center">
+  <img src="docs/demo.gif" alt="Demo: the dashboard's SPY path fan, a one-year simulation with its outcome spread, then the Distribution, Engine Compare, Backtest Studio and Forecast Lab views" width="900">
+</p>
+
+<p align="center">
   <img src="docs/screens/wave14/ours-after/oursite__desktop-dark.jpg" alt="The dashboard in dark mode on a desktop screen" width="900">
 </p>
 
